@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Personal Tracker (ME) — Campaign, Work & Life Workspace</title>
+    <title>Personal Tracker (ME) — Work, MKT Campaigns & Life Workspace</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Noto Sans Thai -->
@@ -41,7 +41,6 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
         ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-
         .dragging { opacity: 0.55; transform: rotate(1.5deg); }
         .drag-over { background-color: #E9F2FF !important; border: 2px dashed #0C66E4 !important; }
         .kanban-col { min-height: calc(100vh - 250px); }
@@ -60,11 +59,9 @@
                     <div class="w-8 h-8 rounded-lg bg-jira-blue flex items-center justify-center text-white shadow-xs">
                         <i data-lucide="layers" class="w-5 h-5"></i>
                     </div>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h1 class="font-bold text-base sm:text-lg tracking-tight text-jira-text">Personal Tracker</h1>
-                            <span class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-jira-subtext rounded border border-slate-200">ME</span>
-                        </div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-jira-text">Personal Tracker</h1>
+                        <span class="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-jira-subtext rounded border border-slate-200">ME</span>
                     </div>
                 </div>
 
@@ -74,6 +71,10 @@
                         <i data-lucide="kanban" class="w-4 h-4"></i>
                         <span>Active Sprint</span>
                     </button>
+                    <button type="button" onclick="switchView('epics')" id="tab-epics" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="megaphone" class="w-4 h-4"></i>
+                        <span>Campaigns / Epics</span>
+                    </button>
                     <button type="button" onclick="switchView('calendar')" id="tab-calendar" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <span>Calendar</span>
@@ -81,10 +82,6 @@
                     <button type="button" onclick="switchView('backlog')" id="tab-backlog" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
                         <i data-lucide="list-todo" class="w-4 h-4"></i>
                         <span>Backlog</span>
-                    </button>
-                    <button type="button" onclick="switchView('epics')" id="tab-epics" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
-                        <i data-lucide="megaphone" class="w-4 h-4"></i>
-                        <span>Campaigns / Epics</span>
                     </button>
                     <button type="button" onclick="switchView('holidays')" id="tab-holidays" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
                         <i data-lucide="calendar-off" class="w-4 h-4"></i>
@@ -116,10 +113,17 @@
 
                     <!-- Data / Sync / Backup Menu -->
                     <div class="relative" id="dataMenuContainer">
-                        <button type="button" onclick="toggleDataMenu()" class="p-2 text-jira-subtext hover:text-jira-text hover:bg-slate-100 rounded-lg border border-transparent hover:border-slate-200 transition-colors" title="Sync, Backup & Reset">
+                        <button type="button" onclick="toggleDataMenu()" class="p-2 text-jira-subtext hover:text-jira-text hover:bg-slate-100 rounded-lg border border-transparent hover:border-slate-200 transition-colors" title="Settings, Deliverables & Sync">
                             <i data-lucide="settings" class="w-5 h-5"></i>
                         </button>
-                        <div id="dataMenu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-50 text-sm">
+                        <div id="dataMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-50 text-sm">
+                            <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">MKT Campaign Setup</div>
+                            <button type="button" onclick="closeDataMenuAndOpenDeliverableSettings()" class="w-full text-left px-3.5 py-2 hover:bg-purple-50 flex items-center gap-2.5 text-purple-800 font-medium">
+                                <i data-lucide="list-checks" class="w-4 h-4 text-purple-600"></i>
+                                <span>ตั้งค่าชื่อ 11 ประเภทงาน (Deliverables)</span>
+                            </button>
+
+                            <div class="my-1 border-t border-slate-100"></div>
                             <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">Cloud & Auto-Sync</div>
                             <button type="button" onclick="closeDataMenuAndOpenSync()" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
                                 <i data-lucide="cloud" class="w-4 h-4 text-jira-blue"></i>
@@ -166,94 +170,11 @@
                     <button type="button" onclick="switchView('board')" id="m-tab-board" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="kanban" class="w-3.5 h-3.5"></i> Sprint
                     </button>
+                    <button type="button" onclick="switchView('epics')" id="m-tab-epics" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Campaigns
+                    </button>
                     <button type="button" onclick="switchView('calendar')" id="m-tab-calendar" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
                     </button>
                     <button type="button" onclick="switchView('backlog')" id="m-tab-backlog" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
-                        <i data-lucide="list-todo" class="w-3.5 h-3.5"></i> Backlog
-                    </button>
-                    <button type="button" onclick="switchView('epics')" id="m-tab-epics" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
-                        <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Campaigns
-                    </button>
-                    <button type="button" onclick="switchView('holidays')" id="m-tab-holidays" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
-                        <i data-lucide="calendar-off" class="w-3.5 h-3.5"></i> Holidays
-                    </button>
-                    <button type="button" onclick="switchView('analytics')" id="m-tab-analytics" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
-                        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Reports
-                    </button>
-                </div>
-
-                <div class="flex sm:hidden items-center bg-slate-200/70 p-0.5 rounded-md text-[11px] font-semibold shrink-0">
-                    <button type="button" onclick="setTrackFilter('ALL')" id="m-track-btn-ALL" class="m-track-btn px-2 py-1 rounded">All</button>
-                    <button type="button" onclick="setTrackFilter('Work')" id="m-track-btn-Work" class="m-track-btn px-2 py-1 rounded">Work</button>
-                    <button type="button" onclick="setTrackFilter('Life')" id="m-track-btn-Life" class="m-track-btn px-2 py-1 rounded">Life</button>
-                </div>
-            </div>
-        </header>
-
-        <!-- Sub-header Filter Bar -->
-        <div id="filterBar" class="bg-white border-b border-jira-border/70 py-2.5 px-4 sm:px-6">
-            <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-2">
-                    <!-- Search Input -->
-                    <div class="relative w-full sm:w-56">
-                        <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
-                        <input type="text" id="searchInput" oninput="renderCurrentView()" placeholder="ค้นหา (ME-101) หรือชื่องาน..."
-                            class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:ring-2 focus:ring-jira-blue/30 focus:border-jira-blue focus:bg-white transition-all">
-                    </div>
-
-                    <!-- Campaign / Epic Filter -->
-                    <select id="epicFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue max-w-[200px]">
-                        <option value="ALL">ทุก Campaign / Epic</option>
-                    </select>
-
-                    <!-- Deliverable Channel Filter (1-11 Types) -->
-                    <select id="channelFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
-                        <option value="ALL">ทุกประเภท Request (1-11)</option>
-                    </select>
-
-                    <!-- Cycle Month Filter -->
-                    <input type="month" id="cycleMonthFilter" onchange="renderCurrentView()" title="กรองตามรอบเดือน Requirement"
-                        class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
-
-                    <!-- Priority Filter -->
-                    <select id="priorityFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
-                        <option value="ALL">ทุกระดับความสำคัญ</option>
-                        <option value="Highest">🔴 Highest</option>
-                        <option value="High">🟠 High</option>
-                        <option value="Medium">🟡 Medium</option>
-                        <option value="Low">🔵 Low</option>
-                    </select>
-
-                    <button type="button" onclick="resetFilters()" id="clearFilterBtn" class="hidden text-xs font-medium text-jira-blue hover:underline px-2 py-1">
-                        ล้างตัวกรอง
-                    </button>
-                </div>
-
-                <!-- Sprint & WIP Controls -->
-                <div class="flex items-center gap-3 text-xs text-jira-subtext shrink-0">
-                    <div id="activeTrackPill" class="flex items-center gap-1.5 bg-blue-50 text-jira-blue px-2.5 py-1 rounded-md font-semibold border border-blue-100">
-                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
-                        <span>All Tracks</span>
-                    </div>
-                    <div class="hidden lg:flex items-center gap-1.5" title="จำกัดจำนวนงานที่ทำพร้อมกันในช่อง In Progress">
-                        <span>WIP:</span>
-                        <input type="number" id="wipLimitInput" min="1" max="15" value="3" onchange="updateWipLimit(this.value)"
-                            class="w-11 text-center border border-jira-border rounded px-1 py-0.5 font-semibold text-jira-text">
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Main Content Area -->
-        <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5">
-
-            <!-- VIEW 1: KANBAN BOARD (ACTIVE SPRINT) -->
-            <section id="view-board" class="view-section space-y-4">
-                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
-                    <!-- Column 1: To Do -->
-                    <div class="bg-slate-100/90 rounded-xl p-3 border border-slate-200/80">
-                        <div class="flex items-center justify-between px-1 mb-3">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-                                <h2 class="
+                        <i data-lucide="list-todo" class="w-3.5 h-3.
