@@ -62,6 +62,41 @@
         .kanban-col {
             min-height: calc(100vh - 280px);
         }
+        /* Calendar Fixed Column Ratio & 24-Hour Timeline */
+        .cal-grid-month {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+        .cal-grid-week {
+            display: grid;
+            grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+        }
+        .cal-grid-day {
+            display: grid;
+            grid-template-columns: 64px minmax(0, 1fr);
+        }
+        .cal-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .cal-busy-stripe {
+            background-image: repeating-linear-gradient(
+                -45deg,
+                rgba(100, 116, 139, 0.08),
+                rgba(100, 116, 139, 0.08) 6px,
+                transparent 6px,
+                transparent 12px
+            );
+        }
+        .cal-event-block {
+            transition: box-shadow 0.15s ease, transform 0.15s ease, z-index 0.1s;
+        }
+        .cal-event-block:hover {
+            z-index: 25 !important;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+        }
     </style>
 </head>
 <body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
@@ -506,7 +541,7 @@
             <!-- =============================================================== -->
             <!-- VIEW 4: MULTI-VIEW CALENDAR                                     -->
             <!-- =============================================================== -->
-            <section id="view-calendar" class="view-section hidden space-y-4">
+            <section id="view-calendar" class="view-section hidden space-y-3.5">
                 <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2">
                         <div class="inline-flex rounded-lg border border-jira-border bg-slate-50 p-0.5">
@@ -523,10 +558,20 @@
                         <h2 id="calendarPeriodTitle" class="text-base sm:text-lg font-bold text-jira-text ml-1">December 2026</h2>
                     </div>
 
-                    <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/80">
-                        <button type="button" onclick="setCalendarMode('month')" id="cal-mode-month" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Month</button>
-                        <button type="button" onclick="setCalendarMode('week')" id="cal-mode-week" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Week</button>
-                        <button type="button" onclick="setCalendarMode('day')" id="cal-mode-day" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Day</button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/80">
+                            <button type="button" onclick="setCalendarMode('month')" id="cal-mode-month" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Month</button>
+                            <button type="button" onclick="setCalendarMode('week')" id="cal-mode-week" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Week</button>
+                            <button type="button" onclick="setCalendarMode('day')" id="cal-mode-day" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Day</button>
+                        </div>
+
+                        <!-- Quick Time Jump (แสดงเฉพาะ Week / Day) -->
+                        <div id="calQuickJumpBar" class="hidden inline-flex items-center gap-1 bg-slate-50 border border-jira-border rounded-lg p-0.5 text-[11px] font-semibold">
+                            <button type="button" onclick="scrollCalendarToHour(0)" class="px-2 py-1 rounded hover:bg-white text-jira-subtext" title="เลื่อนไป 00:00">00:00</button>
+                            <button type="button" onclick="scrollCalendarToHour(8)" class="px-2 py-1 rounded hover:bg-white text-jira-blue" title="เลื่อนไปเวลาเริ่มงาน 08:00">☀️ 08:00</button>
+                            <button type="button" onclick="scrollCalendarToHour(13)" class="px-2 py-1 rounded hover:bg-white text-jira-subtext" title="เลื่อนไปช่วงบ่าย 13:00">13:00</button>
+                            <button type="button" onclick="scrollCalendarToHour(18)" class="px-2 py-1 rounded hover:bg-white text-jira-subtext" title="เลื่อนไปช่วงเย็น 18:00">🌙 18:00</button>
+                        </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -541,8 +586,18 @@
                     </div>
                 </div>
 
-                <!-- Track Mode Boundary Banner -->
-                <div id="calendarTrackNotice" class="px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 bg-slate-50 border-slate-200 text-jira-subtext"></div>
+                <!-- Track Mode Boundary Banner + Legend -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 px-4 py-2 rounded-xl border bg-slate-50 border-slate-200 text-xs">
+                    <div id="calendarTrackNotice" class="font-medium text-jira-subtext flex items-center gap-2"></div>
+                    <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-jira-subtext shrink-0">
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400"></span>Meeting</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-blue-500"></span>Work Task</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>Life</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-slate-400"></span>Personal Busy</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-purple-500"></span>Campaign</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-400"></span>วันหยุด</span>
+                    </div>
+                </div>
 
                 <!-- Calendar Grid -->
                 <div id="calendarMainContainer" class="w-full bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden"></div>
@@ -693,8 +748,7 @@
 
         </main>
     </div>
-
-    <!-- ======================================================================= -->
+<!-- ======================================================================= -->
     <!-- MODAL 1: CAMPAIGN + PRODUCT OFFER + LEAD CRITERIA + 1-11 DELIVERABLES   -->
     <!-- ======================================================================= -->
     <div id="campaignModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
@@ -1157,15 +1211,21 @@
     <div id="busyBlockModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-md overflow-hidden">
             <div class="px-5 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50">
-                <h3 class="font-bold text-base text-jira-text flex items-center gap-2">
+                <h3 id="busyModalTitle" class="font-bold text-base text-jira-text flex items-center gap-2">
                     <i data-lucide="lock" class="w-4 h-4 text-slate-700"></i>
                     <span>เพิ่มช่วงเวลาส่วนตัว (Personal Busy)</span>
                 </h3>
-                <button type="button" onclick="closeBusyBlockModal()" class="p-1.5 text-jira-subtext hover:bg-slate-200 rounded-lg">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
+                <div class="flex items-center gap-1">
+                    <button type="button" id="deleteBusyBtn" onclick="deleteCurrentBusyBlock()" class="hidden p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg" title="ลบช่วงเวลานี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeBusyBlockModal()" class="p-1.5 text-jira-subtext hover:bg-slate-200 rounded-lg">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
             </div>
             <form onsubmit="saveBusyBlock(event)" class="p-5 space-y-4">
+                <input type="hidden" id="editBusyId">
                 <div>
                     <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ชื่อธุระส่วนตัว *</label>
                     <input type="text" id="busyTitleInput" required placeholder="เช่น นัดหมอฟัน / รับส่งครอบครัว / พักเที่ยง"
@@ -1177,12 +1237,12 @@
                         <input type="date" id="busyDateInput" required class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาเริ่ม</label>
-                        <input type="time" id="busyStartInput" value="12:00" class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาเริ่ม *</label>
+                        <input type="time" id="busyStartInput" required value="12:00" class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาจบ</label>
-                        <input type="time" id="busyEndInput" value="13:00" class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาจบ *</label>
+                        <input type="time" id="busyEndInput" required value="13:00" class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
                     </div>
                 </div>
                 <div class="pt-2 border-t border-jira-border flex justify-end gap-2">
@@ -1206,8 +1266,7 @@
     </div>
 
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <script>
+<script>
         // =========================================================================
         // 1. CONSTANTS, STORAGE KEYS & SAMPLE DATA
         // =========================================================================
@@ -2021,8 +2080,7 @@
                 inp.addEventListener('change', e => onToggleProduct(inp.getAttribute('data-toggle-prod'), e.target.checked));
             });
         }
-
-        // =========================================================================
+// =========================================================================
         // 4. MEETING IMPACT DETECTION & BACKWARD WORKING DAY CALCULATOR
         // =========================================================================
         function computeMeetingImpactedCampaigns(mtgObj) {
@@ -2891,8 +2949,7 @@
             renderModalCriteriaHistory();
             showToast(`บันทึก Revision v${tempCampaignCriteriaHistory.length} แล้ว`);
         }
-
-        function saveCampaign(e) {
+function saveCampaign(e) {
             e.preventDefault();
             const editId = document.getElementById('editCampaignId').value;
             const intakeMonth = document.getElementById('campIntakeMonth').value || TODAY_STR.slice(0, 7);
@@ -3498,13 +3555,18 @@
         }
 
         // =========================================================================
-        // 9. CALENDAR VIEW (SHOWING CAMPAIGNS, DELIVERABLES, MEETINGS & TASKS)
+        // 9. CALENDAR VIEW (24-HOUR TIMELINE, FIXED RATIOS & SPANNING TIME BLOCKS)
         // =========================================================================
+        const CAL_HOUR_HEIGHT = 56; // 56px ต่อชั่วโมง => 24 ชม. = 1,344px
+        let lastCalAutoScrollKey = '';
+
         function setCalendarMode(mode) {
             appState.calendarMode = mode;
+            lastCalAutoScrollKey = '';
             commitStateChange();
             renderCalendar();
         }
+
         function navigateCalendar(step) {
             const d = parseYMD(appState.calendarDate || TODAY_STR);
             if (appState.calendarMode === 'month') d.setMonth(d.getMonth() + step);
@@ -3514,10 +3576,265 @@
             commitStateChange();
             renderCalendar();
         }
+
         function jumpToToday() {
             appState.calendarDate = TODAY_STR;
+            lastCalAutoScrollKey = '';
             commitStateChange();
             renderCalendar();
+        }
+
+        function jumpToDayView(ymd) {
+            appState.calendarDate = ymd;
+            appState.calendarMode = 'day';
+            lastCalAutoScrollKey = '';
+            commitStateChange();
+            renderCalendar();
+        }
+
+        function scrollCalendarToHour(hour = 8, smooth = true) {
+            const scroller = document.getElementById('calTimelineScroller');
+            if (!scroller) return;
+            const targetTop = Math.max(0, Math.round(hour * CAL_HOUR_HEIGHT - 12));
+            scroller.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });
+        }
+
+        function parseTimeToMinutes(timeStr) {
+            if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) return null;
+            const [hStr, mStr] = timeStr.split(':');
+            const h = parseInt(hStr, 10);
+            const m = parseInt(mStr, 10);
+            if (isNaN(h) || isNaN(m)) return null;
+            return Math.max(0, Math.min(1440, h * 60 + m));
+        }
+
+        function formatMinutesToHHMM(totalMins) {
+            const clamped = Math.max(0, Math.min(1440, Math.round(totalMins)));
+            if (clamped === 1440) return '24:00';
+            const h = Math.floor(clamped / 60);
+            const m = clamped % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        function formatDurationThai(durationMins) {
+            const hrs = Math.floor(durationMins / 60);
+            const mins = durationMins % 60;
+            if (hrs > 0 && mins > 0) return `${hrs} ชม. ${mins} น.`;
+            if (hrs > 0) return `${hrs} ชม.`;
+            return `${mins} น.`;
+        }
+
+        function getDayShortLabelTH(dateObj) {
+            const names = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+            return names[dateObj.getDay()];
+        }
+
+        function getDayShortLabelEN(dateObj) {
+            const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            return names[dateObj.getDay()];
+        }
+
+        // สร้างรายการ Events ที่มีช่วงเวลาจริง (Start–End) ของวันนั้น
+        function buildTimedEventsForDate(ymd, visibleItems, trackFilter) {
+            const events = [];
+
+            // 1. Meetings
+            if (trackFilter !== 'Life') {
+                (appState.meetings || []).filter(m => m.date === ymd && m.startTime).forEach(m => {
+                    const startMin = parseTimeToMinutes(m.startTime);
+                    if (startMin === null) return;
+                    let endMin = parseTimeToMinutes(m.endTime);
+                    if (endMin === 0 && startMin > 0) endMin = 1440;
+                    if (endMin === null || endMin <= startMin) endMin = Math.min(1440, startMin + 60);
+
+                    events.push({
+                        kind: 'meeting',
+                        id: m.id,
+                        title: m.title,
+                        subLabel: m.id,
+                        badge: m.skipInSchedule ? '⏱️ Skip' : '',
+                        startMin,
+                        endMin,
+                        timeText: `${formatMinutesToHHMM(startMin)}–${formatMinutesToHHMM(endMin)}`,
+                        tooltip: `🤝 [${m.id}] ${m.title}\nเวลา: ${formatMinutesToHHMM(startMin)} – ${formatMinutesToHHMM(endMin)} (${formatDurationThai(endMin - startMin)})${m.notes ? `\nโน้ต: ${m.notes}` : ''}`,
+                        onclick: `openMeetingModal('${m.id}')`,
+                        bgClass: 'bg-amber-100/95 hover:bg-amber-200/95 text-amber-950 border-amber-300 border-l-[3px] border-l-amber-600'
+                    });
+                });
+            }
+
+            // 2. Tasks / Issues ที่มี scheduledStart
+            visibleItems.filter(i => {
+                const targetDate = i.dueDate || i.startDate;
+                return targetDate === ymd && i.scheduledStart;
+            }).forEach(i => {
+                const startMin = parseTimeToMinutes(i.scheduledStart);
+                if (startMin === null) return;
+                let endMin = parseTimeToMinutes(i.scheduledEnd);
+                if (endMin === 0 && startMin > 0) endMin = 1440;
+                if (endMin === null || endMin <= startMin) endMin = Math.min(1440, startMin + 60);
+
+                const isLife = (i.track || 'Work') === 'Life';
+                const isDone = i.status === 'Done';
+                const bgClass = isLife
+                    ? `bg-emerald-100/90 hover:bg-emerald-200/90 text-emerald-950 border-emerald-300 border-l-[3px] border-l-emerald-600 ${isDone ? 'opacity-65' : ''}`
+                    : `bg-blue-100/90 hover:bg-blue-200/90 text-blue-950 border-blue-300 border-l-[3px] border-l-jira-blue ${isDone ? 'opacity-65' : ''}`;
+
+                events.push({
+                    kind: 'issue',
+                    id: i.id,
+                    title: i.summary,
+                    subLabel: i.id,
+                    badge: i.status,
+                    isDone,
+                    startMin,
+                    endMin,
+                    timeText: `${formatMinutesToHHMM(startMin)}–${formatMinutesToHHMM(endMin)}`,
+                    tooltip: `${isLife ? '🌿' : '💼'} [${i.id}] ${i.summary}\nเวลา: ${formatMinutesToHHMM(startMin)} – ${formatMinutesToHHMM(endMin)} (${formatDurationThai(endMin - startMin)})\nสถานะ: ${i.status}`,
+                    onclick: `openIssueModal('${i.id}')`,
+                    bgClass
+                });
+            });
+
+            // 3. Personal Busy Blocks
+            (appState.busyBlocks || []).filter(b => b.date === ymd && b.start).forEach(b => {
+                const startMin = parseTimeToMinutes(b.start);
+                if (startMin === null) return;
+                let endMin = parseTimeToMinutes(b.end);
+                if (endMin === 0 && startMin > 0) endMin = 1440;
+                if (endMin === null || endMin <= startMin) endMin = Math.min(1440, startMin + 60);
+
+                const masked = trackFilter === 'Work';
+                const displayTitle = masked ? 'Personal Busy' : b.title;
+                events.push({
+                    kind: 'busy',
+                    id: b.id,
+                    title: displayTitle,
+                    subLabel: '🔒 Busy',
+                    badge: '',
+                    startMin,
+                    endMin,
+                    timeText: `${formatMinutesToHHMM(startMin)}–${formatMinutesToHHMM(endMin)}`,
+                    tooltip: `🔒 ${displayTitle}\nเวลา: ${formatMinutesToHHMM(startMin)} – ${formatMinutesToHHMM(endMin)} (${formatDurationThai(endMin - startMin)})\n(คลิกเพื่อแก้ไข/ลบ)`,
+                    onclick: `openBusyBlockModal('${b.id}')`,
+                    bgClass: 'bg-slate-200/90 hover:bg-slate-300/90 text-slate-800 border-slate-300 border-l-[3px] border-l-slate-600 cal-busy-stripe'
+                });
+            });
+
+            return layoutOverlappingEvents(events);
+        }
+
+        // อัลกอริทึมจัดวางช่วงเวลาที่ทับซ้อนกันให้อยู่ข้างกันอย่างเป็นระเบียบ
+        function layoutOverlappingEvents(rawEvents) {
+            if (!rawEvents.length) return [];
+            const sorted = [...rawEvents].sort((a, b) => (a.startMin - b.startMin) || ((b.endMin - b.startMin) - (a.endMin - a.startMin)));
+
+            const clusters = [];
+            let currentCluster = [];
+            let clusterMaxEnd = -1;
+
+            sorted.forEach(ev => {
+                if (currentCluster.length === 0 || ev.startMin < clusterMaxEnd) {
+                    currentCluster.push(ev);
+                    clusterMaxEnd = Math.max(clusterMaxEnd, ev.endMin);
+                } else {
+                    clusters.push(currentCluster);
+                    currentCluster = [ev];
+                    clusterMaxEnd = ev.endMin;
+                }
+            });
+            if (currentCluster.length) clusters.push(currentCluster);
+
+            const positioned = [];
+            clusters.forEach(cluster => {
+                const colEndTimes = [];
+                cluster.forEach(ev => {
+                    let colIdx = colEndTimes.findIndex(endT => endT <= ev.startMin);
+                    if (colIdx === -1) {
+                        colIdx = colEndTimes.length;
+                        colEndTimes.push(ev.endMin);
+                    } else {
+                        colEndTimes[colIdx] = ev.endMin;
+                    }
+                    ev._colIdx = colIdx;
+                });
+                const totalCols = colEndTimes.length;
+                cluster.forEach(ev => {
+                    positioned.push({
+                        ...ev,
+                        colIdx: ev._colIdx,
+                        totalCols
+                    });
+                });
+            });
+
+            return positioned;
+        }
+
+        // สร้าง HTML กรอบเวลาที่ครอบคลุมตั้งแต่ startMin ถึง endMin เต็มช่วง
+        function renderTimedEventBlockHTML(ev) {
+            const durationMins = Math.max(15, ev.endMin - ev.startMin);
+            const topPx = (ev.startMin / 60) * CAL_HOUR_HEIGHT;
+            const heightPx = Math.max(22, (durationMins / 60) * CAL_HOUR_HEIGHT - 2);
+            const leftPct = (ev.colIdx / ev.totalCols) * 100;
+            const widthPct = 100 / ev.totalCols;
+            const icon = ev.kind === 'meeting' ? '🤝 ' : (ev.kind === 'busy' ? '🔒 ' : '');
+            const strikeClass = ev.isDone ? 'line-through' : '';
+
+            let innerContent = '';
+            if (heightPx < 34) {
+                innerContent = `
+                    <div class="text-[10px] font-bold leading-tight truncate ${strikeClass}">
+                        ${icon}${ev.timeText} ${escapeHTML(ev.title)}
+                    </div>
+                `;
+            } else if (heightPx < 66) {
+                innerContent = `
+                    <div class="text-[10px] font-bold leading-tight truncate opacity-90">${icon}${ev.timeText}</div>
+                    <div class="text-[11px] font-semibold leading-tight truncate mt-0.5 ${strikeClass}">${escapeHTML(ev.title)}</div>
+                `;
+            } else {
+                innerContent = `
+                    <div class="flex items-center justify-between gap-1 text-[10px] font-bold leading-tight opacity-90">
+                        <span class="truncate">${icon}${ev.timeText}</span>
+                        <span class="shrink-0 text-[9px] opacity-75">${formatDurationThai(durationMins)}</span>
+                    </div>
+                    <div class="text-[11px] font-semibold leading-snug cal-clamp-2 mt-0.5 ${strikeClass}">${escapeHTML(ev.title)}</div>
+                    ${heightPx >= 86 && (ev.badge || ev.subLabel) ? `
+                        <div class="mt-1 flex items-center gap-1 overflow-hidden">
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-white/70 truncate">${escapeHTML(ev.subLabel)}${ev.badge ? ` • ${escapeHTML(ev.badge)}` : ''}</span>
+                        </div>
+                    ` : ''}
+                `;
+            }
+
+            return `
+                <div onclick="event.stopPropagation(); ${ev.onclick}"
+                    title="${escapeHTML(ev.tooltip)}"
+                    style="top:${topPx}px; height:${heightPx}px; left:calc(${leftPct}% + 2px); width:calc(${widthPct}% - 4px);"
+                    class="cal-event-block absolute z-10 rounded-md border px-1.5 py-1 overflow-hidden cursor-pointer select-none shadow-2xs ${ev.bgClass}">
+                    ${innerContent}
+                </div>
+            `;
+        }
+
+        function renderCurrentTimeLineHTML() {
+            const now = new Date();
+            const mins = now.getHours() * 60 + now.getMinutes();
+            const topPx = (mins / 60) * CAL_HOUR_HEIGHT;
+            return `
+                <div style="top:${topPx}px;" class="absolute left-0 right-0 z-20 pointer-events-none flex items-center">
+                    <span class="w-2 h-2 rounded-full bg-rose-500 -ml-1 shrink-0 shadow-xs"></span>
+                    <div class="w-full border-t-2 border-rose-500"></div>
+                </div>
+            `;
+        }
+
+        function handleEmptyHourSlotClick(ymd, hour) {
+            const startStr = `${String(hour).padStart(2, '0')}:00`;
+            const endHour = Math.min(23, hour + 1);
+            const endStr = hour === 23 ? '23:59' : `${String(endHour).padStart(2, '0')}:00`;
+            openIssueModal(null, 'To Do', ymd, startStr, endStr);
         }
 
         function renderCalendar() {
@@ -3535,22 +3852,39 @@
                 activeBtn.classList.remove('text-jira-subtext');
             }
 
+            const jumpBar = document.getElementById('calQuickJumpBar');
+            if (jumpBar) {
+                if (mode === 'week' || mode === 'day') jumpBar.classList.remove('hidden');
+                else jumpBar.classList.add('hidden');
+            }
+
             const noticeEl = document.getElementById('calendarTrackNotice');
             if (trackFilter === 'Life') {
-                noticeEl.innerHTML = `<span>🌿 <strong>Life Mode:</strong> ซ่อนงาน Work และ Meetings เพื่อโฟกัสเวลาส่วนตัว</span><span>${mode.toUpperCase()}</span>`;
+                noticeEl.innerHTML = `<span>🌿 <strong>Life Mode:</strong> ซ่อนงาน Work และ Meetings เพื่อโฟกัสเวลาส่วนตัว</span>`;
             } else if (trackFilter === 'Work') {
-                noticeEl.innerHTML = `<span>💼 <strong>Work Mode:</strong> แสดง Campaign, Meetings และงาน Work (ซ่อนรายละเอียดธุระส่วนตัวเป็น Personal Busy)</span><span>${mode.toUpperCase()}</span>`;
+                noticeEl.innerHTML = `<span>💼 <strong>Work Mode:</strong> แสดง Campaign, Meetings และงาน Work (ซ่อนชื่อธุระส่วนตัวเป็น Personal Busy)</span>`;
             } else {
-                noticeEl.innerHTML = `<span>🗂️ <strong>All Tracks:</strong> แสดง Campaign, Meetings, งาน Work, กิจกรรม Life และวันหยุดร่วมกัน</span><span>${mode.toUpperCase()}</span>`;
+                noticeEl.innerHTML = `<span>🗂️ <strong>All Tracks:</strong> แสดงครบ 24 ชม. ทั้ง Campaign, Meetings, งาน Work, Life และวันหยุด</span>`;
             }
 
             const visibleItems = getFilteredIssues(false);
             if (mode === 'month') renderMonthlyCalendar(anchorDate, visibleItems);
             else if (mode === 'week') renderWeeklyCalendar(anchorDate, visibleItems);
             else renderDailyCalendar(anchorDate, visibleItems);
+
+            lucide.createIcons();
+
+            if (mode === 'week' || mode === 'day') {
+                const scrollKey = `${mode}:${appState.calendarDate}`;
+                if (lastCalAutoScrollKey !== scrollKey) {
+                    lastCalAutoScrollKey = scrollKey;
+                    requestAnimationFrame(() => scrollCalendarToHour(7.5, false));
+                }
+            }
         }
 
-        function renderMonthlyCalendar(anchorDate, visibleItems) {
+        // -------------------- MONTH VIEW (FIXED 7 EQUAL COLUMNS) --------------------
+function renderMonthlyCalendar(anchorDate, visibleItems) {
             const year = anchorDate.getFullYear();
             const month = anchorDate.getMonth();
             const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -3561,12 +3895,15 @@
             const gridStart = new Date(year, month, 1 - startOffset);
             const trackFilter = appState.trackFilter || 'ALL';
             const dayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const MAX_VISIBLE_PILLS = 4;
 
             let html = `
-                <div class="grid grid-cols-7 bg-slate-50 border-b border-jira-border">
-                    ${dayHeaders.map(d => `<div class="py-2.5 text-center text-xs font-bold uppercase text-jira-subtext">${d}</div>`).join('')}
+                <div class="cal-grid-month bg-slate-50 border-b border-jira-border">
+                    ${dayHeaders.map((d, idx) => `
+                        <div class="py-2.5 text-center text-xs font-bold uppercase min-w-0 truncate ${idx >= 5 ? 'text-rose-500' : 'text-jira-subtext'}">${d}</div>
+                    `).join('')}
                 </div>
-                <div class="grid grid-cols-7 divide-x divide-y divide-slate-200/80">
+                <div class="cal-grid-month divide-x divide-y divide-slate-200/80">
             `;
 
             for (let i = 0; i < 42; i++) {
@@ -3575,39 +3912,69 @@
                 const ymd = formatYMD(cellDate);
                 const isCurMonth = cellDate.getMonth() === month;
                 const isToday = ymd === TODAY_STR;
+                const isWeekend = cellDate.getDay() === 0 || cellDate.getDay() === 6;
                 const holiday = (appState.holidays || []).find(h => h.date === ymd);
-                const dayItems = visibleItems.filter(item => item.dueDate === ymd);
+                const dayItems = visibleItems.filter(item => (item.dueDate || item.startDate) === ymd);
                 const dayMeetings = trackFilter !== 'Life' ? (appState.meetings || []).filter(m => m.date === ymd) : [];
                 const dayBusy = (appState.busyBlocks || []).filter(b => b.date === ymd);
                 const campMilestones = trackFilter !== 'Life'
                     ? (appState.campaigns || []).filter(c => c.startDate === ymd || c.endDate === ymd)
                     : [];
 
+                const pills = [];
+                campMilestones.forEach(c => {
+                    const label = `${c.startDate === ymd ? '🚀 Start' : '🏁 End'} ${c.id}: ${c.name}`;
+                    pills.push(`<div onclick="openCampaignModal('${c.id}')" title="${escapeHTML(label)}" class="w-full min-w-0 px-1.5 py-0.5 rounded bg-purple-100 hover:bg-purple-200 text-purple-900 text-[10px] font-bold truncate cursor-pointer">${escapeHTML(label)}</div>`);
+                });
+                dayMeetings.forEach(m => {
+                    const range = m.endTime ? `${m.startTime}–${m.endTime}` : m.startTime;
+                    const tip = `🤝 ${range} ${m.title}`;
+                    pills.push(`<div onclick="openMeetingModal('${m.id}')" title="${escapeHTML(tip)}" class="w-full min-w-0 px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-950 border-l-2 border-amber-600 text-[10px] font-bold truncate cursor-pointer">🤝 ${escapeHTML(m.startTime)} ${escapeHTML(m.title)}</div>`);
+                });
+                dayItems.forEach(iss => {
+                    const isLife = (iss.track || 'Work') === 'Life';
+                    const timePrefix = iss.scheduledStart ? `${iss.scheduledStart} ` : '';
+                    const tip = `${iss.id}: ${iss.summary}${iss.scheduledStart ? ` (${iss.scheduledStart}–${iss.scheduledEnd || ''})` : ''}`;
+                    pills.push(`<div onclick="openIssueModal('${iss.id}')" title="${escapeHTML(tip)}" class="w-full min-w-0 px-1.5 py-0.5 rounded ${isLife ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-l-2 border-emerald-500' : 'bg-blue-50 hover:bg-blue-100 text-blue-900 border-l-2 border-blue-500'} text-[10px] font-medium truncate cursor-pointer ${iss.status === 'Done' ? 'line-through opacity-65' : ''}">${escapeHTML(timePrefix)}${escapeHTML(iss.id)}: ${escapeHTML(iss.summary)}</div>`);
+                });
+                dayBusy.forEach(b => {
+                    const displayTitle = trackFilter === 'Work' ? 'Personal Busy' : b.title;
+                    const range = b.end ? `${b.start}–${b.end}` : b.start;
+                    pills.push(`<div onclick="openBusyBlockModal('${b.id}')" title="🔒 ${escapeHTML(displayTitle)} (${escapeHTML(range)})" class="w-full min-w-0 px-1.5 py-0.5 rounded bg-slate-200/90 hover:bg-slate-300 text-slate-700 text-[10px] font-semibold truncate cursor-pointer">🔒 ${escapeHTML(b.start)} ${escapeHTML(displayTitle)}</div>`);
+                });
+
+                const shownPills = pills.slice(0, MAX_VISIBLE_PILLS);
+                const hiddenCount = Math.max(0, pills.length - MAX_VISIBLE_PILLS);
+
                 html += `
-                    <div class="min-h-[125px] p-1.5 flex flex-col justify-between ${holiday ? 'bg-rose-50/50' : (isCurMonth ? 'bg-white' : 'bg-slate-50/70 text-slate-400')}">
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full ${isToday ? 'bg-jira-blue text-white' : (holiday ? 'text-rose-700' : 'text-jira-text')}">${cellDate.getDate()}</span>
-                                <button type="button" onclick="openIssueModal(null, 'To Do', '${ymd}')" class="text-[10px] font-semibold text-jira-blue hover:underline">+ Add</button>
+                    <div class="min-w-0 overflow-hidden min-h-[126px] p-1.5 flex flex-col justify-between ${holiday ? 'bg-rose-50/45' : (isCurMonth ? (isWeekend ? 'bg-slate-50/40' : 'bg-white') : 'bg-slate-50/80 text-slate-400')}">
+                        <div class="min-w-0 w-full">
+                            <div class="flex items-center justify-between gap-1 mb-1">
+                                <button type="button" onclick="jumpToDayView('${ymd}')" title="ดูตาราง 24 ชม. วันที่ ${ymd}"
+                                    class="text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full shrink-0 transition-colors ${isToday ? 'bg-jira-blue text-white' : (holiday || isWeekend ? 'text-rose-700 hover:bg-rose-100' : 'text-jira-text hover:bg-slate-100')}">
+                                    ${cellDate.getDate()}
+                                </button>
+                                <button type="button" onclick="openIssueModal(null, 'To Do', '${ymd}')" class="text-[10px] font-semibold text-jira-blue hover:underline shrink-0">+ Add</button>
                             </div>
-                            ${holiday ? `<div class="mb-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold truncate">🎌 ${escapeHTML(holiday.name)}</div>` : ''}
-                            <div class="space-y-1">
-                                ${campMilestones.map(c => `<div onclick="openCampaignModal('${c.id}')" class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 text-[10px] font-bold truncate cursor-pointer">${c.startDate === ymd ? '🚀 Start' : '🏁 End'} ${c.id}</div>`).join('')}
-                                ${dayMeetings.map(m => `<div onclick="openMeetingModal('${m.id}')" class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-950 border-l-2 border-amber-600 text-[10px] font-bold truncate cursor-pointer">🤝 ${m.startTime} ${escapeHTML(m.title)}</div>`).join('')}
-                                ${dayItems.map(iss => `<div onclick="openIssueModal('${iss.id}')" class="px-1.5 py-0.5 rounded ${(iss.track || 'Work') === 'Life' ? 'bg-emerald-50 text-emerald-900 border-l-2 border-emerald-500' : 'bg-blue-50 text-blue-900 border-l-2 border-blue-500'} text-[10px] font-medium truncate cursor-pointer">${iss.id}: ${escapeHTML(iss.summary)}</div>`).join('')}
-                                ${dayBusy.map(b => trackFilter === 'Work'
-                                    ? `<div class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold truncate">🔒 Personal Busy (${b.start})</div>`
-                                    : `<div class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] font-semibold truncate">🔒 ${escapeHTML(b.title)} (${b.start})</div>`
-                                ).join('')}
+                            ${holiday ? `<div title="🎌 วันหยุด: ${escapeHTML(holiday.name)}" class="mb-1 w-full min-w-0 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold truncate">🎌 ${escapeHTML(holiday.name)}</div>` : ''}
+                            <div class="space-y-1 min-w-0 w-full">
+                                ${shownPills.join('')}
+                                ${hiddenCount > 0 ? `
+                                    <button type="button" onclick="jumpToDayView('${ymd}')" class="w-full text-left px-1.5 py-0.5 rounded text-[10px] font-bold text-jira-blue hover:bg-blue-50 truncate">
+                                        +${hiddenCount} รายการเพิ่มเติม...
+                                    </button>
+                                ` : ''}
                             </div>
                         </div>
                     </div>
                 `;
             }
+
             html += `</div>`;
             document.getElementById('calendarMainContainer').innerHTML = html;
         }
 
+        // -------------------- WEEK VIEW (FULL 24 HOURS + FIXED 7 COLUMNS) --------------------
         function renderWeeklyCalendar(anchorDate, visibleItems) {
             const offset = (anchorDate.getDay() + 6) % 7;
             const weekStart = new Date(anchorDate);
@@ -3617,75 +3984,257 @@
                 d.setDate(weekStart.getDate() + i);
                 return d;
             });
+
             document.getElementById('calendarPeriodTitle').textContent = `${formatYMD(weekDays[0])} – ${formatYMD(weekDays[6])}`;
             const trackFilter = appState.trackFilter || 'ALL';
-            const hours = Array.from({ length: 13 }, (_, idx) => idx + 8);
+            const hours24 = Array.from({ length: 24 }, (_, h) => h);
+            const totalHeightPx = 24 * CAL_HOUR_HEIGHT;
 
-            let html = `<div class="overflow-x-auto"><div class="min-w-[820px]">
-                <div class="grid grid-cols-[64px_repeat(7,1fr)] bg-slate-50 border-b border-jira-border">
-                    <div class="p-2 text-[10px] font-bold text-jira-muted text-center">TIME</div>
-                    ${weekDays.map(d => `<div class="p-2 text-center border-l border-slate-200 text-xs font-bold">${formatYMD(d).slice(5)}</div>`).join('')}
-                </div>
-                <div class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto">`;
-
-            hours.forEach(hour => {
-                const hStr = String(hour).padStart(2, '0') + ':00';
-                html += `<div class="grid grid-cols-[64px_repeat(7,1fr)] min-h-[52px]">
-                    <div class="pr-2 py-1 text-right text-[11px] text-jira-muted">${hStr}</div>
-                    ${weekDays.map(d => {
-                        const ymd = formatYMD(d);
-                        const slotMtgs = trackFilter !== 'Life' ? (appState.meetings || []).filter(m => m.date === ymd && m.startTime && parseInt(m.startTime.split(':')[0], 10) === hour) : [];
-                        const slotItems = visibleItems.filter(i => i.dueDate === ymd && i.scheduledStart && parseInt(i.scheduledStart.split(':')[0], 10) === hour);
-                        return `<div class="border-l border-slate-200/80 p-1 space-y-1">
-                            ${slotMtgs.map(m => `<div onclick="openMeetingModal('${m.id}')" class="p-1 rounded bg-amber-100 text-amber-950 text-[10px] font-bold cursor-pointer truncate">🤝 ${m.startTime}-${m.endTime} ${escapeHTML(m.title)}</div>`).join('')}
-                            ${slotItems.map(i => `<div onclick="openIssueModal('${i.id}')" class="p-1 rounded bg-blue-50 text-blue-900 text-[10px] font-semibold cursor-pointer truncate">${i.scheduledStart} ${i.id}</div>`).join('')}
-                        </div>`;
-                    }).join('')}
-                </div>`;
+            const dayMetaList = weekDays.map(d => {
+                const ymd = formatYMD(d);
+                const isToday = ymd === TODAY_STR;
+                const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                const holiday = (appState.holidays || []).find(h => h.date === ymd);
+                const campMilestones = trackFilter !== 'Life'
+                    ? (appState.campaigns || []).filter(c => c.startDate === ymd || c.endDate === ymd)
+                    : [];
+                const untimedIssues = visibleItems.filter(i => (i.dueDate || i.startDate) === ymd && !i.scheduledStart);
+                const timedEvents = buildTimedEventsForDate(ymd, visibleItems, trackFilter);
+                return { dateObj: d, ymd, isToday, isWeekend, holiday, campMilestones, untimedIssues, timedEvents };
             });
-            html += `</div></div></div>`;
-            document.getElementById('calendarMainContainer').innerHTML = html;
-        }
 
-        function renderDailyCalendar(anchorDate, visibleItems) {
-            const ymd = formatYMD(anchorDate);
-            document.getElementById('calendarPeriodTitle').textContent = ymd;
-            const trackFilter = appState.trackFilter || 'ALL';
-            const dayMtgs = trackFilter !== 'Life' ? (appState.meetings || []).filter(m => m.date === ymd) : [];
-            const dayItems = visibleItems.filter(i => i.dueDate === ymd);
+            const hasAnyAllDay = dayMetaList.some(m => m.holiday || m.campMilestones.length > 0 || m.untimedIssues.length > 0);
 
-            document.getElementById('calendarMainContainer').innerHTML = `
-                <div class="p-5 space-y-4">
-                    <div class="flex items-center justify-between">
-                        <h3 class="font-bold text-sm text-jira-text">ตารางประจำวันที่ ${ymd}</h3>
-                        <div class="flex gap-2">
-                            <button type="button" onclick="openMeetingModal(null, '${ymd}')" class="text-xs font-semibold bg-amber-100 text-amber-900 px-3 py-1.5 rounded-lg">+ Meeting</button>
-                            <button type="button" onclick="openIssueModal(null, 'To Do', '${ymd}')" class="text-xs font-semibold bg-jira-blue text-white px-3 py-1.5 rounded-lg">+ Task</button>
+            let html = `
+                <div class="overflow-x-auto">
+                    <div id="calTimelineScroller" class="min-w-[860px] max-h-[680px] overflow-y-auto relative">
+                        <!-- Sticky Header + All-Day Strip -->
+                        <div class="sticky top-0 z-30 bg-white shadow-2xs">
+                            <div class="cal-grid-week bg-slate-50 border-b border-jira-border">
+                                <div class="p-2 flex flex-col items-center justify-center text-[10px] font-bold text-jira-muted">
+                                    <span>24 HR</span>
+                                    <span class="text-[9px] font-normal">GMT+7</span>
+                                </div>
+                                ${dayMetaList.map(m => `
+                                    <div onclick="jumpToDayView('${m.ymd}')" title="คลิกเพื่อดู Day View วันที่ ${m.ymd}${m.holiday ? ` (${m.holiday.name})` : ''}"
+                                        class="min-w-0 overflow-hidden p-2 border-l border-slate-200 cursor-pointer transition-colors hover:bg-slate-100/80 ${m.isToday ? 'bg-blue-50/70' : (m.holiday ? 'bg-rose-50/50' : '')}">
+                                        <div class="flex items-center justify-center gap-1.5 min-w-0">
+                                            <span class="text-[11px] font-semibold uppercase ${m.isToday ? 'text-jira-blue' : (m.isWeekend || m.holiday ? 'text-rose-600' : 'text-jira-subtext')}">
+                                                ${getDayShortLabelEN(m.dateObj)}
+                                            </span>
+                                            <span class="text-xs font-bold w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${m.isToday ? 'bg-jira-blue text-white' : (m.holiday ? 'text-rose-700' : 'text-jira-text')}">
+                                                ${m.dateObj.getDate()}
+                                            </span>
+                                        </div>
+                                        ${m.holiday ? `
+                                            <div title="🎌 ${escapeHTML(m.holiday.name)}" class="mt-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold truncate text-center">
+                                                🎌 ${escapeHTML(m.holiday.name)}
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+
+                            ${hasAnyAllDay ? `
+                                <div class="cal-grid-week bg-slate-50/60 border-b border-jira-border">
+                                    <div class="px-1.5 py-2 text-right text-[10px] font-bold text-jira-muted flex items-start justify-end">All day</div>
+                                    ${dayMetaList.map(m => `
+                                        <div class="min-w-0 overflow-hidden p-1 border-l border-slate-200 space-y-1 max-h-[82px] overflow-y-auto">
+                                            ${m.campMilestones.map(c => {
+                                                const txt = `${c.startDate === m.ymd ? '🚀' : '🏁'} ${c.id} ${c.name}`;
+                                                return `<div onclick="openCampaignModal('${c.id}')" title="${escapeHTML(txt)}" class="w-full min-w-0 px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 text-[10px] font-bold truncate cursor-pointer">${escapeHTML(txt)}</div>`;
+                                            }).join('')}
+                                            ${m.untimedIssues.map(iss => {
+                                                const isLife = (iss.track || 'Work') === 'Life';
+                                                const txt = `${iss.id}: ${iss.summary}`;
+                                                return `<div onclick="openIssueModal('${iss.id}')" title="${escapeHTML(txt)} (ยังไม่ระบุเวลา)" class="w-full min-w-0 px-1.5 py-0.5 rounded ${isLife ? 'bg-emerald-50 text-emerald-900 border-l-2 border-emerald-500' : 'bg-blue-50 text-blue-900 border-l-2 border-blue-500'} text-[10px] font-medium truncate cursor-pointer">${escapeHTML(txt)}</div>`;
+                                            }).join('')}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : ''}
                         </div>
-                    </div>
-                    <div class="space-y-2">
-                        ${dayMtgs.map(m => `
-                            <div onclick="openMeetingModal('${m.id}')" class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex justify-between items-center cursor-pointer">
-                                <div>
-                                    <div class="text-xs font-bold text-amber-900">🤝 ${m.startTime} – ${m.endTime} • ${m.id}</div>
-                                    <div class="text-sm font-bold text-jira-text">${escapeHTML(m.title)}</div>
-                                </div>
-                                <span class="text-xs font-semibold text-amber-800">${m.skipInSchedule ? '⏱️ Skip ในตารางงาน' : ''}</span>
+
+                        <!-- 24-Hour Body Grid -->
+                        <div class="cal-grid-week relative" style="height:${totalHeightPx}px;">
+                            <div class="relative bg-slate-50/40 select-none">
+                                ${hours24.map(h => `
+                                    <div style="height:${CAL_HOUR_HEIGHT}px;" class="pr-2 pt-1 text-right text-[11px] font-medium text-jira-muted border-b border-slate-200/70">
+                                        ${String(h).padStart(2, '0')}:00
+                                    </div>
+                                `).join('')}
                             </div>
-                        `).join('')}
-                        ${dayItems.map(i => `
-                            <div onclick="openIssueModal('${i.id}')" class="p-3 rounded-xl bg-white border border-jira-border flex justify-between items-center cursor-pointer">
-                                <div>
-                                    <div class="text-xs font-bold text-jira-blue">${i.scheduledStart || 'All day'} • ${i.id}</div>
-                                    <div class="text-sm font-semibold text-jira-text">${escapeHTML(i.summary)}</div>
+
+                            ${dayMetaList.map(m => `
+                                <div class="relative min-w-0 overflow-hidden border-l border-slate-200 ${m.isToday ? 'bg-blue-50/15' : ''}" style="height:${totalHeightPx}px;">
+                                    ${hours24.map(h => {
+                                        const isOffHour = h < 8 || h >= 19;
+                                        return `
+                                            <div onclick="handleEmptyHourSlotClick('${m.ymd}', ${h})"
+                                                title="คลิกเพื่อเพิ่มงานวันที่ ${m.ymd} เวลา ${String(h).padStart(2, '0')}:00"
+                                                style="height:${CAL_HOUR_HEIGHT}px;"
+                                                class="border-b border-slate-200/70 relative cursor-pointer hover:bg-blue-50/40 transition-colors ${isOffHour ? 'bg-slate-50/75' : 'bg-white/60'}">
+                                                <div class="absolute left-0 right-0 top-1/2 border-t border-dashed border-slate-200/60 pointer-events-none"></div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+
+                                    ${m.isToday ? renderCurrentTimeLineHTML() : ''}
+                                    ${m.timedEvents.map(ev => renderTimedEventBlockHTML(ev)).join('')}
                                 </div>
-                                <span class="text-xs font-bold bg-slate-100 px-2 py-1 rounded">${i.status}</span>
-                            </div>
-                        `).join('')}
-                        ${dayMtgs.length === 0 && dayItems.length === 0 ? `<div class="p-8 text-center text-xs text-jira-muted">ไม่มีรายการในวันนี้</div>` : ''}
+                            `).join('')}
+                        </div>
                     </div>
                 </div>
             `;
+
+            document.getElementById('calendarMainContainer').innerHTML = html;
+        }
+
+        // -------------------- DAY VIEW (FULL 24 HOURS + DAILY FOCUS SUMMARY) --------------------
+        function renderDailyCalendar(anchorDate, visibleItems) {
+            const ymd = formatYMD(anchorDate);
+            const isToday = ymd === TODAY_STR;
+            const holiday = (appState.holidays || []).find(h => h.date === ymd);
+            const trackFilter = appState.trackFilter || 'ALL';
+            const hours24 = Array.from({ length: 24 }, (_, h) => h);
+            const totalHeightPx = 24 * CAL_HOUR_HEIGHT;
+
+            document.getElementById('calendarPeriodTitle').textContent = `${getDayShortLabelTH(anchorDate)} ${ymd}`;
+
+            const campMilestones = trackFilter !== 'Life'
+                ? (appState.campaigns || []).filter(c => c.startDate === ymd || c.endDate === ymd)
+                : [];
+            const untimedIssues = visibleItems.filter(i => (i.dueDate || i.startDate) === ymd && !i.scheduledStart);
+            const timedEvents = buildTimedEventsForDate(ymd, visibleItems, trackFilter);
+
+            const meetingMins = timedEvents.filter(e => e.kind === 'meeting').reduce((s, e) => s + (e.endMin - e.startMin), 0);
+            const taskMins = timedEvents.filter(e => e.kind === 'issue').reduce((s, e) => s + (e.endMin - e.startMin), 0);
+            const busyMins = timedEvents.filter(e => e.kind === 'busy').reduce((s, e) => s + (e.endMin - e.startMin), 0);
+
+            const html = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-jira-border">
+                    <!-- Left: Full 24-Hour Timeline (8 cols) -->
+                    <div class="lg:col-span-8 min-w-0">
+                        <div id="calTimelineScroller" class="max-h-[680px] overflow-y-auto relative">
+                            <div class="sticky top-0 z-30 bg-white border-b border-jira-border">
+                                <div class="px-4 py-2.5 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isToday ? 'bg-jira-blue text-white' : 'bg-slate-200 text-jira-text'}">${getDayShortLabelEN(anchorDate)}</span>
+                                        <span class="text-sm font-bold text-jira-text">${ymd}</span>
+                                        ${holiday ? `<span title="${escapeHTML(holiday.name)}" class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-xs font-bold truncate max-w-[240px]">🎌 ${escapeHTML(holiday.name)}</span>` : ''}
+                                    </div>
+                                    <span class="text-[11px] text-jira-muted">คลิกช่องเวลาว่างเพื่อสร้างงานในช่วงเวลานั้น</span>
+                                </div>
+                            </div>
+
+                            <div class="cal-grid-day relative" style="height:${totalHeightPx}px;">
+                                <div class="relative bg-slate-50/40 select-none">
+                                    ${hours24.map(h => `
+                                        <div style="height:${CAL_HOUR_HEIGHT}px;" class="pr-2 pt-1 text-right text-[11px] font-medium text-jira-muted border-b border-slate-200/70">
+                                            ${String(h).padStart(2, '0')}:00
+                                        </div>
+                                    `).join('')}
+                                </div>
+
+                                <div class="relative min-w-0 overflow-hidden border-l border-slate-200" style="height:${totalHeightPx}px;">
+                                    ${hours24.map(h => {
+                                        const isOffHour = h < 8 || h >= 19;
+                                        return `
+                                            <div onclick="handleEmptyHourSlotClick('${ymd}', ${h})"
+                                                title="คลิกเพื่อเพิ่มงานเวลา ${String(h).padStart(2, '0')}:00"
+                                                style="height:${CAL_HOUR_HEIGHT}px;"
+                                                class="border-b border-slate-200/70 relative cursor-pointer hover:bg-blue-50/40 transition-colors ${isOffHour ? 'bg-slate-50/75' : 'bg-white'}">
+                                                <div class="absolute left-0 right-0 top-1/2 border-t border-dashed border-slate-200/60 pointer-events-none"></div>
+                                            </div>
+                                        `;
+                                    }).join('')}
+
+                                    ${isToday ? renderCurrentTimeLineHTML() : ''}
+                                    ${timedEvents.map(ev => renderTimedEventBlockHTML(ev)).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Daily Focus Panel (4 cols) -->
+                    <div class="lg:col-span-4 p-4 space-y-4 bg-slate-50/40">
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-bold text-sm text-jira-text">สรุปประจำวัน</h3>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="openMeetingModal(null, '${ymd}', '10:00')" class="text-[11px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 px-2.5 py-1 rounded-lg">+ Meeting</button>
+                                <button type="button" onclick="openIssueModal(null, 'To Do', '${ymd}', '09:00', '10:00')" class="text-[11px] font-semibold bg-jira-blue hover:bg-jira-blueHover text-white px-2.5 py-1 rounded-lg">+ Task</button>
+                            </div>
+                        </div>
+
+                        ${holiday ? `
+                            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900">
+                                <div class="font-bold">🎌 วันหยุดประจำวัน</div>
+                                <div class="mt-0.5">${escapeHTML(holiday.name)}</div>
+                            </div>
+                        ` : ''}
+
+                        <div class="grid grid-cols-3 gap-2 text-center">
+                            <div class="bg-white p-2.5 rounded-xl border border-amber-200/80">
+                                <div class="text-[10px] font-bold text-amber-800 uppercase">Meetings</div>
+                                <div class="text-sm font-bold text-jira-text mt-0.5">${meetingMins ? formatDurationThai(meetingMins) : '0 น.'}</div>
+                            </div>
+                            <div class="bg-white p-2.5 rounded-xl border border-blue-200/80">
+                                <div class="text-[10px] font-bold text-jira-blue uppercase">Tasks</div>
+                                <div class="text-sm font-bold text-jira-text mt-0.5">${taskMins ? formatDurationThai(taskMins) : '0 น.'}</div>
+                            </div>
+                            <div class="bg-white p-2.5 rounded-xl border border-slate-200">
+                                <div class="text-[10px] font-bold text-slate-600 uppercase">Busy</div>
+                                <div class="text-sm font-bold text-jira-text mt-0.5">${busyMins ? formatDurationThai(busyMins) : '0 น.'}</div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="text-[11px] font-bold uppercase text-jira-subtext">All-Day / ยังไม่ระบุช่วงเวลา</div>
+                            ${campMilestones.length === 0 && untimedIssues.length === 0
+                                ? `<div class="text-xs text-jira-muted italic bg-white p-3 rounded-lg border border-dashed border-slate-200">ไม่มีรายการ All-Day</div>`
+                                : `<div class="space-y-1.5">
+                                    ${campMilestones.map(c => `
+                                        <div onclick="openCampaignModal('${c.id}')" class="p-2 rounded-lg bg-purple-50 hover:bg-purple-100 border border-purple-200 text-xs cursor-pointer">
+                                            <div class="font-bold text-purple-900">${c.startDate === ymd ? '🚀 Start Campaign' : '🏁 End Campaign'} • ${c.id}</div>
+                                            <div class="text-purple-950 truncate">${escapeHTML(c.name)}</div>
+                                        </div>
+                                    `).join('')}
+                                    ${untimedIssues.map(iss => `
+                                        <div onclick="openIssueModal('${iss.id}')" class="p-2 rounded-lg bg-white hover:border-jira-blue border border-jira-border text-xs cursor-pointer flex items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="font-bold text-jira-blue">${iss.id}</div>
+                                                <div class="text-jira-text truncate">${escapeHTML(iss.summary)}</div>
+                                            </div>
+                                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 shrink-0">${iss.status}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>`
+                            }
+                        </div>
+
+                        <div class="space-y-2">
+                            <div class="text-[11px] font-bold uppercase text-jira-subtext">ตารางเวลาทั้งหมด (${timedEvents.length})</div>
+                            ${timedEvents.length === 0
+                                ? `<div class="text-xs text-jira-muted italic bg-white p-3 rounded-lg border border-dashed border-slate-200">ยังไม่มีรายการที่ระบุเวลา</div>`
+                                : `<div class="space-y-1.5 max-h-[260px] overflow-y-auto pr-1">
+                                    ${timedEvents.map(ev => `
+                                        <div onclick="${ev.onclick}" class="p-2.5 rounded-lg bg-white hover:shadow-xs border border-jira-border text-xs cursor-pointer">
+                                            <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-jira-subtext">
+                                                <span>${ev.timeText}</span>
+                                                <span class="text-[10px] font-semibold">${formatDurationThai(ev.endMin - ev.startMin)}</span>
+                                            </div>
+                                            <div class="font-semibold text-jira-text mt-0.5 leading-snug ${ev.isDone ? 'line-through opacity-65' : ''}">${escapeHTML(ev.title)}</div>
+                                        </div>
+                                    `).join('')}
+                                </div>`
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('calendarMainContainer').innerHTML = html;
         }
 
         // =========================================================================
@@ -3835,7 +4384,7 @@
             sumEl.textContent = `เริ่มทำ ${res.startDate} (ข้ามเสาร์-อาทิตย์/วันหยุด ${res.skippedDays.length} วัน${skipMtg ? `, หัก Meeting ${res.meetingHoursLost} ชม.` : ''})`;
         }
 
-        function openIssueModal(issueId = null, defaultStatus = 'To Do', defaultDueDate = '') {
+        function openIssueModal(issueId = null, defaultStatus = 'To Do', defaultDueDate = '', defaultStart = '', defaultEnd = '') {
             populateSharedDropdowns();
             const modal = document.getElementById('issueModal');
             const deleteBtn = document.getElementById('deleteIssueBtn');
@@ -3869,6 +4418,8 @@
                 setModalTrack(appState.trackFilter === 'Life' ? 'Life' : 'Work');
                 document.getElementById('fieldStatus').value = defaultStatus;
                 document.getElementById('fieldDueDate').value = defaultDueDate;
+                document.getElementById('fieldScheduledStart').value = defaultStart;
+                document.getElementById('fieldScheduledEnd').value = defaultEnd;
                 document.getElementById('fieldSkipMeetings').checked = true;
                 deleteBtn.classList.add('hidden');
             }
@@ -3925,9 +4476,29 @@
             showToast(`ลบ ${editId} แล้ว`);
         }
 
-        function openBusyBlockModal() {
-            document.getElementById('busyTitleInput').value = '';
-            document.getElementById('busyDateInput').value = appState.calendarDate || TODAY_STR;
+        function openBusyBlockModal(busyId = null, defaultDate = '', defaultStart = '12:00', defaultEnd = '13:00') {
+            const deleteBtn = document.getElementById('deleteBusyBtn');
+            const titleEl = document.getElementById('busyModalTitle');
+            const existing = busyId ? (appState.busyBlocks || []).find(b => b.id === busyId) : null;
+
+            if (existing) {
+                document.getElementById('editBusyId').value = existing.id;
+                document.getElementById('busyTitleInput').value = existing.title || '';
+                document.getElementById('busyDateInput').value = existing.date || TODAY_STR;
+                document.getElementById('busyStartInput').value = existing.start || '12:00';
+                document.getElementById('busyEndInput').value = existing.end || '13:00';
+                if (titleEl) titleEl.innerHTML = `<i data-lucide="lock" class="w-4 h-4 text-slate-700"></i><span>แก้ไขช่วงเวลาส่วนตัว (Personal Busy)</span>`;
+                if (deleteBtn) deleteBtn.classList.remove('hidden');
+            } else {
+                document.getElementById('editBusyId').value = '';
+                document.getElementById('busyTitleInput').value = '';
+                document.getElementById('busyDateInput').value = defaultDate || appState.calendarDate || TODAY_STR;
+                document.getElementById('busyStartInput').value = defaultStart;
+                document.getElementById('busyEndInput').value = defaultEnd;
+                if (titleEl) titleEl.innerHTML = `<i data-lucide="lock" class="w-4 h-4 text-slate-700"></i><span>เพิ่มช่วงเวลาส่วนตัว (Personal Busy)</span>`;
+                if (deleteBtn) deleteBtn.classList.add('hidden');
+            }
+
             document.getElementById('busyBlockModal').classList.remove('hidden');
             lucide.createIcons();
         }
@@ -3936,17 +4507,38 @@
         }
         function saveBusyBlock(e) {
             e.preventDefault();
-            appState.busyBlocks.push({
-                id: 'BUSY-' + Date.now(),
+            const editId = document.getElementById('editBusyId').value;
+            const payload = {
                 title: document.getElementById('busyTitleInput').value.trim(),
                 date: document.getElementById('busyDateInput').value,
                 start: document.getElementById('busyStartInput').value,
                 end: document.getElementById('busyEndInput').value
-            });
+            };
+
+            if (editId) {
+                const idx = (appState.busyBlocks || []).findIndex(b => b.id === editId);
+                if (idx !== -1) appState.busyBlocks[idx] = { ...appState.busyBlocks[idx], ...payload };
+                showToast('อัปเดตช่วงเวลาส่วนตัวแล้ว');
+            } else {
+                appState.busyBlocks.push({
+                    id: 'BUSY-' + Date.now(),
+                    ...payload
+                });
+                showToast('เพิ่มช่วงเวลาส่วนตัวแล้ว');
+            }
+
             commitStateChange();
             closeBusyBlockModal();
             renderCalendar();
-            showToast('เพิ่มช่วงเวลาส่วนตัวแล้ว');
+        }
+        function deleteCurrentBusyBlock() {
+            const editId = document.getElementById('editBusyId').value;
+            if (!editId) return;
+            appState.busyBlocks = (appState.busyBlocks || []).filter(b => b.id !== editId);
+            commitStateChange();
+            closeBusyBlockModal();
+            renderCalendar();
+            showToast('ลบช่วงเวลาส่วนตัวแล้ว');
         }
 
         function toggleDataMenu() {
