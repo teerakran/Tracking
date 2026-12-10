@@ -1748,7 +1748,20 @@
                 let existingGroup = tree.find(item => item.name.toLowerCase() === gName.toLowerCase());
                 if (!existingGroup) {
                     existingGroup = {
-                        id: (g && g.id) || `PG-${Date.now()}-${gIdx}`, name: gName, subGroups: [] }; tree.push(existingGroup); }  (Array.isArray(g && g.subGroups) ? g.subGroups : []).forEach((sg, sgIdx) => { const sgName = String(sg && sg.name ? sg.name : '').trim(); if (!sgName) return; let existingSub = existingGroup.subGroups.find(item => item.name.toLowerCase() === sgName.toLowerCase()); if (!existingSub) { existingSub = { id: (sg && sg.id) \vert{}\vert{} `SPG-${Date.now()}-${gIdx}-${sgIdx}`,
+                        id: (g && g.id) || `PG-${Date.now()}-${gIdx}`,
+                        name: gName,
+                        subGroups: []
+                    };
+                    tree.push(existingGroup);
+                }
+
+                (Array.isArray(g && g.subGroups) ? g.subGroups : []).forEach((sg, sgIdx) => {
+                    const sgName = String(sg && sg.name ? sg.name : '').trim();
+                    if (!sgName) return;
+                    let existingSub = existingGroup.subGroups.find(item => item.name.toLowerCase() === sgName.toLowerCase());
+                    if (!existingSub) {
+                        existingSub = {
+                            id: (sg && sg.id) || `SPG-${Date.now()}-${gIdx}-${sgIdx}`,
                             name: sgName,
                             products: []
                         };
@@ -1895,7 +1908,8 @@
                         : `<span class="text-[10px] text-emerald-700 italic">(ทั้ง Sub-group)</span>`;
                     branchBadges.push(`
                         <span class="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-flex items-center flex-wrap gap-1">
-                            <span>📦 ${escapeHTML(gObj.name)} › ${escapeHTML(sgObj.name)} ›</span>${chips}
+                            <span>📦 ${escapeHTML(gObj.name)} › ${escapeHTML(sgObj.name)} ›</span>
+                            ${chips}
                         </span>
                     `);
                 });
@@ -2203,7 +2217,47 @@
                 return true;
             } catch (err) {
                 updateSyncIndicator('Sync failed (local saved)', 'error');
-                if (notifyUser) showToast(`Push ไม่สำเร็จ: ${err.message}`, 'error'); return false; } finally { isSyncingToSheet = false; if (pendingSyncAfterCurrent) pushStateToGoogleSheet(false); } }  async function pullStateFromGoogleSheet(notifyUser = false) { const url = getSheetWebAppUrl(); if (!url) { if (notifyUser) showToast('กรุณาวาง Google Apps Script Web App URL (/exec) ก่อน', 'warning'); return false; }  updateSyncIndicator('Pulling...', 'syncing'); try { const res = await fetch(url, { method: 'GET' }); const json = await res.json(); if (!json.ok) throw new Error(json.error \vert{}\vert{} 'Pull failed');  if (json.data && (Array.isArray(json.data.campaigns) \vert{}\vert{} Array.isArray(json.data.issues))) { const cloudTs = Date.parse(json.updatedAt \vert{}\vert{} json.data.updatedAt \vert{}\vert{} 0) \vert{}\vert{} 0; const localTs = Date.parse(appState.updatedAt \vert{}\vert{} 0) \vert{}\vert{} 0; if (notifyUser \vert{}\vert{} cloudTs >= localTs) { appState = normalizeStateShape(json.data); localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); renderCurrentView(); updateSyncIndicator('Synced from Sheet', 'cloud'); if (notifyUser) showToast('Pull ข้อมูลล่าสุดจาก Google Sheet สำเร็จ'); } else { updateSyncIndicator('Local newer than Sheet', 'local'); } } else { updateSyncIndicator('Sheet empty • Ready', 'local'); if (notifyUser) showToast('ยังไม่มีข้อมูลบน Google Sheet'); } return true; } catch (err) { updateSyncIndicator('Pull failed (using local)', 'error'); if (notifyUser) showToast(`Pull ไม่สำเร็จ: ${err.message}`, 'error');
+                if (notifyUser) showToast(`Push ไม่สำเร็จ: ${err.message}`, 'error');
+                return false;
+            } finally {
+                isSyncingToSheet = false;
+                if (pendingSyncAfterCurrent) pushStateToGoogleSheet(false);
+            }
+        }
+
+        async function pullStateFromGoogleSheet(notifyUser = false) {
+            const url = getSheetWebAppUrl();
+            if (!url) {
+                if (notifyUser) showToast('กรุณาวาง Google Apps Script Web App URL (/exec) ก่อน', 'warning');
+                return false;
+            }
+
+            updateSyncIndicator('Pulling...', 'syncing');
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                const json = await res.json();
+                if (!json.ok) throw new Error(json.error || 'Pull failed');
+
+                if (json.data && (Array.isArray(json.data.campaigns) || Array.isArray(json.data.issues))) {
+                    const cloudTs = Date.parse(json.updatedAt || json.data.updatedAt || 0) || 0;
+                    const localTs = Date.parse(appState.updatedAt || 0) || 0;
+                    if (notifyUser || cloudTs >= localTs) {
+                        appState = normalizeStateShape(json.data);
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                        renderCurrentView();
+                        updateSyncIndicator('Synced from Sheet', 'cloud');
+                        if (notifyUser) showToast('Pull ข้อมูลล่าสุดจาก Google Sheet สำเร็จ');
+                    } else {
+                        updateSyncIndicator('Local newer than Sheet', 'local');
+                    }
+                } else {
+                    updateSyncIndicator('Sheet empty • Ready', 'local');
+                    if (notifyUser) showToast('ยังไม่มีข้อมูลบน Google Sheet');
+                }
+                return true;
+            } catch (err) {
+                updateSyncIndicator('Pull failed (using local)', 'error');
+                if (notifyUser) showToast(`Pull ไม่สำเร็จ: ${err.message}`, 'error');
                 return false;
             }
         }
@@ -2286,7 +2340,20 @@
                 tree.forEach(g => {
                     (g.subGroups || []).forEach(sg => {
                         (sg.products || []).forEach(p => {
-                            const hay = `${g.name}${sg.name} ${p}`.toLowerCase(); if (hay.includes(q)) { quickSearchResults.push({ groupName: g.name, subGroupName: sg.name, product: p }); } }); }); }); }  // Summary Chips of selected paths const summaryChips = []; sel.products.forEach(p => { const paths = findProductPathsInTree(tree, p); const pathLabel = paths.length ? `${paths[0].group} › ${paths[0].subGroup} ›${p}` : p;
+                            const hay = `${g.name} ${sg.name} ${p}`.toLowerCase();
+                            if (hay.includes(q)) {
+                                quickSearchResults.push({ groupName: g.name, subGroupName: sg.name, product: p });
+                            }
+                        });
+                    });
+                });
+            }
+
+            // Summary Chips of selected paths
+            const summaryChips = [];
+            sel.products.forEach(p => {
+                const paths = findProductPathsInTree(tree, p);
+                const pathLabel = paths.length ? `${paths[0].group} › ${paths[0].subGroup} › ${p}` : p;
                 summaryChips.push(`
                     <span class="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-600 text-white px-2.5 py-0.5 rounded-full">
                         <span>${escapeHTML(pathLabel)}</span>
@@ -2302,4 +2369,460 @@
                         <span class="text-[11px] font-bold text-emerald-950 uppercase">
                             รายการที่เลือกแล้ว (${sel.groups.length} Groups • ${sel.subGroups.length} Sub-Groups • ${sel.products.length} Products)
                         </span>
-                        ${(sel.groups.length || sel.subGroups.length || sel.
+                        ${(sel.groups.length || sel.subGroups.length || sel.products.length) ? `
+                            <button type="button" data-clear-all-tree="1" class="text-[11px] font-semibold text-rose-600 hover:underline">ล้างทั้งหมด</button>
+                        ` : ''}
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5 min-h-[24px]">
+                        ${summaryChips.length > 0
+                            ? summaryChips.join('')
+                            : `<span class="text-[11px] text-jira-muted italic">เลือก Product Group ด้านล่าง หรือพิมพ์ค้นหาชื่อ Product เพื่อเลือกข้ามขาอัตโนมัติ</span>`
+                        }
+                    </div>
+
+                    <div class="relative">
+                        <input type="text" value="${escapeHTML(searchQuery || '')}" data-tree-search="1"
+                            placeholder="🔍 ค้นหาลัดข้ามชั้น (เช่น Reserve Infinite, Term Debt) เพื่อ Auto-select ทั้ง 3 ระดับ..."
+                            class="w-full text-xs bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 focus:outline-none focus:bg-white focus:border-emerald-600">
+                    </div>
+
+                    ${q ? `
+                        <div class="p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+                            <div class="text-[10px] font-bold uppercase text-emerald-900">ผลการค้นหาข้ามชั้น (${quickSearchResults.length} รายการ)</div>
+                            ${quickSearchResults.length === 0
+                                ? `<div class="text-[11px] text-jira-muted">ไม่พบ Product ที่ตรงกับ "${escapeHTML(searchQuery)}"</div>`
+                                : `<div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                                    ${quickSearchResults.map(r => {
+                                        const isPicked = sel.products.some(p => p.toLowerCase() === r.product.toLowerCase());
+                                        return `
+                                            <button type="button"
+                                                data-quick-pick-g="${escapeHTML(r.groupName)}"
+                                                data-quick-pick-sg="${escapeHTML(r.subGroupName)}"
+                                                data-quick-pick-p="${escapeHTML(r.product)}"
+                                                class="text-left text-[11px] px-2.5 py-1 rounded-lg border transition-colors ${isPicked ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'bg-white hover:border-emerald-500 text-jira-text border-slate-200'}">
+                                                ${isPicked ? '✓ ' : '+ '}
+                                                <span class="opacity-75">${escapeHTML(r.groupName)} › ${escapeHTML(r.subGroupName)} ›</span>
+                                                <strong>${escapeHTML(r.product)}</strong>
+                                            </button>
+                                        `;
+                                    }).join('')}
+                                </div>`
+                            }
+                        </div>
+                    ` : ''}
+                </div>
+
+                <!-- 3-Column Cascading Hierarchy -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+                    <!-- LEVEL 1: PRODUCT GROUPS -->
+                    <div class="bg-white p-3 rounded-xl border border-emerald-200/90 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-emerald-950 uppercase">1. Product Group (Multi)</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">${sel.groups.length}</span>
+                        </div>
+                        <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            ${tree.map(g => {
+                                const checked = sel.groups.some(x => x.toLowerCase() === g.name.toLowerCase());
+                                return `
+                                    <label class="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${checked ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'bg-slate-50/70 hover:bg-emerald-50/60 text-jira-text border-slate-200'}">
+                                        <span class="truncate">${checked ? '✓ ' : ''}${escapeHTML(g.name)}</span>
+                                        <span class="text-[10px] px-1.5 py-0.2 rounded ${checked ? 'bg-emerald-700 text-emerald-100' : 'bg-slate-200 text-jira-subtext'}">${g.subGroups.length}</span>
+                                        <input type="checkbox" ${checked ? 'checked' : ''} data-toggle-l1="${escapeHTML(g.name)}" class="sr-only">
+                                    </label>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- LEVEL 2: SUB-PRODUCT GROUPS (Filtered by Level 1) -->
+                    <div class="bg-white p-3 rounded-xl border border-emerald-200/90 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-emerald-950 uppercase">2. Sub-Product Group</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">${sel.subGroups.length}</span>
+                        </div>
+                        ${selectedGroupsObjs.length === 0
+                            ? `<div class="text-[11px] text-jira-muted italic py-6 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">เลือก Product Group ในช่อง 1 ก่อน</div>`
+                            : `<div class="space-y-2.5 max-h-48 overflow-y-auto pr-1">
+                                ${selectedGroupsObjs.map(g => `
+                                    <div class="space-y-1">
+                                        <div class="text-[10px] font-bold text-emerald-800 uppercase tracking-wide px-1">📂 ${escapeHTML(g.name)}</div>
+                                        ${g.subGroups.length === 0
+                                            ? `<div class="text-[10px] text-jira-muted italic px-2">ยังไม่มี Sub-Group</div>`
+                                            : g.subGroups.map(sg => {
+                                                const checked = sel.subGroups.some(x => x.toLowerCase() === sg.name.toLowerCase());
+                                                return `
+                                                    <label class="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${checked ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'bg-slate-50/70 hover:bg-emerald-50/60 text-jira-text border-slate-200'}">
+                                                        <span class="truncate">${checked ? '✓ ' : ''}${escapeHTML(sg.name)}</span>
+                                                        <span class="text-[10px] px-1.5 rounded ${checked ? 'bg-emerald-700 text-emerald-100' : 'bg-slate-200 text-jira-subtext'}">${sg.products.length}</span>
+                                                        <input type="checkbox" ${checked ? 'checked' : ''} data-toggle-l2="${escapeHTML(sg.name)}" class="sr-only">
+                                                    </label>
+                                                `;
+                                            }).join('')
+                                        }
+                                    </div>
+                                `).join('')}
+                            </div>`
+                        }
+                    </div>
+
+                    <!-- LEVEL 3: PRODUCTS (Filtered by Level 2) -->
+                    <div class="bg-white p-3 rounded-xl border border-emerald-200/90 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-bold text-emerald-950 uppercase">3. Products (Multi)</span>
+                            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">${sel.products.length}</span>
+                        </div>
+                        ${availableProductsByBranch.length === 0
+                            ? `<div class="text-[11px] text-jira-muted italic py-6 text-center bg-slate-50 rounded-lg border border-dashed border-slate-200">เลือก Sub-Product Group ในช่อง 2 ก่อน</div>`
+                            : `<div class="space-y-2.5 max-h-48 overflow-y-auto pr-1">
+                                ${availableProductsByBranch.map(branch => `
+                                    <div class="space-y-1">
+                                        <div class="text-[10px] font-bold text-emerald-800 px-1 truncate" title="${escapeHTML(branch.groupName)} › ${escapeHTML(branch.subGroupName)}">
+                                            ↳ ${escapeHTML(branch.groupName)} › ${escapeHTML(branch.subGroupName)}
+                                        </div>
+                                        ${branch.products.length === 0
+                                            ? `<div class="text-[10px] text-jira-muted italic px-2">ยังไม่มี Product ในหมวดนี้</div>`
+                                            : branch.products.map(p => {
+                                                const checked = sel.products.some(x => x.toLowerCase() === p.toLowerCase());
+                                                return `
+                                                    <label class="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${checked ? 'bg-emerald-600 text-white border-emerald-600 font-bold' : 'bg-slate-50/70 hover:bg-emerald-50/60 text-jira-text border-slate-200'}">
+                                                        <input type="checkbox" ${checked ? 'checked' : ''} data-toggle-l3="${escapeHTML(p)}" class="sr-only">
+                                                        <span class="truncate">${checked ? '✓ ' : '+ '}${escapeHTML(p)}</span>
+                                                    </label>
+                                                `;
+                                            }).join('')
+                                        }
+                                        ${allowQuickAdd ? `
+                                            <div class="flex gap-1 pt-0.5">
+                                                <input type="text" data-inline-add-input="${escapeHTML(branch.groupName)}|||${escapeHTML(branch.subGroupName)}"
+                                                    placeholder="+ เพิ่ม Product ใน ${escapeHTML(branch.subGroupName)}..."
+                                                    class="flex-1 text-[11px] bg-slate-50 border border-slate-200 rounded px-2 py-1 focus:outline-none focus:bg-white focus:border-emerald-600">
+                                                <button type="button" data-inline-add-btn="${escapeHTML(branch.groupName)}|||${escapeHTML(branch.subGroupName)}"
+                                                    class="text-[10px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-900 px-2 py-1 rounded shrink-0">เพิ่ม</button>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>`
+                        }
+                    </div>
+                </div>
+            `;
+
+            // Bind Search Input
+            const searchEl = container.querySelector('[data-tree-search="1"]');
+            if (searchEl) {
+                searchEl.addEventListener('input', e => onSearchChange(e.target.value));
+            }
+
+            // Bind Clear All
+            const clearAllBtn = container.querySelector('[data-clear-all-tree="1"]');
+            if (clearAllBtn) {
+                clearAllBtn.addEventListener('click', () => onChangeSelection({ groups: [], subGroups: [], products: [] }));
+            }
+
+            // Bind Remove Leaf Chip
+            container.querySelectorAll('[data-remove-leaf]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetP = btn.getAttribute('data-remove-leaf');
+                    const nextProds = sel.products.filter(p => p.toLowerCase() !== targetP.toLowerCase());
+                    onChangeSelection({ ...sel, products: nextProds });
+                });
+            });
+
+            // Bind Quick Pick Cross-Level
+            container.querySelectorAll('[data-quick-pick-p]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const gName = btn.getAttribute('data-quick-pick-g');
+                    const sgName = btn.getAttribute('data-quick-pick-sg');
+                    const pName = btn.getAttribute('data-quick-pick-p');
+                    const exists = sel.products.some(p => p.toLowerCase() === pName.toLowerCase());
+
+                    let nextGroups = [...sel.groups];
+                    let nextSubs = [...sel.subGroups];
+                    let nextProds = [...sel.products];
+
+                    if (exists) {
+                        nextProds = nextProds.filter(p => p.toLowerCase() !== pName.toLowerCase());
+                    } else {
+                        if (!nextGroups.some(x => x.toLowerCase() === gName.toLowerCase())) nextGroups.push(gName);
+                        if (!nextSubs.some(x => x.toLowerCase() === sgName.toLowerCase())) nextSubs.push(sgName);
+                        nextProds.push(pName);
+                    }
+                    onChangeSelection({ groups: nextGroups, subGroups: nextSubs, products: nextProds });
+                });
+            });
+
+            // Bind Level 1 Toggle (with Auto-Prune)
+            container.querySelectorAll('[data-toggle-l1]').forEach(inp => {
+                inp.addEventListener('change', e => {
+                    const gName = inp.getAttribute('data-toggle-l1');
+                    let nextGroups = e.target.checked
+                        ? [...new Set([...sel.groups, gName])]
+                        : sel.groups.filter(x => x.toLowerCase() !== gName.toLowerCase());
+                    const pruned = pruneCascadingSelection({ groups: nextGroups, subGroups: sel.subGroups, products: sel.products }, tree);
+                    onChangeSelection(pruned);
+                });
+            });
+
+            // Bind Level 2 Toggle (with Auto-Prune)
+            container.querySelectorAll('[data-toggle-l2]').forEach(inp => {
+                inp.addEventListener('change', e => {
+                    const sgName = inp.getAttribute('data-toggle-l2');
+                    let nextSubs = e.target.checked
+                        ? [...new Set([...sel.subGroups, sgName])]
+                        : sel.subGroups.filter(x => x.toLowerCase() !== sgName.toLowerCase());
+                    const pruned = pruneCascadingSelection({ groups: sel.groups, subGroups: nextSubs, products: sel.products }, tree);
+                    onChangeSelection(pruned);
+                });
+            });
+
+            // Bind Level 3 Toggle
+            container.querySelectorAll('[data-toggle-l3]').forEach(inp => {
+                inp.addEventListener('change', e => {
+                    const pName = inp.getAttribute('data-toggle-l3');
+                    let nextProds = e.target.checked
+                        ? [...new Set([...sel.products, pName])]
+                        : sel.products.filter(x => x.toLowerCase() !== pName.toLowerCase());
+                    onChangeSelection({ ...sel, products: nextProds });
+                });
+            });
+
+            // Bind Inline Add New Product under specific Sub-Group
+            container.querySelectorAll('[data-inline-add-btn]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const key = btn.getAttribute('data-inline-add-btn');
+                    const [gName, sgName] = key.split('|||');
+                    const inp = container.querySelector(`[data-inline-add-input="${CSS.escape(key)}"]`);
+                    const newProd = (inp ? inp.value : '').trim();
+                    if (!newProd) return;
+
+                    upsertPathIntoTree(getProductTree(), gName, sgName, [newProd]);
+                    appState.productCatalog = flattenProductTreeNames(getProductTree());
+                    commitStateChange();
+
+                    const nextProds = [...new Set([...sel.products, newProd])];
+                    onChangeSelection({ ...sel, products: nextProds });
+                    showToast(`เพิ่ม "${newProd}" ใต้ ${gName} › ${sgName} แล้ว`);
+                });
+            });
+        }
+
+        // -------------------- 3-LEVEL PRODUCT CATALOG TREE MANAGER MODAL --------------------
+        function openProductCatalogModal() {
+            renderProductTreeEditor();
+            document.getElementById('productCatalogModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeProductCatalogModal() {
+            document.getElementById('productCatalogModal').classList.add('hidden');
+            if (!document.getElementById('campaignModal').classList.contains('hidden')) {
+                refreshCampaignProductPicker();
+            }
+            if (!document.getElementById('meetingModal').classList.contains('hidden')) {
+                refreshMeetingProductPicker();
+            }
+            renderCurrentView();
+        }
+
+        function renderProductTreeEditor() {
+            const container = document.getElementById('productTreeEditorContainer');
+            if (!container) return;
+            const tree = getProductTree();
+
+            container.innerHTML = tree.map((g, gIdx) => `
+                <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded bg-emerald-700 text-white">Group #${gIdx + 1}</span>
+                            <input type="text" value="${escapeHTML(g.name)}" onchange="renameProductGroupInTree(${gIdx}, this.value)"
+                                class="font-bold text-sm bg-white border border-emerald-300 rounded-lg px-2.5 py-1 flex-1 focus:outline-none focus:border-emerald-600">
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" id="newSubInput-${gIdx}" placeholder="+ Sub-Product Group ใหม่..."
+                                onkeydown="if(event.key==='Enter'){event.preventDefault();addSubGroupToTree(${gIdx});}"
+                                class="text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1 w-44 focus:outline-none focus:border-emerald-600">
+                            <button type="button" onclick="addSubGroupToTree(${gIdx})" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded-lg">+ Sub-Group</button>
+                            <button type="button" onclick="deleteProductGroupFromTree(${gIdx})" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg" title="ลบ Group">ลบ</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pl-2 border-l-2 border-emerald-300">
+                        ${g.subGroups.length === 0
+                            ? `<div class="text-xs text-jira-muted italic py-2">ยังไม่มี Sub-Product Group</div>`
+                            : g.subGroups.map((sg, sgIdx) => `
+                                <div class="bg-white p-3 rounded-xl border border-slate-200 space-y-2">
+                                    <div class="flex items-center justify-between gap-1.5">
+                                        <input type="text" value="${escapeHTML(sg.name)}" onchange="renameSubGroupInTree(${gIdx}, ${sgIdx}, this.value)"
+                                            class="text-xs font-bold text-emerald-950 bg-slate-50 border border-slate-200 rounded px-2 py-1 flex-1 focus:outline-none focus:bg-white focus:border-emerald-600">
+                                        <button type="button" onclick="deleteSubGroupFromTree(${gIdx}, ${sgIdx})" class="text-xs text-slate-400 hover:text-rose-600 px-1.5" title="ลบ Sub-Group">×</button>
+                                    </div>
+
+                                    <div class="flex flex-wrap gap-1.5">
+                                        ${sg.products.map((p, pIdx) => `
+                                            <span class="inline-flex items-center gap-1 text-[11px] font-medium bg-emerald-50 text-emerald-950 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                                <span>${escapeHTML(p)}</span>
+                                                <button type="button" onclick="deleteProductFromTree(${gIdx}, ${sgIdx}, ${pIdx})" class="hover:text-rose-600 font-bold">×</button>
+                                            </span>
+                                        `).join('')}
+                                    </div>
+
+                                    <div class="flex gap-1.5 pt-1">
+                                        <input type="text" id="newProdInput-${gIdx}-${sgIdx}" placeholder="+ เพิ่มชื่อ Product..."
+                                            onkeydown="if(event.key==='Enter'){event.preventDefault();addProductToTree(${gIdx}, ${sgIdx});}"
+                                            class="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:bg-white focus:border-emerald-600">
+                                        <button type="button" onclick="addProductToTree(${gIdx}, ${sgIdx})" class="text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white px-2.5 py-1 rounded-lg">เพิ่ม</button>
+                                    </div>
+                                </div>
+                            `).join('')
+                        }
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function syncTreeChanges() {
+            appState.productCatalog = flattenProductTreeNames(getProductTree());
+            commitStateChange();
+            renderProductTreeEditor();
+        }
+
+        function addProductGroupToTree() {
+            const inp = document.getElementById('newProductGroupInput');
+            const name = (inp ? inp.value : '').trim();
+            if (!name) return;
+            const tree = getProductTree();
+            if (tree.some(g => g.name.toLowerCase() === name.toLowerCase())) {
+                showToast('มี Product Group ชื่อนี้อยู่แล้ว', 'warning');
+                return;
+            }
+            tree.push({ id: `PG-${Date.now()}`, name, subGroups: [] });
+            inp.value = '';
+            syncTreeChanges();
+            showToast(`เพิ่ม Product Group "${name}" แล้ว`);
+        }
+
+        function renameProductGroupInTree(gIdx, newName) {
+            const name = String(newName || '').trim();
+            const tree = getProductTree();
+            if (!name || !tree[gIdx]) return;
+            tree[gIdx].name = name;
+            syncTreeChanges();
+        }
+
+        function deleteProductGroupFromTree(gIdx) {
+            const tree = getProductTree();
+            if (!tree[gIdx]) return;
+            tree.splice(gIdx, 1);
+            syncTreeChanges();
+        }
+
+        function addSubGroupToTree(gIdx) {
+            const inp = document.getElementById(`newSubInput-${gIdx}`);
+            const name = (inp ? inp.value : '').trim();
+            const tree = getProductTree();
+            if (!name || !tree[gIdx]) return;
+            if (tree[gIdx].subGroups.some(sg => sg.name.toLowerCase() === name.toLowerCase())) {
+                showToast('มี Sub-Product Group ชื่อนี้อยู่แล้ว', 'warning');
+                return;
+            }
+            tree[gIdx].subGroups.push({ id: `SPG-${Date.now()}`, name, products: [] });
+            inp.value = '';
+            syncTreeChanges();
+        }
+
+        function renameSubGroupInTree(gIdx, sgIdx, newName) {
+            const name = String(newName || '').trim();
+            const tree = getProductTree();
+            if (!name || !tree[gIdx] || !tree[gIdx].subGroups[sgIdx]) return;
+            tree[gIdx].subGroups[sgIdx].name = name;
+            syncTreeChanges();
+        }
+
+        function deleteSubGroupFromTree(gIdx, sgIdx) {
+            const tree = getProductTree();
+            if (!tree[gIdx] || !tree[gIdx].subGroups[sgIdx]) return;
+            tree[gIdx].subGroups.splice(sgIdx, 1);
+            syncTreeChanges();
+        }
+
+        function addProductToTree(gIdx, sgIdx) {
+            const inp = document.getElementById(`newProdInput-${gIdx}-${sgIdx}`);
+            const name = (inp ? inp.value : '').trim();
+            const tree = getProductTree();
+            if (!name || !tree[gIdx] || !tree[gIdx].subGroups[sgIdx]) return;
+            const prods = tree[gIdx].subGroups[sgIdx].products;
+            if (!prods.some(p => p.toLowerCase() === name.toLowerCase())) {
+                prods.push(name);
+            }
+            inp.value = '';
+            syncTreeChanges();
+        }
+
+        function deleteProductFromTree(gIdx, sgIdx, pIdx) {
+            const tree = getProductTree();
+            if (!tree[gIdx] || !tree[gIdx].subGroups[sgIdx]) return;
+            tree[gIdx].subGroups[sgIdx].products.splice(pIdx, 1);
+            syncTreeChanges();
+        }
+
+        function resetProductTreeDefaults() {
+            const tree = getProductTree();
+            DEFAULT_PRODUCT_TREE.forEach(defG => {
+                defG.subGroups.forEach(defSg => {
+                    upsertPathIntoTree(tree, defG.name, defSg.name, defSg.products);
+                });
+            });
+            syncTreeChanges();
+            showToast('ผสานรายการมาตรฐาน 3 ชั้นเพิ่มเติมแล้ว');
+        }
+
+        // =========================================================================
+        // 4. MEETING IMPACT DETECTION & BACKWARD WORKING DAY CALCULATOR
+        // =========================================================================
+        function computeMeetingImpactedCampaigns(mtgObj) {
+            const allCamps = (appState.campaigns || []).map(normalizeCampaign);
+            const selectedGroups = normalizeStringArray(mtgObj.selectedProductGroups || []);
+            const selectedSubs = normalizeStringArray(mtgObj.selectedSubProductGroups || []);
+            const selectedProds = normalizeStringArray(mtgObj.selectedProducts || []);
+            const kwList = (mtgObj.productKeywords || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+
+            const combinedTerms = [
+                ...selectedGroups.map(x => x.toLowerCase()),
+                ...selectedSubs.map(x => x.toLowerCase()),
+                ...selectedProds.map(x => x.toLowerCase()),
+                ...kwList
+            ];
+
+            const channelsToCheck = new Set(mtgObj.affectedChannels || []);
+            if (mtgObj.channelFocus && mtgObj.channelFocus !== 'Overall') {
+                channelsToCheck.add(mtgObj.channelFocus);
+            }
+
+            const results = [];
+            allCamps.forEach(camp => {
+                const reasons = [];
+                const matchedChannels = [];
+
+                if (combinedTerms.length > 0) {
+                    const campAllOfferLower = [
+                        ...(camp.productGroups || []),
+                        ...(camp.subProductGroups || []),
+                        ...(camp.products || [])
+                    ].map(x => x.toLowerCase());
+                    const criteriaHaystack = `${camp.currentCriteria} ${Object.values(camp.deliverables).map(d => d.additionalCriteria).join(' ')}`.toLowerCase();
+
+                    combinedTerms.forEach(term => {
+                        const hitOffer = campAllOfferLower.some(item => item.includes(term) || term.includes(item));
+                        if (hitOffer) {
+                            reasons.push(`Product Offer ตรง "${term}"`);
+                        } else if (criteriaHaystack.includes(term)) {
+                            reasons.push(`Lead Criteria มี "${term}"`);
+                        }
+                    });
+                }
+
+                if (channelsToCheck.size > 0) {
+                    channelsToCheck.forEach(chKey => {
+                        if (camp.deliverables[chKey] && camp.deliverables[chKey].enabled) {
