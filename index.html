@@ -177,4 +177,449 @@
                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
                     </button>
                     <button type="button" onclick="switchView('backlog')" id="m-tab-backlog" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
-                        <i data-lucide="list-todo" class="w-3.5 h-3.
+                        <i data-lucide="list-todo" class="w-3.5 h-3.5"></i> Backlog
+                    </button>
+                    <button type="button" onclick="switchView('holidays')" id="m-tab-holidays" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="calendar-off" class="w-3.5 h-3.5"></i> Holidays
+                    </button>
+                    <button type="button" onclick="switchView('analytics')" id="m-tab-analytics" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Reports
+                    </button>
+                </div>
+
+                <div class="flex sm:hidden items-center bg-slate-200/70 p-0.5 rounded-md text-[11px] font-semibold shrink-0">
+                    <button type="button" onclick="setTrackFilter('ALL')" id="m-track-btn-ALL" class="m-track-btn px-2 py-1 rounded">All</button>
+                    <button type="button" onclick="setTrackFilter('Work')" id="m-track-btn-Work" class="m-track-btn px-2 py-1 rounded">Work</button>
+                    <button type="button" onclick="setTrackFilter('Life')" id="m-track-btn-Life" class="m-track-btn px-2 py-1 rounded">Life</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Sub-header Filter Bar -->
+        <div id="filterBar" class="bg-white border-b border-jira-border/70 py-2.5 px-4 sm:px-6">
+            <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative w-full sm:w-60">
+                        <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" oninput="renderCurrentView()" placeholder="ค้นหารหัส (ME-101) หรือชื่องาน..."
+                            class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:ring-2 focus:ring-jira-blue/30 focus:border-jira-blue focus:bg-white transition-all">
+                    </div>
+
+                    <select id="epicFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue max-w-[220px]">
+                        <option value="ALL">ทุก Campaign / Epic</option>
+                    </select>
+
+                    <!-- Deliverable Type Filter -->
+                    <select id="deliverableFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                        <option value="ALL">ทุกประเภทงาน (Deliverable)</option>
+                    </select>
+
+                    <select id="priorityFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                        <option value="ALL">ทุกระดับความสำคัญ</option>
+                        <option value="Highest">🔴 Highest</option>
+                        <option value="High">🟠 High</option>
+                        <option value="Medium">🟡 Medium</option>
+                        <option value="Low">🔵 Low</option>
+                    </select>
+
+                    <button type="button" onclick="resetFilters()" id="clearFilterBtn" class="hidden text-xs font-medium text-jira-blue hover:underline px-2 py-1">
+                        ล้างตัวกรอง
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3 text-xs text-jira-subtext">
+                    <div id="activeTrackPill" class="flex items-center gap-1.5 bg-blue-50 text-jira-blue px-2.5 py-1 rounded-md font-semibold border border-blue-100">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span>Sprint 2026-W50 • All Tracks</span>
+                    </div>
+                    <div class="hidden lg:flex items-center gap-1.5" title="จำกัดจำนวนงานที่ทำพร้อมกันในช่อง In Progress">
+                        <span>WIP Limit:</span>
+                        <input type="number" id="wipLimitInput" min="1" max="15" value="3" onchange="updateWipLimit(this.value)"
+                            class="w-12 text-center border border-jira-border rounded px-1 py-0.5 font-semibold text-jira-text">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5">
+
+            <!-- VIEW 1: KANBAN BOARD -->
+            <section id="view-board" class="view-section space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+                    <div class="bg-slate-100/90 rounded-xl p-3 border border-slate-200/80">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-jira-subtext">To Do</h2>
+                                <span id="count-To Do" class="text-xs font-semibold bg-slate-200/90 text-jira-subtext px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <span id="pts-To Do" class="text-xs font-medium text-jira-muted">0 pts</span>
+                        </div>
+                        <div id="col-To Do" data-status="To Do" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'To Do')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+
+                    <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-200/70">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-jira-blue"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-jira-blue">In Progress</h2>
+                                <span id="wip-badge" class="text-xs font-bold bg-blue-100 text-jira-blue px-2 py-0.5 rounded-full">0 / 3 Max</span>
+                            </div>
+                            <span id="pts-In Progress" class="text-xs font-medium text-jira-blue/80">0 pts</span>
+                        </div>
+                        <div id="col-In Progress" data-status="In Progress" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'In Progress')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+
+                    <div class="bg-rose-50/40 rounded-xl p-3 border border-rose-200/60">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-rose-700">Blocked</h2>
+                                <span id="count-Blocked" class="text-xs font-semibold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <span id="pts-Blocked" class="text-xs font-medium text-rose-600/80">0 pts</span>
+                        </div>
+                        <div id="col-Blocked" data-status="Blocked" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'Blocked')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+
+                    <div class="bg-emerald-50/40 rounded-xl p-3 border border-emerald-200/60">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-emerald-800">Done</h2>
+                                <span id="count-Done" class="text-xs font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <span id="pts-Done" class="text-xs font-medium text-emerald-700/80">0 pts</span>
+                        </div>
+                        <div id="col-Done" data-status="Done" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'Done')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: MULTI-VIEW CALENDAR -->
+            <section id="view-calendar" class="view-section hidden space-y-4">
+                <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <div class="inline-flex rounded-lg border border-jira-border bg-slate-50 p-0.5">
+                            <button type="button" onclick="navigateCalendar(-1)" class="p-1.5 text-jira-subtext hover:text-jira-text hover:bg-white rounded-md transition-colors">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="jumpToToday()" class="px-3 py-1 text-xs font-semibold text-jira-text hover:bg-white rounded-md transition-colors">Today</button>
+                            <button type="button" onclick="navigateCalendar(1)" class="p-1.5 text-jira-subtext hover:text-jira-text hover:bg-white rounded-md transition-colors">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <h2 id="calendarPeriodTitle" class="text-base sm:text-lg font-bold text-jira-text ml-1">December 2026</h2>
+                    </div>
+
+                    <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/80">
+                        <button type="button" onclick="setCalendarMode('month')" id="cal-mode-month" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Month</button>
+                        <button type="button" onclick="setCalendarMode('week')" id="cal-mode-week" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Week</button>
+                        <button type="button" onclick="setCalendarMode('day')" id="cal-mode-day" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Day</button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="calStatusFilter" onchange="renderCalendar()" class="text-xs bg-white border border-jira-border rounded-lg px-2.5 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกสถานะ (All Status)</option>
+                            <option value="OPEN">ยังไม่เสร็จ (Open Only)</option>
+                            <option value="Done">เสร็จแล้ว (Done)</option>
+                        </select>
+
+                        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-jira-text bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-jira-border cursor-pointer select-none transition-colors">
+                            <input type="checkbox" id="toggleUnscheduledDrawer" onchange="toggleUnscheduledSidebar()" class="rounded text-jira-blue focus:ring-jira-blue">
+                            <span>Unscheduled Backlog</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="calendarTrackNotice" class="px-4 py-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 bg-slate-50 border-slate-200 text-jira-subtext"></div>
+
+                <div class="flex flex-col lg:flex-row gap-4 items-start">
+                    <div id="calendarMainContainer" class="flex-1 w-full bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden"></div>
+
+                    <aside id="unscheduledSidebar" class="hidden w-full lg:w-72 shrink-0 bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
+                        <div class="bg-slate-50 px-3.5 py-3 border-b border-jira-border flex items-center justify-between">
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="calendar-plus" class="w-4 h-4 text-jira-subtext"></i>
+                                <h3 class="font-bold text-xs uppercase tracking-wider text-jira-text">Unscheduled Items</h3>
+                            </div>
+                            <span id="unscheduledCount" class="text-xs font-bold bg-slate-200 text-jira-subtext px-2 py-0.5 rounded-full">0</span>
+                        </div>
+                        <div class="p-2.5 bg-blue-50/60 border-b border-blue-100 text-[11px] text-jira-blue">
+                            ลากการ์ดไปวางบนวันที่หรือชั่วโมงในปฏิทินเพื่อจัดตาราง
+                        </div>
+                        <div id="unscheduledList" class="p-2.5 space-y-2 max-h-[600px] overflow-y-auto"></div>
+                    </aside>
+                </div>
+            </section>
+
+            <!-- VIEW 3: BACKLOG VIEW -->
+            <section id="view-backlog" class="view-section hidden space-y-6">
+                <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
+                    <div class="bg-slate-50 px-4 py-3 border-b border-jira-border flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="zap" class="w-4 h-4 text-jira-blue"></i>
+                            <h2 class="font-bold text-sm text-jira-text">Active Sprint (งานที่เลือกทำรอบนี้)</h2>
+                            <span id="backlog-sprint-count" class="text-xs bg-blue-100 text-jira-blue font-semibold px-2 py-0.5 rounded-full">0 items</span>
+                        </div>
+                        <div class="text-xs font-medium text-jira-subtext">
+                            Total Points: <span id="backlog-sprint-pts" class="font-bold text-jira-text">0</span> pts
+                        </div>
+                    </div>
+                    <div id="backlog-sprint-list" class="divide-y divide-slate-100"></div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
+                    <div class="bg-slate-50 px-4 py-3 border-b border-jira-border flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="inbox" class="w-4 h-4 text-jira-subtext"></i>
+                            <h2 class="font-bold text-sm text-jira-text">Backlog (คลังงานและกิจกรรมที่รอดึงเข้า Sprint)</h2>
+                            <span id="backlog-pool-count" class="text-xs bg-slate-200 text-jira-subtext font-semibold px-2 py-0.5 rounded-full">0 items</span>
+                        </div>
+                        <button type="button" onclick="openIssueModal(null, 'Backlog')" class="text-xs font-semibold text-jira-blue hover:bg-blue-50 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                            <i data-lucide="plus" class="w-3.5 h-3.5"></i> เพิ่มรายการลง Backlog
+                        </button>
+                    </div>
+                    <div id="backlog-pool-list" class="divide-y divide-slate-100"></div>
+                </div>
+            </section>
+
+            <!-- VIEW 4: CAMPAIGNS & EPICS (UPGRADED FOR MKT REQUIREMENT FLOW) -->
+            <section id="view-epics" class="view-section hidden space-y-5">
+                <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-base text-jira-text flex items-center gap-2">
+                            <i data-lucide="megaphone" class="w-5 h-5 text-purple-600"></i>
+                            <span>MKT Campaigns & Epics</span>
+                        </h2>
+                        <p class="text-xs text-jira-subtext mt-0.5">จัดการแคมเปญรายเดือน กำหนดช่วงเวลา เริ่ม–สิ้นสุด เลือกสั่งงาน 1–11 ประเภท และบันทึกประวัติการปรับ Criteria ข้ามเดือน</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="campaignReqMonthFilter" onchange="renderEpics()" class="text-xs font-semibold bg-slate-50 border border-jira-border rounded-lg px-3 py-2 text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกเดือนที่รับบรีฟ (All Req. Months)</option>
+                        </select>
+                        <select id="campaignLifecycleFilter" onchange="renderEpics()" class="text-xs font-semibold bg-slate-50 border border-jira-border rounded-lg px-3 py-2 text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกสถานะแคมเปญ</option>
+                            <option value="ACTIVE">🟢 กำลังรันอยู่ (Active / Ongoing)</option>
+                            <option value="UPCOMING">🟡 รอเริ่ม (Upcoming)</option>
+                            <option value="ENDED">⚪ จบแคมเปญแล้ว (Ended)</option>
+                        </select>
+                        <button type="button" onclick="openDeliverableSettingsModal()" class="bg-slate-100 hover:bg-slate-200 text-jira-text text-xs font-semibold px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5">
+                            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                            <span>แก้ชื่อ 11 ประเภทงาน</span>
+                        </button>
+                        <button type="button" onclick="openEpicModal()" class="bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i> สร้าง Campaign / Epic
+                        </button>
+                    </div>
+                </div>
+
+                <div id="epicsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
+            </section>
+
+            <!-- VIEW 5: HOLIDAY CALENDAR MANAGER -->
+            <section id="view-holidays" class="view-section hidden space-y-5">
+                <div class="bg-white p-5 rounded-xl border border-jira-border shadow-2xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h2 class="font-bold text-base text-jira-text flex items-center gap-2">
+                                <i data-lucide="calendar-off" class="w-5 h-5 text-rose-600"></i>
+                                <span>Holiday Calendar (ปฏิทินวันหยุดสำหรับ Backward Working Day)</span>
+                            </h2>
+                            <p class="text-xs text-jira-subtext mt-0.5">ระบบคำนวณวันทำงานย้อนหลังของแทร็ก Work จะข้ามวันเสาร์-อาทิตย์ และวันหยุดในตารางนี้ให้อัตโนมัติ</p>
+                        </div>
+                        <button type="button" onclick="restoreDefaultHolidays()" class="text-xs font-semibold text-jira-subtext hover:text-jira-text bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition-colors">
+                            คืนค่าวันหยุดไทย 2026
+                        </button>
+                    </div>
+
+                    <form onsubmit="addHoliday(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 mb-5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-jira-subtext uppercase mb-1">วันที่หยุด (Date)</label>
+                            <input type="date" id="holidayDateInput" required class="w-full text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 focus:outline-none focus:border-jira-blue">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-bold text-jira-subtext uppercase mb-1">ชื่อวันหยุด / หมายเหตุ</label>
+                            <input type="text" id="holidayNameInput" required placeholder="เช่น วันหยุดนักขัตฤกษ์ หรือ ลาพักร้อนส่วนตัว" class="w-full text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 focus:outline-none focus:border-jira-blue">
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium py-1.5 px-4 rounded-lg transition-colors">
+                                + เพิ่มวันหยุด
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="holidayListContainer" class="divide-y divide-slate-100 border border-slate-200/80 rounded-xl overflow-hidden"></div>
+                </div>
+            </section>
+
+            <!-- VIEW 6: REPORTS & MONTHLY SUMMARY -->
+            <section id="view-analytics" class="view-section hidden space-y-5">
+                <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-base text-jira-text flex items-center gap-2">
+                            <i data-lucide="calendar-check-2" class="w-5 h-5 text-jira-blue"></i>
+                            <span>Reports & Monthly Summary</span>
+                        </h2>
+                        <p class="text-xs text-jira-subtext mt-0.5">สรุปผลงานรายเดือน ประสิทธิภาพการปิดงาน (Cycle Time) และสัดส่วนเวลาตามแทร็ก Work / Life และ Campaign</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="reportMonthSelect" class="text-xs font-semibold text-jira-subtext">เลือกเดือน:</label>
+                        <input type="month" id="reportMonthSelect" value="2026-12" onchange="renderAnalytics()"
+                            class="text-sm font-semibold border border-jira-border rounded-lg px-3 py-1.5 bg-slate-50 text-jira-text focus:outline-none focus:border-jira-blue">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>MONTHLY COMPLETED POINTS</span>
+                            <i data-lucide="flame" class="w-4 h-4 text-orange-500"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-velocity" class="text-2xl font-bold text-jira-text">0 pts</span>
+                            <span id="stat-velocity-sub" class="text-xs text-jira-muted">จาก 0 งาน</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>MONTHLY COMPLETION RATE</span>
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-completion" class="text-2xl font-bold text-jira-text">0%</span>
+                            <span id="stat-completion-sub" class="text-xs text-jira-muted">0 / 0 รายการ</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>AVG. CYCLE TIME</span>
+                            <i data-lucide="timer" class="w-4 h-4 text-jira-blue"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-cycletime" class="text-2xl font-bold text-jira-text">-</span>
+                            <span class="text-xs text-jira-muted">In Progress → Done</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>PLANNED HOURS (MONTH)</span>
+                            <i data-lucide="clock" class="w-4 h-4 text-purple-600"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-hours" class="text-2xl font-bold text-purple-700">0 ชม.</span>
+                            <span id="stat-blocked-sub" class="text-xs text-jira-muted">ติดปัญหา 0 รายการ</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-white p-5 rounded-xl border border-jira-border shadow-2xs">
+                        <h3 class="font-bold text-sm text-jira-text mb-4">สัดส่วนสถานะงานในเดือนที่เลือก</h3>
+                        <div id="chart-status" class="space-y-3.5"></div>
+                    </div>
+
+                    <div class="bg-white p-5 rounded-xl border border-jira-border shadow-2xs">
+                        <h3 class="font-bold text-sm text-jira-text mb-4">สรุป Points & ชั่วโมงตาม Campaign / Epic</h3>
+                        <div id="chart-epics" class="space-y-3.5"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-50 border-b border-jira-border flex items-center justify-between">
+                        <h3 class="font-bold text-sm text-jira-text">รายการประจำเดือน (Monthly Activity Log)</h3>
+                        <span id="monthly-log-count" class="text-xs font-semibold text-jira-subtext">0 รายการ</span>
+                    </div>
+                    <div id="monthly-log-list" class="divide-y divide-slate-100"></div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODAL 1: CREATE / EDIT ISSUE (WITH DELIVERABLE TYPE & CRITERIA REVISION LOG) -->
+    <div id="issueModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-2xl overflow-hidden my-8">
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <span id="modalIssueKeyBadge" class="px-2.5 py-1 text-xs font-bold bg-jira-blueLight text-jira-blue rounded-md">ME-NEW</span>
+                    <h3 id="modalTitle" class="font-bold text-base text-jira-text">สร้างรายการใหม่</h3>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button type="button" id="deleteIssueBtn" onclick="deleteCurrentIssue()" class="hidden p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="ลบรายการนี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeIssueModal()" class="p-2 text-jira-subtext hover:bg-slate-200/70 rounded-lg transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <form id="issueForm" onsubmit="saveIssue(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="editIssueId">
+
+                <!-- Track Selector -->
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1.5">แทร็ก (Track)</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" onclick="setModalTrack('Work')" id="modalTrackWorkBtn" class="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-sm font-semibold transition-all">
+                            <span>💼 Work (งาน MKT / โปรเจกต์)</span>
+                        </button>
+                        <button type="button" onclick="setModalTrack('Life')" id="modalTrackLifeBtn" class="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-sm font-semibold transition-all">
+                            <span>🌿 Life (ชีวิตส่วนตัว / ตารางเวลา)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Deliverable Type, Issue Type & Campaign/Epic -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ประเภทงาน MKT (1–11)</label>
+                        <select id="fieldDeliverableType" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="">-- ทั่วไป / ไม่ระบุ --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">รูปแบบ (Issue Type)</label>
+                        <select id="fieldType" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="Task">☑️ Task (ส่งออก / ดำเนินการ)</option>
+                            <option value="Bug/Fix">🐞 Bug / Fix (แก้ไขข้อมูล)</option>
+                            <option value="Chore">⚙️ Chore (กิจวัตร / ธุระ)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">Campaign / Epic</label>
+                        <select id="fieldEpic" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="">-- ไม่มี Campaign --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Summary -->
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ชื่องาน / รายการส่งออก *</label>
+                    <input type="text" id="fieldSummary" required placeholder="เช่น [SMS] ส่งกลุ่ม Active User รอบเดือน ธ.ค. หรือ วิ่ง Zone 2..."
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-jira-blue/20 focus:border-jira-blue">
+                </div>
+
+                <!-- Detail / Criteria Box -->
+                <div class="bg-purple-50/50 p-3.5 rounded-xl border border-purple-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-purple-900 uppercase flex items-center gap-1.5">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5 text-purple-700"></i>
+                            <span>Detail / Criteria ปัจจุบัน (เงื่อนไขการดึงข้อมูล / เงื่อนไขงาน)</span>
+                        </label>
+                    </div>
+                    <textarea id="fieldDescription" rows="3" placeholder="ใส่ Detail ข้างในของงานนี้ เช่น Segment ลูกค้า, เงื่อนไขยอดใช้จ่าย, Format ไฟล์, ช่องทางส่ง..."
+                        class="w-full text-sm border border-purple-200 rounded-lg px-3.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500"></textarea>
+
+                    <!-- Task-level Criteria Revision History -->
+                    <div class="pt-1 border-t border-purple-200/60">
+                        <div class="text-[11px] font-bold text-purple-900 mb-1.5">ประวัติการปรับ Criteria ของรายการนี้ (เมื่อเปลี่ยนเดือน/อัปเดตเงื่อนไข)</div>
+                        <div id="issueCriteriaLogList" class="space-y-1.5 mb-2 max-h-32 overflow-y-auto"></div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="month" id="issueCriteriaMonthInput" value="2026-12" class="text-xs bg-white border border-purple-200 rounded-lg px-2
