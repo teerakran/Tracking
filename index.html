@@ -1,0 +1,2215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Tracker (ME) — Jira-Style Task Management</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans Thai -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans Thai', 'sans-serif'],
+                    },
+                    colors: {
+                        jira: {
+                            blue: '#0C66E4',
+                            blueHover: '#0055CC',
+                            blueLight: '#E9F2FF',
+                            bg: '#F7F8F9',
+                            surface: '#FFFFFF',
+                            border: '#DFE1E6',
+                            text: '#172B4D',
+                            subtext: '#44546F',
+                            muted: '#626F86'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for smooth board scrolling */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+
+        /* Drag and drop visual cues */
+        .dragging {
+            opacity: 0.5;
+            transform: rotate(2deg);
+        }
+        .drag-over {
+            background-color: #E9F2FF !important;
+            border: 2px dashed #0C66E4 !important;
+        }
+        .kanban-col {
+            min-height: calc(100vh - 210px);
+        }
+    </style>
+</head>
+<body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
+
+    <!-- Main App Container -->
+    <div class="min-h-screen flex flex-col">
+        
+        <!-- Top Navigation Bar -->
+        <header class="bg-jira-surface border-b border-jira-border sticky top-0 z-30">
+            <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+                <!-- Left: Logo & Project Title -->
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-jira-blue flex items-center justify-center text-white shadow-sm">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-bold text-base sm:text-lg tracking-tight text-jira-text">Personal Tracker</h1>
+                            <span class="px-2 py-0.5 text-xs font-semibold bg-slate-100 text-jira-subtext rounded border border-slate-200">ME</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Center: View Switcher Tabs (Desktop) -->
+                <nav class="hidden md:flex items-center gap-1 bg-slate-100/80 p-1 rounded-lg border border-slate-200/70">
+                    <button onclick="switchView('board')" id="tab-board" class="nav-tab flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition-all">
+                        <i data-lucide="kanban" class="w-4 h-4"></i>
+                        <span>Active Sprint</span>
+                    </button>
+                    <button onclick="switchView('calendar')" id="tab-calendar" class="nav-tab flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition-all">
+                        <i data-lucide="calendar" class="w-4 h-4"></i>
+                        <span>Calendar</span>
+                    </button>
+                    <button onclick="switchView('backlog')" id="tab-backlog" class="nav-tab flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition-all">
+                        <i data-lucide="list-todo" class="w-4 h-4"></i>
+                        <span>Backlog</span>
+                    </button>
+                    <button onclick="switchView('epics')" id="tab-epics" class="nav-tab flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition-all">
+                        <i data-lucide="flag" class="w-4 h-4"></i>
+                        <span>Epics</span>
+                    </button>
+                    <button onclick="switchView('analytics')" id="tab-analytics" class="nav-tab flex items-center gap-2 px-3.5 py-1.5 rounded-md text-sm font-medium transition-all">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                        <span>Reports</span>
+                    </button>
+                </nav>
+
+                <!-- Right: Saved Indicator, Create Issue & Data Actions -->
+                <div class="flex items-center gap-2.5">
+                    <span id="saveIndicator" class="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/70 transition-opacity">
+                        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                        <span>Saved</span>
+                    </span>
+                    <button onclick="openIssueModal()" class="bg-jira-blue hover:bg-jira-blueHover text-white font-medium text-sm px-3.5 py-2 rounded-lg shadow-sm flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>สร้างงานใหม่</span>
+                    </button>
+
+                    <!-- Settings / Backup Dropdown -->
+                    <div class="relative" id="dataMenuContainer">
+                        <button onclick="toggleDataMenu()" class="p-2 text-jira-subtext hover:text-jira-text hover:bg-slate-100 rounded-lg border border-transparent hover:border-slate-200 transition-colors" title="จัดการข้อมูล / Backup">
+                            <i data-lucide="settings" class="w-5 h-5"></i>
+                        </button>
+                        <div id="dataMenu" class="hidden absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-50 text-sm">
+                            <div class="px-3 py-1.5 text-xs font-semibold text-jira-muted uppercase tracking-wider">Data & Backup</div>
+                            <button onclick="exportData()" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
+                                <i data-lucide="download" class="w-4 h-4 text-jira-blue"></i>
+                                <span>Export JSON Backup</span>
+                            </button>
+                            <label class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text cursor-pointer">
+                                <i data-lucide="upload" class="w-4 h-4 text-emerald-600"></i>
+                                <span>Import JSON Backup</span>
+                                <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importData(event)">
+                            </label>
+                            <div class="my-1 border-t border-slate-100"></div>
+                            <button onclick="confirmResetSample()" class="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center gap-2.5 text-amber-700">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                <span>รีเซ็ตข้อมูลตัวอย่าง</span>
+                            </button>
+                            <button onclick="confirmClearAll()" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 flex items-center gap-2.5 text-rose-600">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                <span>ล้างข้อมูลทั้งหมด</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile View Switcher Tabs -->
+            <div class="flex md:hidden border-t border-jira-border bg-slate-50 px-2 py-1.5 overflow-x-auto gap-1">
+                <button onclick="switchView('board')" id="m-tab-board" class="m-nav-tab flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                    <i data-lucide="kanban" class="w-3.5 h-3.5"></i> Sprint
+                </button>
+                <button onclick="switchView('calendar')" id="m-tab-calendar" class="m-nav-tab flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
+                </button>
+                <button onclick="switchView('backlog')" id="m-tab-backlog" class="m-nav-tab flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                    <i data-lucide="list-todo" class="w-3.5 h-3.5"></i> Backlog
+                </button>
+                <button onclick="switchView('epics')" id="m-tab-epics" class="m-nav-tab flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                    <i data-lucide="flag" class="w-3.5 h-3.5"></i> Epics
+                </button>
+                <button onclick="switchView('analytics')" id="m-tab-analytics" class="m-nav-tab flex-1 flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Reports
+                </button>
+            </div>
+        </header>
+
+        <!-- Sub-header: Filter & Search Bar (Shown on Board & Backlog) -->
+        <div id="filterBar" class="bg-white border-b border-jira-border/70 py-3 px-4 sm:px-6">
+            <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Search -->
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" oninput="renderCurrentView()" placeholder="ค้นหารหัส (ME-101) หรือชื่องาน..." 
+                            class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:ring-2 focus:ring-jira-blue/30 focus:border-jira-blue focus:bg-white transition-all">
+                    </div>
+
+                    <!-- Epic Filter -->
+                    <select id="epicFilter" onchange="renderCurrentView()" class="text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                        <option value="ALL">ทุก Epic (All Epics)</option>
+                    </select>
+
+                    <!-- Priority Filter -->
+                    <select id="priorityFilter" onchange="renderCurrentView()" class="text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                        <option value="ALL">ทุกระดับความสำคัญ</option>
+                        <option value="Highest">🔴 Highest</option>
+                        <option value="High">🟠 High</option>
+                        <option value="Medium">🟡 Medium</option>
+                        <option value="Low">🔵 Low</option>
+                    </select>
+
+                    <button onclick="resetFilters()" id="clearFilterBtn" class="hidden text-xs font-medium text-jira-blue hover:underline px-2 py-1">
+                        ล้างตัวกรอง
+                    </button>
+                </div>
+
+                <!-- Sprint Info Badge & WIP Config -->
+                <div class="flex items-center gap-3 text-xs text-jira-subtext">
+                    <div class="flex items-center gap-1.5 bg-blue-50 text-jira-blue px-2.5 py-1 rounded-md font-medium border border-blue-100">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span id="sprintNameDisplay">Sprint 2026-W50</span>
+                    </div>
+                    <div class="hidden lg:flex items-center gap-1.5" title="จำกัดจำนวนงานที่ทำพร้อมกันในช่อง In Progress">
+                        <span>WIP Limit:</span>
+                        <input type="number" id="wipLimitInput" min="1" max="10" value="3" onchange="updateWipLimit(this.value)" 
+                            class="w-12 text-center border border-jira-border rounded px-1 py-0.5 font-semibold text-jira-text">
+                    </div>
+                </div>
+            </div>
+        </div>
+            <!-- VIEW 2: CALENDAR VIEW (MONTHLY / WEEKLY / DAILY) -->
+            <section id="view-calendar" class="view-section hidden space-y-4">
+                <!-- Calendar Toolbar -->
+                <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-sm flex flex-wrap items-center justify-between gap-3">
+                    <!-- Left: Navigation & Current Period -->
+                    <div class="flex items-center gap-2">
+                        <div class="inline-flex rounded-lg border border-jira-border bg-slate-50 p-0.5">
+                            <button onclick="navigateCalendar(-1)" class="p-1.5 text-jira-subtext hover:text-jira-text hover:bg-white rounded-md transition-colors" title="ก่อนหน้า">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="jumpToToday()" class="px-3 py-1 text-xs font-semibold text-jira-text hover:bg-white rounded-md transition-colors">
+                                Today
+                            </button>
+                            <button onclick="navigateCalendar(1)" class="p-1.5 text-jira-subtext hover:text-jira-text hover:bg-white rounded-md transition-colors" title="ถัดไป">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <h2 id="calendarPeriodTitle" class="text-base sm:text-lg font-bold text-jira-text ml-1">December 2026</h2>
+                    </div>
+
+                    <!-- Center: View Mode Switcher (Month | Week | Day) -->
+                    <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/80">
+                        <button onclick="setCalendarMode('month')" id="cal-mode-month" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Month</button>
+                        <button onclick="setCalendarMode('week')" id="cal-mode-week" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Week</button>
+                        <button onclick="setCalendarMode('day')" id="cal-mode-day" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Day</button>
+                    </div>
+
+                    <!-- Right: Filters & Unscheduled Drawer Toggle -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="calStatusFilter" onchange="renderCalendar()" class="text-xs bg-white border border-jira-border rounded-lg px-2.5 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกสถานะ (All Status)</option>
+                            <option value="OPEN">ยังไม่เสร็จ (Open Only)</option>
+                            <option value="Done">เสร็จแล้ว (Done)</option>
+                        </select>
+
+                        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-jira-text bg-slate-50 hover:bg-slate-100 px-3 py-1.5 rounded-lg border border-jira-border cursor-pointer select-none transition-colors">
+                            <input type="checkbox" id="toggleUnscheduledDrawer" onchange="toggleUnscheduledSidebar()" class="rounded text-jira-blue focus:ring-jira-blue">
+                            <span>Show Unscheduled Backlog</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Main Calendar Workspace + Optional Unscheduled Drawer -->
+                <div class="flex flex-col lg:flex-row gap-4 items-start">
+                    <!-- Calendar Canvas -->
+                    <div id="calendarMainContainer" class="flex-1 w-full bg-white rounded-xl border border-jira-border shadow-sm overflow-hidden">
+                        <!-- Rendered dynamically via JS -->
+                    </div>
+
+                    <!-- Unscheduled Backlog Drawer (Drag-and-Drop Source) -->
+                    <aside id="unscheduledSidebar" class="hidden w-full lg:w-72 shrink-0 bg-white rounded-xl border border-jira-border shadow-sm overflow-hidden">
+                        <div class="bg-slate-50 px-3.5 py-3 border-b border-jira-border flex items-center justify-between">
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="calendar-off" class="w-4 h-4 text-jira-subtext"></i>
+                                <h3 class="font-bold text-xs uppercase tracking-wider text-jira-text">Unscheduled Tasks</h3>
+                            </div>
+                            <span id="unscheduledCount" class="text-xs font-bold bg-slate-200 text-jira-subtext px-2 py-0.5 rounded-full">0</span>
+                        </div>
+                        <div class="p-2.5 bg-blue-50/60 border-b border-blue-100 text-[11px] text-jira-blue flex items-center gap-1.5">
+                            <i data-lucide="hand" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span>ลากการ์ดไปวางบนวันที่หรือชั่วโมงในปฏิทินเพื่อจัดตาราง</span>
+                        </div>
+                        <div id="unscheduledList" class="p-2.5 space-y-2 max-h-[600px] overflow-y-auto">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </aside>
+                </div>
+            </section>
+
+            <!-- VIEW 3: BACKLOG (LIST VIEW) -->
+            <section id="view-backlog" class="view-section hidden space-y-6">
+                <!-- Active Sprint List -->
+                <div class="bg-white rounded-xl border border-jira-border shadow-sm overflow-hidden">
+                    <div class="bg-slate-50 px-4 py-3 border-b border-jira-border flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="zap" class="w-4 h-4 text-jira-blue"></i>
+                            <h2 class="font-bold text-sm text-jira-text">Active Sprint (งานที่เลือกทำรอบนี้)</h2>
+                            <span id="backlog-sprint-count" class="text-xs bg-blue-100 text-jira-blue font-semibold px-2 py-0.5 rounded-full">0 issues</span>
+                        </div>
+                        <div class="text-xs font-medium text-jira-subtext">
+                            Total Points: <span id="backlog-sprint-pts" class="font-bold text-jira-text">0</span> pts
+                        </div>
+                    </div>
+                    <div id="backlog-sprint-list" class="divide-y divide-slate-100">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Product Backlog List -->
+                <div class="bg-white rounded-xl border border-jira-border shadow-sm overflow-hidden">
+                    <div class="bg-slate-50 px-4 py-3 border-b border-jira-border flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5">
+                            <i data-lucide="inbox" class="w-4 h-4 text-jira-subtext"></i>
+                            <h2 class="font-bold text-sm text-jira-text">Backlog (คลังไอเดียและงานที่รอดึงเข้า Sprint)</h2>
+                            <span id="backlog-pool-count" class="text-xs bg-slate-200 text-jira-subtext font-semibold px-2 py-0.5 rounded-full">0 issues</span>
+                        </div>
+                        <button onclick="openIssueModal(null, 'Backlog')" class="text-xs font-semibold text-jira-blue hover:bg-blue-50 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+            <!-- VIEW 5: INSIGHTS / REPORTS & MONTHLY SUMMARY -->
+            <section id="view-analytics" class="view-section hidden space-y-5">
+                <!-- Monthly Summary Header & Selector -->
+                <div class="bg-white p-4 rounded-xl border border-jira-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-base text-jira-text flex items-center gap-2">
+                            <i data-lucide="calendar-check-2" class="w-5 h-5 text-jira-blue"></i>
+                            <span>Reports & Monthly Summary</span>
+                        </h2>
+                        <p class="text-xs text-jira-subtext mt-0.5">สรุปผลงานรายเดือน ประสิทธิภาพการปิดงาน (Cycle Time) และสัดส่วนเวลาที่ใช้ในแต่ละ Epic</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="reportMonthSelect" class="text-xs font-semibold text-jira-subtext">เลือกเดือนสรุปผล:</label>
+                        <input type="month" id="reportMonthSelect" value="2026-12" onchange="renderAnalytics()" 
+                            class="text-sm font-semibold border border-jira-border rounded-lg px-3 py-1.5 bg-slate-50 text-jira-text focus:outline-none focus:border-jira-blue">
+                    </div>
+                </div>
+
+                <!-- KPI Summary Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-sm">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>MONTHLY COMPLETED POINTS</span>
+                            <i data-lucide="flame" class="w-4 h-4 text-orange-500"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-velocity" class="text-2xl font-bold text-jira-text">0</span>
+                            <span id="stat-velocity-sub" class="text-xs text-jira-muted">Story Points ในเดือนนี้</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-sm">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>MONTHLY COMPLETION RATE</span>
+                            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-completion" class="text-2xl font-bold text-jira-text">0%</span>
+                            <span id="stat-completion-sub" class="text-xs text-jira-muted">0 / 0 งานในเดือนนี้</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-sm">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>AVG. CYCLE TIME</span>
+                            <i data-lucide="timer" class="w-4 h-4 text-jira-blue"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-cycletime" class="text-2xl font-bold text-jira-text">-</span>
+                            <span class="text-xs text-jira-muted">จาก In Progress → Done</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-sm">
+                        <div class="flex items-center justify-between text-jira-subtext text-xs font-medium">
+                            <span>SCHEDULED HOURS (MONTH)</span>
+                            <i data-lucide="clock" class="w-4 h-4 text-purple-600"></i>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-hours" class="text-2xl font-bold text-purple-700">0 ชม.</span>
+                            <span id="stat-blocked-sub" class="text-xs text-jira-muted">ติดปัญหา 0 งาน</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts & Breakdown -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <!-- Status Breakdown -->
+                    <div class="bg-white p-5 rounded-xl border border-jira-border shadow-sm">
+                        <h3 class="font-bold text-sm text-jira-text mb-4">สัดส่วนสถานะงานในเดือนที่เลือก (Monthly Status)</h3>
+                        <div id="chart-status" class="space-y-3.5">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Epic Effort Breakdown -->
+                    <div class="bg-white p-5 rounded-xl border border-jira-border shadow-sm">
+                        <h3 class="font-bold text-sm text-jira-text mb-4">สรุป Story Points & ชั่วโมงตาม Epic (รายเดือน)</h3>
+                        <div id="chart-epics" class="space-y-3.5">
+                            <!-- Rendered via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Monthly Completed & Scheduled Log Table -->
+                <div class="bg-white rounded-xl border border-jira-border shadow-sm overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-50 border-b border-jira-border flex items-center justify-between">
+                        <h3 class="font-bold text-sm text-jira-text">รายการงานประจำเดือน (Monthly Activity Log)</h3>
+                        <span id="monthly-log-count" class="text-xs font-semibold text-jira-subtext">0 รายการ</span>
+                    </div>
+                    <div id="monthly-log-list" class="divide-y divide-slate-100">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- MODAL 1: CREATE / EDIT ISSUE MODAL -->
+    <div id="issueModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-2xl overflow-hidden my-8">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <span id="modalIssueKeyBadge" class="px-2.5 py-1 text-xs font-bold bg-jira-blueLight text-jira-blue rounded-md">ME-NEW</span>
+                    <h3 id="modalTitle" class="font-bold text-base text-jira-text">สร้างงานใหม่ (Create Issue)</h3>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button type="button" id="deleteIssueBtn" onclick="deleteCurrentIssue()" class="hidden p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="ลบงานนี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeIssueModal()" class="p-2 text-jira-subtext hover:bg-slate-200/70 rounded-lg transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body -->
+            <form id="issueForm" onsubmit="saveIssue(event)" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+                <input type="hidden" id="editIssueId">
+
+                <!-- Row 1: Type & Parent Epic -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ประเภทงาน (Issue Type)</label>
+                        <select id="fieldType" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="Task">☑️ Task (งานทั่วไป)</option>
+                            <option value="Bug/Fix">🐞 Bug / Fix (แก้ไขปัญหา)</option>
+                            <option value="Chore">⚙️ Chore (งานระบบ/กิจวัตร)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">โปรเจกต์หลัก (Parent Epic)</label>
+                        <select id="fieldEpic" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="">-- ไม่มี Epic --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Summary -->
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ชื่องาน (Summary) *</label>
+                    <input type="text" id="fieldSummary" required placeholder="เช่น ออกแบบ Data Schema สำหรับระบบ Tracking..." 
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-jira-blue/20 focus:border-jira-blue">
+                </div>
+
+                <!-- Description -->
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">รายละเอียด / Acceptance Criteria</label>
+                    <textarea id="fieldDescription" rows="3" placeholder="ระบุรายละเอียด หรือเงื่อนไขที่บอกว่างานนี้เสร็จสมบูรณ์..." 
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-jira-blue/20 focus:border-jira-blue"></textarea>
+                </div>
+
+                <!-- Row 2: Status, Priority, Story Points -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">สถานะ (Status)</label>
+                        <select id="fieldStatus" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="Backlog">📥 Backlog</option>
+                            <option value="To Do">📋 To Do (Sprint)</option>
+                            <option value="In Progress">⚡ In Progress</option>
+                            <option value="Blocked">🛑 Blocked</option>
+                            <option value="Done">✅ Done</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ความสำคัญ (Priority)</label>
+                        <select id="fieldPriority" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="Highest">🔴 Highest</option>
+                            <option value="High">🟠 High</option>
+                            <option value="Medium" selected>🟡 Medium</option>
+                            <option value="Low">🔵 Low</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">Story Points</label>
+                        <select id="fieldPoints" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="1">1 pt (เล็กมาก)</option>
+                            <option value="2">2 pts (เล็ก)</option>
+                            <option value="3" selected>3 pts (ปานกลาง)</option>
+                            <option value="5">5 pts (ใหญ่)</option>
+                            <option value="8">8 pts (ซับซ้อนมาก)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Row 3: Schedule & Calendar Fields (Due Date, Start Time, Duration) -->
+                <div class="bg-blue-50/50 p-3.5 rounded-xl border border-blue-100 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">วันที่กำหนด / ลงปฏิทิน (Due Date)</label>
+                        <input type="date" id="fieldDueDate" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาเริ่ม (Time Slot)</label>
+                        <input type="time" id="fieldScheduledStart" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ระยะเวลา (Duration ชม.)</label>
+                        <select id="fieldDuration" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="0.5">0.5 ชม. (30 นาที)</option>
+                            <option value="1" selected>1 ชม.</option>
+                            <option value="1.5">1.5 ชม.</option>
+                            <option value="2">2 ชม.</option>
+                            <option value="3">3 ชม.</option>
+                            <option value="4">4 ชม.</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Sub-tasks Section -->
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold text-jira-subtext uppercase flex items-center gap-1.5">
+                            <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
+                            <span>Sub-tasks (เช็กลิสต์ย่อย)</span>
+                        </label>
+                        <span id="subtaskCounter" class="text-xs text-jira-muted">0/0 เสร็จแล้ว</span>
+                    </div>
+                    <div id="subtaskList" class="space-y-1.5 mb-2.5">
+                        <!-- Subtasks rendered here -->
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" id="newSubtaskInput" placeholder="เพิ่มรายการย่อย..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addSubtaskItem();}"
+                            class="flex-1 text-xs bg-white border border-jira-border rounded-lg px-3 py-1.5 focus:outline-none focus:border-jira-blue">
+                        <button type="button" onclick="addSubtaskItem()" class="text-xs font-semibold bg-slate-200 hover:bg-slate-300 text-jira-text px-3 py-1.5 rounded-lg transition-colors">
+                            เพิ่ม
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Timestamps Info (Shown when editing) -->
+                <div id="timestampsInfo" class="hidden text-[11px] text-jira-muted bg-slate-50 px-3 py-2 rounded-lg flex flex-wrap gap-x-4 gap-y-1">
+                    <!-- Populated via JS -->
+                </div>
+
+                <!-- Footer Buttons -->
+                <div class="pt-3 border-t border-jira-border flex justify-end gap-2.5">
+                    <button type="button" onclick="closeIssueModal()" class="px-4 py-2 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg transition-colors">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-jira-blue hover:bg-jira-blueHover text-white rounded-lg shadow-sm transition-colors">
+                        บันทึกข้อมูล
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: CREATE / EDIT EPIC MODAL -->
+    <div id="epicModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50">
+                <h3 id="epicModalTitle" class="font-bold text-base text-jira-text">สร้าง Epic ใหม่</h3>
+                <button onclick="closeEpicModal()" class="p-1.5 text-jira-subtext hover:bg-slate-200 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form onsubmit="saveEpic(event)" class="p-5 space-y-4">
+                <input type="hidden" id="editEpicId">
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ชื่อโปรเจกต์ / เป้าหมายหลัก (Epic Name) *</label>
+                    <input type="text" id="epicNameInput" required placeholder="เช่น Personal Automation & AI" 
+                        class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 focus:outline-none focus:border-jira-blue">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">คำอธิบายเป้าหมาย</label>
+                    <textarea id="epicDescInput" rows="2" placeholder="เป้าหมายของ Epic นี้คืออะไร..." 
+                        class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 focus:outline-none focus:border-jira-blue"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1.5">สีป้ายกำกับ (Tag Color)</label>
+                    <div class="flex gap-2.5" id="epicColorPicker">
+                        <button type="button" data-color="purple" onclick="selectEpicColor('purple')" class="color-opt w-7 h-7 rounded-full bg-purple-600 ring-2 ring-offset-2 ring-purple-600"></button>
+                        <button type="button" data-color="blue" onclick="selectEpicColor('blue')" class="color-opt w-7 h-7 rounded-full bg-blue-600"></button>
+                        <button type="button" data-color="emerald" onclick="selectEpicColor('emerald')" class="color-opt w-7 h-7 rounded-full bg-emerald-600"></button>
+                        <button type="button" data-color="amber" onclick="selectEpicColor('amber')" class="color-opt w-7 h-7 rounded-full bg-amber-500"></button>
+                        <button type="button" data-color="rose" onclick="selectEpicColor('rose')" class="color-opt w-7 h-7 rounded-full bg-rose-600"></button>
+                        <button type="button" data-color="cyan" onclick="selectEpicColor('cyan')" class="color-opt w-7 h-7 rounded-full bg-cyan-600"></button>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-jira-border flex justify-between items-center">
+                    <button type="button" id="deleteEpicBtn" onclick="deleteCurrentEpic()" class="hidden text-xs font-medium text-rose-600 hover:underline">
+                        ลบ Epic นี้
+                    </button>
+                    <div class="flex gap-2 ml-auto">
+                        <button type="button" onclick="closeEpicModal()" class="px-3.5 py-2 text-sm text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+                        <button type="submit" class="px-4 py-2 text-sm font-medium bg-purple-600 hover:bg-purple-700 text-white rounded-lg">บันทึก Epic</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CUSTOM CONFIRM / TOAST MESSAGE BOX (No native alert/confirm) -->
+    <div id="confirmDialog" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl border border-jira-border max-w-sm w-full p-5 space-y-4">
+            <h4 id="confirmTitle" class="font-bold text-base text-jira-text">ยืนยันการทำรายการ</h4>
+            <p id="confirmMessage" class="text-sm text-jira-subtext">คุณแน่ใจหรือไม่?</p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmDialog()" class="px-3.5 py-1.5 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+                <button id="confirmActionBtn" class="px-3.5 py-1.5 text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white rounded-lg">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // ==========================================
+        // 1. STATE & DATA INITIALIZATION
+        // ==========================================
+        const STORAGE_KEY = 'personal_jira_tracker_v2';
+        const TODAY_STR = '2026-12-10'; // Current date context: Thursday, Dec 10, 2026
+
+        const EPIC_COLORS = {
+            purple: { bg: 'bg-purple-100', text: 'text-purple-800', border: 'border-purple-300', bar: 'bg-purple-600', dot: 'bg-purple-600' },
+            blue:   { bg: 'bg-blue-100',   text: 'text-blue-800',   border: 'border-blue-300',   bar: 'bg-blue-600',   dot: 'bg-blue-600' },
+            emerald:{ bg: 'bg-emerald-100',text: 'text-emerald-800',border: 'border-emerald-300',bar: 'bg-emerald-600',dot: 'bg-emerald-600' },
+            amber:  { bg: 'bg-amber-100',  text: 'text-amber-800',  border: 'border-amber-300',  bar: 'bg-amber-500',  dot: 'bg-amber-500' },
+            rose:   { bg: 'bg-rose-100',   text: 'text-rose-800',   border: 'border-rose-300',   bar: 'bg-rose-600',   dot: 'bg-rose-600' },
+            cyan:   { bg: 'bg-cyan-100',   text: 'text-cyan-800',   border: 'border-cyan-300',   bar: 'bg-cyan-600',   dot: 'bg-cyan-600' }
+        };
+
+        const DEFAULT_STATE = {
+            currentView: 'board',
+            calendarMode: 'month', // 'month' | 'week' | 'day'
+            calendarDate: TODAY_STR,
+            showUnscheduledDrawer: false,
+            wipLimit: 3,
+            nextIssueNumber: 111,
+            epics: [
+                { id: 'EPIC-1', name: 'Personal Automation & AI', description: 'สร้างระบบอัตโนมัติและเครื่องมือ AI ช่วยลดงานซ้ำซ้อนในชีวิตประจำวัน', color: 'purple' },
+                { id: 'EPIC-2', name: 'Data Analytics Portfolio', description: 'โปรเจกต์วิเคราะห์ข้อมูลและสร้าง Dashboard สำหรับ Showcase', color: 'blue' },
+                { id: 'EPIC-3', name: 'Life & Wellness', description: 'เป้าหมายสุขภาพ การอ่านหนังสือ และการจัดการการเงินส่วนตัว', color: 'emerald' }
+            ],
+            issues: [
+                {
+                    id: 'ME-101',
+                    type: 'Task',
+                    summary: 'ออกแบบ Data Schema สำหรับระบบ Tracking ส่วนตัว',
+                    description: 'กำหนดโครงสร้าง Epic, Task, Sub-task และกฎการเปลี่ยนสถานะ (Workflow)',
+                    status: 'Done',
+                    priority: 'High',
+                    points: 3,
+                    epicId: 'EPIC-1',
+                    dueDate: '2026-12-03',
+                    scheduledStart: '09:00',
+                    durationHours: 2,
+                    subtasks: [
+                        { id: 'st-1', text: 'กำหนด Fields หลักของ Issue', done: true },
+                        { id: 'st-2', text: 'วาง Logic คำนวณ Cycle Time', done: true }
+                    ],
+                    createdAt: new Date('2026-12-01T09:00:00').getTime(),
+                    startedAt: new Date('2026-12-02T10:00:00').getTime(),
+                    resolvedAt: new Date('2026-12-03T16:30:00').getTime()
+                },
+                {
+                    id: 'ME-102',
+                    type: 'Task',
+                    summary: 'สร้าง Automated Weekly Summary Script ด้วย Python',
+                    description: 'ดึงข้อมูลสรุปงานที่เสร็จในแต่ละสัปดาห์ส่งเข้า Line / Email อัตโนมัติทุกวันศุกร์',
+                    status: 'In Progress',
+                    priority: 'Highest',
+                    points: 5,
+                    epicId: 'EPIC-1',
+                    dueDate: '2026-12-10',
+                    scheduledStart: '09:30',
+                    durationHours: 2,
+                    subtasks: [
+                        { id: 'st-3', text: 'เชื่อมต่อ API ดึงข้อมูล JSON', done: true },
+                        { id: 'st-4', text: 'จัด Format ข้อความสรุป', done: false },
+                        { id: 'st-5', text: 'ตั้ง Cronjob รันทุกวันศุกร์ 17:00', done: false }
+                    ],
+                    createdAt: new Date('2026-12-07T08:30:00').getTime(),
+                    startedAt: new Date('2026-12-09T09:00:00').getTime(),
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-103',
+                    type: 'Task',
+                    summary: 'ทำ Interactive Sales Dashboard ด้วย SQL + BI',
+                    description: 'วิเคราะห์ยอดขายย้อนหลัง 12 เดือน หา Seasonality และ Top Products',
+                    status: 'In Progress',
+                    priority: 'High',
+                    points: 5,
+                    epicId: 'EPIC-2',
+                    dueDate: '2026-12-10',
+                    scheduledStart: '14:00',
+                    durationHours: 2.5,
+                    subtasks: [
+                        { id: 'st-6', text: 'Clean ข้อมูล Missing Values', done: true },
+                        { id: 'st-7', text: 'สร้าง KPI Cards และกราฟแนวโน้ม', done: false }
+                    ],
+                    createdAt: new Date('2026-12-06T11:00:00').getTime(),
+                    startedAt: new Date('2026-12-09T14:00:00').getTime(),
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-104',
+                    type: 'Bug/Fix',
+                    summary: 'แก้ Query ดึงข้อมูลย้อนหลังช้าเกิน 10 วินาที',
+                    description: 'เพิ่ม Index บนคอลัมน์ created_date และปรับปรุง Subquery',
+                    status: 'Blocked',
+                    priority: 'High',
+                    points: 2,
+                    epicId: 'EPIC-2',
+                    dueDate: '2026-12-11',
+                    scheduledStart: '10:00',
+                    durationHours: 1.5,
+                    subtasks: [
+                        { id: 'st-8', text: 'รัน EXPLAIN ANALYZE เช็กคอขวด', done: true },
+                        { id: 'st-9', text: 'รอสิทธิ์สร้าง Index บน Staging DB', done: false }
+                    ],
+                    createdAt: new Date('2026-12-08T10:00:00').getTime(),
+                    startedAt: new Date('2026-12-09T11:00:00').getTime(),
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-105',
+                    type: 'Chore',
+                    summary: 'สรุปหนังสือ Atomic Habits บทที่ 1-5 ลง Notion',
+                    description: 'จด Key Takeaways และกฎ 4 ข้อของการสร้างนิสัยใหม่',
+                    status: 'To Do',
+                    priority: 'Medium',
+                    points: 2,
+                    epicId: 'EPIC-3',
+                    dueDate: '2026-12-10',
+                    scheduledStart: '',
+                    durationHours: 1,
+                    subtasks: [],
+                    createdAt: new Date('2026-12-08T19:00:00').getTime(),
+                    startedAt: null,
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-106',
+                    type: 'Task',
+                    summary: 'วิ่ง Zone 2 45 นาที + ยืดเหยียดกล้ามเนื้อ',
+                    description: 'รักษา Heart Rate ให้อยู่ในช่วง 130-145 bpm',
+                    status: 'Done',
+                    priority: 'Medium',
+                    points: 1,
+                    epicId: 'EPIC-3',
+                    dueDate: '2026-12-08',
+                    scheduledStart: '17:30',
+                    durationHours: 1,
+                    subtasks: [],
+                    createdAt: new Date('2026-12-07T07:00:00').getTime(),
+                    startedAt: new Date('2026-12-08T17:30:00').getTime(),
+                    resolvedAt: new Date('2026-12-08T18:30:00').getTime()
+                },
+                {
+                    id: 'ME-107',
+                    type: 'Task',
+                    summary: 'ทบทวนงบการเงินประจำเดือน & เตรียมลดหย่อนภาษีปลายปี',
+                    description: 'เช็กยอดกองทุน RMF/ThaiESG และสรุปค่าใช้จ่ายประจำเดือน',
+                    status: 'To Do',
+                    priority: 'High',
+                    points: 3,
+                    epicId: 'EPIC-3',
+                    dueDate: '2026-12-12',
+                    scheduledStart: '13:00',
+                    durationHours: 2,
+                    subtasks: [],
+                    createdAt: new Date('2026-12-09T15:00:00').getTime(),
+                    startedAt: null,
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-108',
+                    type: 'Task',
+                    summary: 'เขียนบทความสรุปเทคนิค Reverse Engineering ระบบงาน',
+                    description: 'เรียบเรียงจากประสบการณ์ออกแบบ Personal Jira Tracker',
+                    status: 'To Do',
+                    priority: 'Low',
+                    points: 3,
+                    epicId: 'EPIC-1',
+                    dueDate: '2026-12-15',
+                    scheduledStart: '',
+                    durationHours: 2,
+                    subtasks: [],
+                    createdAt: new Date('2026-12-10T08:00:00').getTime(),
+                    startedAt: null,
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-109',
+                    type: 'Task',
+                    summary: 'วางแผนจัดพอร์ตลงทุน & รีบาลานซ์ประจำไตรมาส 1/2027',
+                    description: 'ตรวจสอบสัดส่วนสินทรัพย์และตั้ง DCA อัตโนมัติ',
+                    status: 'Backlog',
+                    priority: 'Low',
+                    points: 3,
+                    epicId: 'EPIC-3',
+                    dueDate: '',
+                    scheduledStart: '',
+                    durationHours: 1.5,
+                    subtasks: [],
+                    createdAt: new Date('2026-12-05T12:00:00').getTime(),
+                    startedAt: null,
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-110',
+                    type: 'Task',
+                    summary: 'ทดลองเชื่อมต่อ Local LLM กับฐานข้อมูลงานส่วนตัว',
+                    description: 'ทำระบบถาม-ตอบสรุปความคืบหน้างานด้วย Natural Language',
+                    status: 'Backlog',
+                    priority: 'Medium',
+                    points: 5,
+                    epicId: 'EPIC-1',
+                    dueDate: '',
+                    scheduledStart: '',
+                    durationHours: 3,
+                    subtasks: [],
+                    createdAt: new Date('2026-12-06T16:00:00').getTime(),
+                    startedAt: null,
+                    resolvedAt: null
+                }
+            ]
+        };
+
+        let appState = loadState();
+        let tempSubtasks = [];
+        let selectedEpicColor = 'purple';
+        let saveIndicatorTimeout = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return { ...DEFAULT_STATE, ...parsed };
+                }
+            } catch (e) {
+                console.error('Failed to load state:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                // Flash visual Saved indicator
+                const indicator = document.getElementById('saveIndicator');
+                if (indicator) {
+                    indicator.classList.remove('opacity-40');
+                    indicator.classList.add('opacity-100');
+                    clearTimeout(saveIndicatorTimeout);
+                    saveIndicatorTimeout = setTimeout(() => {
+                        indicator.classList.remove('opacity-100');
+                        indicator.classList.add('opacity-60');
+                    }, 1500);
+                }
+            } catch (e) {
+                showToast('ไม่สามารถบันทึกข้อมูลลง LocalStorage ได้', 'error');
+            }
+        }
+
+        // ==========================================
+        // 2. NAVIGATION & VIEW RENDERING
+        // ==========================================
+        function switchView(viewName) {
+            appState.currentView = viewName;
+            saveState();
+
+            // Update desktop tabs
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-jira-blue', 'shadow-xs');
+                btn.classList.add('text-jira-subtext', 'hover:text-jira-text');
+            });
+            const activeTab = document.getElementById(`tab-${viewName}`);
+            if (activeTab) {
+                activeTab.classList.add('bg-white', 'text-jira-blue', 'shadow-xs');
+                activeTab.classList.remove('text-jira-subtext', 'hover:text-jira-text');
+            }
+
+            // Update mobile tabs
+            document.querySelectorAll('.m-nav-tab').forEach(btn => {
+                btn.classList.remove('bg-jira-blue', 'text-white');
+                btn.classList.add('text-jira-subtext');
+            });
+            const activeMTab = document.getElementById(`m-tab-${viewName}`);
+            if (activeMTab) {
+                activeMTab.classList.add('bg-jira-blue', 'text-white');
+                activeMTab.classList.remove('text-jira-subtext');
+            }
+
+            // Show/Hide global filter bar (Relevant for Board, Calendar & Backlog)
+            const filterBar = document.getElementById('filterBar');
+            if (viewName === 'board' || viewName === 'backlog' || viewName === 'calendar') {
+                filterBar.classList.remove('hidden');
+            } else {
+                filterBar.classList.add('hidden');
+            }
+
+            // Show active section
+            document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`view-${viewName}`).classList.remove('hidden');
+
+            renderCurrentView();
+        }
+
+        function renderCurrentView() {
+            populateEpicDropdowns();
+            document.getElementById('wipLimitInput').value = appState.wipLimit;
+
+            if (appState.currentView === 'board') renderBoard();
+            else if (appState.currentView === 'calendar') renderCalendar();
+            else if (appState.currentView === 'backlog') renderBacklog();
+            else if (appState.currentView === 'epics') renderEpics();
+            else if (appState.currentView === 'analytics') renderAnalytics();
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 3. FILTERING HELPERS
+        // ==========================================
+        function getFilteredIssues() {
+            const search = document.getElementById('searchInput').value.trim().toLowerCase();
+            const epicFilter = document.getElementById('epicFilter').value;
+            const priorityFilter = document.getElementById('priorityFilter').value;
+
+            const clearBtn = document.getElementById('clearFilterBtn');
+            if (search || epicFilter !== 'ALL' || priorityFilter !== 'ALL') {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+
+            return appState.issues.filter(issue => {
+                const matchSearch = !search || 
+                    issue.id.toLowerCase().includes(search) || 
+                    issue.summary.toLowerCase().includes(search);
+                const matchEpic = epicFilter === 'ALL' || issue.epicId === epicFilter;
+                const matchPriority = priorityFilter === 'ALL' || issue.priority === priorityFilter;
+                return matchSearch && matchEpic && matchPriority;
+            });
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('epicFilter').value = 'ALL';
+            document.getElementById('priorityFilter').value = 'ALL';
+            renderCurrentView();
+        }
+
+        function populateEpicDropdowns() {
+            const filterSelect = document.getElementById('epicFilter');
+            const currentFilterVal = filterSelect.value;
+            filterSelect.innerHTML = '<option value="ALL">ทุก Epic (All Epics)</option>';
+
+            const fieldSelect = document.getElementById('fieldEpic');
+            const currentFieldVal = fieldSelect.value;
+            fieldSelect.innerHTML = '<option value="">-- ไม่มี Epic --</option>';
+
+            appState.epics.forEach(epic => {
+                const opt1 = document.createElement('option');
+                opt1.value = epic.id;
+                opt1.textContent = epic.name;
+                filterSelect.appendChild(opt1);
+
+                const opt2 = document.createElement('option');
+                opt2.value = epic.id;
+                opt2.textContent = epic.name;
+                fieldSelect.appendChild(opt2);
+            });
+
+            if ([...filterSelect.options].some(o => o.value === currentFilterVal)) {
+                filterSelect.value = currentFilterVal;
+            }
+            if ([...fieldSelect.options].some(o => o.value === currentFieldVal)) {
+                fieldSelect.value = currentFieldVal;
+            }
+        }
+
+        // ==========================================
+        // 4. KANBAN BOARD VIEW & DRAG-AND-DROP
+        // ==========================================
+        function renderBoard() {
+            const statuses = ['To Do', 'In Progress', 'Blocked', 'Done'];
+            const filtered = getFilteredIssues();
+
+            statuses.forEach(status => {
+                const colEl = document.getElementById(`col-${status}`);
+                const items = filtered.filter(i => i.status === status);
+                const totalPts = items.reduce((sum, i) => sum + Number(i.points || 0), 0);
+
+                // Update column headers
+                document.getElementById(`pts-${status}`).textContent = `${totalPts} pts`;
+                if (status === 'In Progress') {
+                    const badge = document.getElementById('wip-badge');
+                    badge.textContent = `${items.length} / ${appState.wipLimit} Max`;
+                    if (items.length > appState.wipLimit) {
+                        badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 animate-pulse';
+                    } else if (items.length === appState.wipLimit) {
+                        badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+                    } else {
+                        badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-jira-blue';
+                    }
+                } else {
+                    document.getElementById(`count-${status}`).textContent = items.length;
+                }
+
+                // Render cards
+                if (items.length === 0) {
+                    colEl.innerHTML = `<div class="h-24 border border-dashed border-slate-300/80 rounded-lg flex items-center justify-center text-xs text-jira-muted">ลากการ์ดมาวางที่นี่</div>`;
+                } else {
+                    colEl.innerHTML = items.map(issue => createKanbanCardHTML(issue)).join('');
+                }
+            });
+        }
+
+        function createKanbanCardHTML(issue) {
+            const epic = appState.epics.find(e => e.id === issue.epicId);
+            const epicStyle = epic ? (EPIC_COLORS[epic.color] || EPIC_COLORS.purple) : null;
+            const doneSubtasks = (issue.subtasks || []).filter(s => s.done).length;
+            const totalSubtasks = (issue.subtasks || []).length;
+
+            return `
+                <div draggable="true" 
+                    ondragstart="handleDragStart(event, '${issue.id}')" 
+                    ondragend="handleDragEnd(event)"
+                    onclick="openIssueModal('${issue.id}')"
+                    class="bg-white p-3.5 rounded-xl border border-jira-border/90 shadow-xs hover:shadow-md hover:border-jira-blue/50 cursor-pointer transition-all group">
+                    
+                    <!-- Epic Tag & Due Date Pill -->
+                    <div class="flex items-center justify-between gap-1.5 mb-2">
+                        ${epic ? `
+                            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded ${epicStyle.bg} ${epicStyle.text} truncate">
+                                ${escapeHTML(epic.name)}
+                            </span>
+                        ` : '<span></span>'}
+                        ${issue.dueDate ? `
+                            <span class="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded ${issue.dueDate < TODAY_STR && issue.status !== 'Done' ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-jira-subtext'} shrink-0">
+                                <i data-lucide="calendar" class="w-2.5 h-2.5"></i>
+                                ${issue.dueDate.slice(5)}
+                            </span>
+                        ` : ''}
+                    </div>
+
+                    <!-- Summary -->
+                    <p class="text-sm font-medium text-jira-text leading-snug mb-3 group-hover:text-jira-blue transition-colors ${issue.status === 'Done' ? 'line-through text-jira-muted' : ''}">
+                        ${escapeHTML(issue.summary)}
+                    </p>
+
+                    <!-- Subtasks Progress Pill (if any) -->
+                    ${totalSubtasks > 0 ? `
+                        <div class="mb-3 flex items-center gap-2 text-xs text-jira-subtext">
+                            <div class="flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded ${doneSubtasks === totalSubtasks ? 'text-emerald-700 bg-emerald-50' : ''}">
+                                <i data-lucide="check-square" class="w-3 h-3"></i>
+                                <span>${doneSubtasks}/${totalSubtasks}</span>
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <!-- Card Footer: Type, Key, Priority, Story Points -->
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                        <div class="flex items-center gap-1.5">
+                            ${getTypeIconHTML(issue.type)}
+                            <span class="text-xs font-semibold text-jira-muted">${issue.id}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${getPriorityBadgeHTML(issue.priority)}
+                            <span class="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 text-xs font-bold bg-slate-100 text-jira-subtext rounded-full border border-slate-200/80" title="Story Points">
+                                ${issue.points}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Drag & Drop Handlers
+        let draggedIssueId = null;
+
+        function handleDragStart(e, issueId) {
+            draggedIssueId = issueId;
+            e.target.classList.add('dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', issueId);
+        }
+
+        function handleDragEnd(e) {
+            e.target.classList.remove('dragging');
+            document.querySelectorAll('.kanban-col').forEach(col => col.classList.remove('drag-over'));
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function handleDrop(e, newStatus) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            const issueId = e.dataTransfer.getData('text/plain') || draggedIssueId;
+            if (!issueId) return;
+
+            changeIssueStatus(issueId, newStatus);
+        }
+
+        function changeIssueStatus(issueId, newStatus) {
+            const issue = appState.issues.find(i => i.id === issueId);
+            if (!issue || issue.status === newStatus) return;
+
+            const oldStatus = issue.status;
+            issue.status = newStatus;
+
+            // Auto-Timestamps Logic (Core Jira Feature)
+            if (newStatus === 'In Progress' && !issue.startedAt) {
+                issue.startedAt = Date.now();
+            }
+            if (newStatus === 'Done') {
+                if (!issue.startedAt) issue.startedAt = Date.now();
+                issue.resolvedAt = Date.now();
+            } else if (oldStatus === 'Done') {
+                issue.resolvedAt = null;
+            }
+
+            // Warn if WIP limit exceeded
+            if (newStatus === 'In Progress') {
+                const inProgressCount = appState.issues.filter(i => i.status === 'In Progress').length;
+                if (inProgressCount > appState.wipLimit) {
+                    showToast(`⚠️ งานในช่อง In Progress เกิน WIP Limit (${inProgressCount}/${appState.wipLimit}) แล้ว!`, 'warning');
+                }
+            }
+
+            saveState();
+            renderCurrentView();
+        }
+
+        function updateWipLimit(val) {
+            const num = parseInt(val, 10);
+            if (num >= 1 && num <= 20) {
+                appState.wipLimit = num;
+                saveState();
+                renderCurrentView();
+            }
+        }
+
+        // ==========================================
+        // 5. CALENDAR VIEW (MONTHLY / WEEKLY / DAILY)
+        // ==========================================
+        function setCalendarMode(mode) {
+            appState.calendarMode = mode;
+            saveState();
+            renderCalendar();
+        }
+
+        function navigateCalendar(step) {
+            const d = parseYMD(appState.calendarDate || TODAY_STR);
+            if (appState.calendarMode === 'month') {
+                d.setMonth(d.getMonth() + step);
+            } else if (appState.calendarMode === 'week') {
+                d.setDate(d.getDate() + step * 7);
+            } else {
+                d.setDate(d.getDate() + step);
+            }
+            appState.calendarDate = formatYMD(d);
+            saveState();
+            renderCalendar();
+        }
+
+        function jumpToToday() {
+            appState.calendarDate = TODAY_STR;
+            saveState();
+            renderCalendar();
+        }
+
+        function toggleUnscheduledSidebar() {
+            const checked = document.getElementById('toggleUnscheduledDrawer').checked;
+            appState.showUnscheduledDrawer = checked;
+            saveState();
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const mode = appState.calendarMode || 'month';
+            const anchorDate = parseYMD(appState.calendarDate || TODAY_STR);
+
+            // Update mode buttons UI
+            document.querySelectorAll('.cal-mode-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-jira-blue', 'shadow-xs');
+                btn.classList.add('text-jira-subtext', 'hover:text-jira-text');
+            });
+            const activeModeBtn = document.getElementById(`cal-mode-${mode}`);
+            if (activeModeBtn) {
+                activeModeBtn.classList.add('bg-white', 'text-jira-blue', 'shadow-xs');
+                activeModeBtn.classList.remove('text-jira-subtext', 'hover:text-jira-text');
+            }
+
+            // Update unscheduled drawer state
+            const drawerCheckbox = document.getElementById('toggleUnscheduledDrawer');
+            const sidebarEl = document.getElementById('unscheduledSidebar');
+            if (drawerCheckbox) drawerCheckbox.checked = !!appState.showUnscheduledDrawer;
+            if (appState.showUnscheduledDrawer) {
+                sidebarEl.classList.remove('hidden');
+                renderUnscheduledDrawer();
+            } else {
+                sidebarEl.classList.add('hidden');
+            }
+
+            // Filter issues for calendar
+            const calStatusFilter = document.getElementById('calStatusFilter').value;
+            const issues = getFilteredIssues().filter(i => {
+                if (calStatusFilter === 'OPEN') return i.status !== 'Done';
+                if (calStatusFilter === 'Done') return i.status === 'Done';
+                return true;
+            });
+
+            if (mode === 'month') renderMonthlyCalendar(anchorDate, issues);
+            else if (mode === 'week') renderWeeklyCalendar(anchorDate, issues);
+            else renderDailyCalendar(anchorDate, issues);
+
+            lucide.createIcons();
+        }
+
+        function renderUnscheduledDrawer() {
+            const unscheduled = getFilteredIssues().filter(i => !i.dueDate);
+            document.getElementById('unscheduledCount').textContent = unscheduled.length;
+            const listEl = document.getElementById('unscheduledList');
+
+            if (unscheduled.length === 0) {
+                listEl.innerHTML = `<div class="py-8 text-center text-xs text-jira-muted">ไม่มีงานค้างที่ยังไม่ลงวัน 🎉</div>`;
+                return;
+            }
+
+            listEl.innerHTML = unscheduled.map(issue => {
+                const epic = appState.epics.find(e => e.id === issue.epicId);
+                const style = epic ? (EPIC_COLORS[epic.color] || EPIC_COLORS.purple) : { bg: 'bg-slate-100', text: 'text-slate-700', dot: 'bg-slate-400' };
+                return `
+                    <div draggable="true"
+                        ondragstart="handleCalendarDragStart(event, '${issue.id}')"
+                        onclick="openIssueModal('${issue.id}')"
+                        class="p-2.5 rounded-lg border border-jira-border bg-white hover:border-jira-blue shadow-2xs cursor-grab active:cursor-grabbing transition-all">
+                        <div class="flex items-center justify-between gap-1 mb-1">
+                            <span class="text-[10px] font-bold text-jira-muted">${issue.id}</span>
+                            <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded ${style.bg} ${style.text} truncate max-w-[140px]">
+                                ${epic ? escapeHTML(epic.name) : 'General'}
+                            </span>
+                        </div>
+                        <p class="text-xs font-medium text-jira-text line-clamp-2">${escapeHTML(issue.summary)}</p>
+                        <div class="mt-1.5 flex items-center justify-between text-[10px] text-jira-muted">
+                            <span>${issue.status}</span>
+                            <span>${issue.durationHours || 1} ชม. • ${issue.points} pts</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // --- 5A. MONTHLY VIEW ---
+        function renderMonthlyCalendar(anchorDate, issues) {
+            const year = anchorDate.getFullYear();
+            const month = anchorDate.getMonth();
+            const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+            document.getElementById('calendarPeriodTitle').textContent = `${monthNames[month]} ${year}`;
+
+            // Calculate grid range (Monday start)
+            const firstDayOfMonth = new Date(year, month, 1);
+            const startDayOffset = (firstDayOfMonth.getDay() + 6) % 7; // Mon=0 .. Sun=6
+            const gridStart = new Date(year, month, 1 - startDayOffset);
+
+            const dayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            let html = `
+                <div class="grid grid-cols-7 bg-slate-50 border-b border-jira-border">
+                    ${dayHeaders.map(d => `<div class="py-2.5 text-center text-xs font-bold uppercase tracking-wider text-jira-subtext">${d}</div>`).join('')}
+                </div>
+                <div class="grid grid-cols-7 divide-x divide-y divide-slate-200/80">
+            `;
+
+            for (let i = 0; i < 42; i++) {
+                const cellDate = new Date(gridStart);
+                cellDate.setDate(gridStart.getDate() + i);
+                const ymd = formatYMD(cellDate);
+                const isCurrentMonth = cellDate.getMonth() === month;
+                const isToday = ymd === TODAY_STR;
+                const dayIssues = issues.filter(item => item.dueDate === ymd);
+
+                html += `
+                    <div class="min-h-[115px] sm:min-h-[130px] p-1.5 flex flex-col justify-between transition-colors group ${isCurrentMonth ? 'bg-white' : 'bg-slate-50/70 text-slate-400'}"
+                        ondragover="event.preventDefault(); this.classList.add('bg-blue-50/70');"
+                        ondragleave="this.classList.remove('bg-blue-50/70');"
+                        ondrop="handleCalendarDropDate(event, '${ymd}'); this.classList.remove('bg-blue-50/70');">
+                        
+                        <div>
+                            <!-- Date Number & +Add trigger -->
+                            <div class="flex items-center justify-between mb-1 px-0.5">
+                                <span class="text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full ${isToday ? 'bg-jira-blue text-white shadow-xs' : (isCurrentMonth ? 'text-jira-text' : 'text-slate-400')}">
+                                    ${cellDate.getDate()}
+                                </span>
+                                <button onclick="openIssueModal(null, 'To Do', '${ymd}')" 
+                                    class="opacity-0 group-hover:opacity-100 text-[10px] font-semibold text-jira-blue hover:bg-blue-50 px-1.5 py-0.5 rounded transition-opacity">
+                                    + Add
+                                </button>
+                            </div>
+
+                            <!-- Issue Pills -->
+                            <div class="space-y-1">
+                                ${dayIssues.map(issue => createCalendarPillHTML(issue)).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            html += `</div>`;
+            document.getElementById('calendarMainContainer').innerHTML = html;
+        }
+
+        function createCalendarPillHTML(issue) {
+            const epic = appState.epics.find(e => e.id === issue.epicId);
+            const style = epic ? (EPIC_COLORS[epic.color] || EPIC_COLORS.purple) : { bg: 'bg-slate-100', text: 'text-slate-800', border: 'border-slate-300', dot: 'bg-slate-500' };
+            const isDone = issue.status === 'Done';
+
+            return `
+                <div draggable="true"
+                    ondragstart="handleCalendarDragStart(event, '${issue.id}')"
+                    onclick="event.stopPropagation(); openIssueModal('${issue.id}')"
+                    title="${escapeHTML(issue.id + ': ' + issue.summary)}"
+                    class="px-1.5 py-1 rounded text-[11px] font-medium border-l-2 ${style.bg} ${style.text} ${style.border} cursor-pointer hover:brightness-95 transition-all flex items-center gap-1 truncate ${isDone ? 'opacity-60 line-through' : ''}">
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0 ${isDone ? 'bg-emerald-500' : (issue.status === 'Blocked' ? 'bg-rose-500' : style.dot)}"></span>
+                    ${issue.scheduledStart ? `<span class="font-bold text-[10px] shrink-0">${issue.scheduledStart}</span>` : ''}
+                    <span class="font-bold shrink-0">${issue.id}</span>
+                    <span class="truncate">${escapeHTML(issue.summary)}</span>
+                </div>
+            `;
+        }
+
+        // --- 5B. WEEKLY VIEW ---
+        function renderWeeklyCalendar(anchorDate, issues) {
+            // Find Monday of current week
+            const dayOffset = (anchorDate.getDay() + 6) % 7;
+            const weekStart = new Date(anchorDate);
+            weekStart.setDate(anchorDate.getDate() - dayOffset);
+
+            const weekDays = [];
+            for (let i = 0; i < 7; i++) {
+                const d = new Date(weekStart);
+                d.setDate(weekStart.getDate() + i);
+                weekDays.push(d);
+            }
+
+            const startLabel = weekDays[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const endLabel = weekDays[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            document.getElementById('calendarPeriodTitle').textContent = `${startLabel} – ${endLabel}`;
+
+            const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const hours = Array.from({ length: 14 }, (_, idx) => idx + 8); // 08:00 to 21:00
+
+            let html = `<div class="overflow-x-auto"><div class="min-w-[850px]">`;
+
+            // 1. Header Row (Days)
+            html += `
+                <div class="grid grid-cols-[64px_repeat(7,1fr)] bg-slate-50 border-b border-jira-border">
+                    <div class="p-2 text-[10px] font-bold text-jira-muted uppercase flex items-center justify-center">GMT+7</div>
+                    ${weekDays.map((d, idx) => {
+                        const ymd = formatYMD(d);
+                        const isToday = ymd === TODAY_STR;
+                        return `
+                            <div class="p-2.5 text-center border-l border-slate-200/80 ${isToday ? 'bg-blue-50/60' : ''}">
+                                <div class="text-[11px] font-semibold uppercase ${isToday ? 'text-jira-blue' : 'text-jira-subtext'}">${dayNames[idx]}</div>
+                                <div class="mt-0.5 inline-flex items-center justify-center w-7 h-7 rounded-full text-sm font-bold ${isToday ? 'bg-jira-blue text-white' : 'text-jira-text'}">
+                                    ${d.getDate()}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            // 2. All-Day / Unslotted Due Today Row
+            html += `
+                <div class="grid grid-cols-[64px_repeat(7,1fr)] bg-slate-50/40 border-b border-jira-border">
+                    <div class="p-2 text-[10px] font-semibold text-jira-subtext flex items-center justify-center text-center leading-tight">Due /<br>All-day</div>
+                    ${weekDays.map(d => {
+                        const ymd = formatYMD(d);
+                        const allDayIssues = issues.filter(i => i.dueDate === ymd && !i.scheduledStart);
+                        return `
+                            <div class="p-1.5 border-l border-slate-200/80 min-h-[54px] space-y-1 transition-colors"
+                                ondragover="event.preventDefault(); this.classList.add('bg-blue-50');"
+                                ondragleave="this.classList.remove('bg-blue-50');"
+                                ondrop="handleCalendarDropSlot(event, '${ymd}', ''); this.classList.remove('bg-blue-50');">
+                                ${allDayIssues.map(issue => createCalendarPillHTML(issue)).join('')}
+                                <button onclick="openIssueModal(null, 'To Do', '${ymd}')" class="w-full text-left text-[10px] text-jira-muted hover:text-jira-blue px-1 py-0.5 rounded opacity-60 hover:opacity-100">
+                                    + Add task
+                                </button>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+
+            // 3. Hourly Grid (08:00 - 21:00)
+            html += `<div class="divide-y divide-slate-100 max-h-[560px] overflow-y-auto">`;
+            hours.forEach(hour => {
+                const hourStr = String(hour).padStart(2, '0') + ':00';
+                html += `
+                    <div class="grid grid-cols-[64px_repeat(7,1fr)] min-h-[56px]">
+                        <div class="pr-2 py-1 text-right text-[11px] font-medium text-jira-muted select-none">${hourStr}</div>
+                        ${weekDays.map(d => {
+                            const ymd = formatYMD(d);
+                            const isToday = ymd === TODAY_STR;
+                            const slotIssues = issues.filter(i => {
+                                if (i.dueDate !== ymd || !i.scheduledStart) return false;
+                                const h = parseInt(i.scheduledStart.split(':')[0], 10);
+                                return h === hour;
+                            });
+                            return `
+                                <div class="border-l border-slate-200/80 p-1 relative transition-colors ${isToday ? 'bg-blue-50/15' : ''}"
+                                    ondragover="event.preventDefault(); this.classList.add('bg-blue-100/60');"
+                                    ondragleave="this.classList.remove('bg-blue-100/60');"
+                                    ondrop="handleCalendarDropSlot(event, '${ymd}', '${hourStr}'); this.classList.remove('bg-blue-100/60');"
+                                    ondblclick="openIssueModal(null, 'To Do', '${ymd}', '${hourStr}')">
+                                    <div class="space-y-1">
+                                        ${slotIssues.map(issue => createWeeklySlotCardHTML(issue)).join('')}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            });
+            html += `</div></div></div>`;
+
+            document.getElementById('calendarMainContainer').innerHTML = html;
+        }
+
+        function createWeeklySlotCardHTML(issue) {
+            const epic = appState.epics.find(e => e.id === issue.epicId);
+            const style = epic ? (EPIC_COLORS[epic.color] || EPIC_COLORS.purple) : { bg: 'bg-slate-100', text: 'text-slate-800', border: 'border-slate-300' };
+            return `
+                <div draggable="true"
+                    ondragstart="handleCalendarDragStart(event, '${issue.id}')"
+                    onclick="event.stopPropagation(); openIssueModal('${issue.id}')"
+                    class="p-1.5 rounded-lg border-l-3 ${style.bg} ${style.text} ${style.border} shadow-2xs cursor-pointer hover:brightness-95 text-[11px] leading-tight ${issue.status === 'Done' ? 'opacity-60 line-through' : ''}">
+                    <div class="font-bold flex items-center justify-between">
+                        <span>${issue.scheduledStart} (${issue.durationHours || 1}h)</span>
+                        <span>${issue.id}</span>
+                    </div>
+                    <div class="font-medium truncate mt-0.5">${escapeHTML(issue.summary)}</div>
+                </div>
+            `;
+        }
+
+        // --- 5C. DAILY VIEW ---
+        function renderDailyCalendar(anchorDate, issues) {
+            const ymd = formatYMD(anchorDate);
+            const isToday = ymd === TODAY_STR;
+            const titleStr = anchorDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+            document.getElementById('calendarPeriodTitle').textContent = `${titleStr}${isToday ? ' (Today)' : ''}`;
+
+            const dayAllIssues = issues.filter(i => i.dueDate === ymd);
+            const scheduledIssues = dayAllIssues.filter(i => !!i.scheduledStart);
+            const unslottedDayIssues = dayAllIssues.filter(i => !i.scheduledStart);
+
+            const hours = Array.from({ length: 16 }, (_, idx) => idx + 7); // 07:00 to 22:00
+
+            let html = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-jira-border">
+                    <!-- Left 2 Cols: Hourly Timeline (07:00 - 22:00) -->
+                    <div class="lg:col-span-2 divide-y divide-slate-100 max-h-[650px] overflow-y-auto">
+                        ${hours.map(hour => {
+                            const hourStr = String(hour).padStart(2, '0') + ':00';
+                            const slotItems = scheduledIssues.filter(i => parseInt(i.scheduledStart.split(':')[0], 10) === hour);
+                            return `
+                                <div class="flex min-h-[64px] group hover:bg-slate-50/70 transition-colors"
+                                    ondragover="event.preventDefault(); this.classList.add('bg-blue-50');"
+                                    ondragleave="this.classList.remove('bg-blue-50');"
+                                    ondrop="handleCalendarDropSlot(event, '${ymd}', '${hourStr}'); this.classList.remove('bg-blue-50');">
+                                    
+                                    <div class="w-20 shrink-0 py-2 pr-3 text-right text-xs font-semibold text-jira-muted border-r border-slate-200/80 select-none">
+                                        ${hourStr}
+                                    </div>
+                                    <div class="flex-1 p-2 space-y-2 relative">
+                                        ${slotItems.map(issue => createDailyTimelineCardHTML(issue)).join('')}
+                                        <button onclick="openIssueModal(null, 'To Do', '${ymd}', '${hourStr}')"
+                                            class="opacity-0 group-hover:opacity-100 text-[11px] font-medium text-jira-blue hover:underline flex items-center gap-1">
+                                            <i data-lucide="plus" class="w-3 h-3"></i> ลงตารางเวลา ${hourStr}
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Right Col: Day's Task Queue (Due Today without specific time) -->
+                    <div class="p-4 bg-slate-50/50 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-bold text-sm text-jira-text">งานที่ครบกำหนดวันนี้ (ยังไม่ระบุเวลา)</h3>
+                                <p class="text-[11px] text-jira-subtext">ลากการ์ดไปวางในช่องเวลาด้านซ้ายเพื่อทำ Time-blocking</p>
+                            </div>
+                            <button onclick="openIssueModal(null, 'To Do', '${ymd}')" class="text-xs font-semibold bg-jira-blue text-white px-2.5 py-1.5 rounded-lg hover:bg-jira-blueHover">
+                                + เพิ่มงาน
+                            </button>
+                        </div>
+
+                        <div class="space-y-2.5"
+                            ondragover="event.preventDefault(); this.classList.add('bg-blue-50/70');"
+                            ondragleave="this.classList.remove('bg-blue-50/70');"
+                            ondrop="handleCalendarDropSlot(event, '${ymd}', ''); this.classList.remove('bg-blue-50/70');">
+                            ${unslottedDayIssues.length === 0 
+                                ? `<div class="p-6 border border-dashed border-slate-300 rounded-xl text-center text-xs text-jira-muted">ไม่มีงานค้างที่ยังไม่ลงเวลาสำหรับวันนี้</div>`
+                                : unslottedDayIssues.map(issue => createDailyTimelineCardHTML(issue)).join('')
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('calendarMainContainer').innerHTML = html;
+        }
+
+        function createDailyTimelineCardHTML(issue) {
+            const epic = appState.epics.find(e => e.id === issue.epicId);
+            const style = epic ? (EPIC_COLORS[epic.color] || EPIC_COLORS.purple) : { bg: 'bg-slate-100', text: 'text-slate-800', border: 'border-slate-300' };
+            const isDone = issue.status === 'Done';
+
+            return `
+                <div draggable="true"
+                    ondragstart="handleCalendarDragStart(event, '${issue.id}')"
+                    class="p-3 rounded-xl border border-jira-border bg-white shadow-2xs hover:shadow-sm transition-all flex items-start justify-between gap-3 ${isDone ? 'opacity-65' : ''}">
+                    <div onclick="openIssueModal('${issue.id}')" class="flex-1 min-w-0 cursor-pointer">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                            <span class="text-xs font-bold text-jira-muted">${issue.id}</span>
+                            ${issue.scheduledStart ? `<span class="text-[11px] font-bold bg-blue-50 text-jira-blue px-2 py-0.5 rounded">${issue.scheduledStart} • ${issue.durationHours || 1} ชม.</span>` : ''}
+                            ${epic ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded ${style.bg} ${style.text}">${escapeHTML(epic.name)}</span>` : ''}
+                        </div>
+                        <p class="text-sm font-semibold text-jira-text ${isDone ? 'line-through text-jira-muted' : ''}">${escapeHTML(issue.summary)}</p>
+                    </div>
+                    <button onclick="toggleQuickDone('${issue.id}')" title="${isDone ? 'เปิดงานอีกครั้ง' : 'ทำเครื่องหมายว่าเสร็จแล้ว'}"
+                        class="p-1.5 rounded-lg border transition-colors shrink-0 ${isDone ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-white text-slate-400 border-slate-200 hover:border-emerald-500 hover:text-emerald-600'}">
+                        <i data-lucide="check" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `;
+        }
+
+        function toggleQuickDone(issueId) {
+            const issue = appState.issues.find(i => i.id === issueId);
+            if (!issue) return;
+            const nextStatus = issue.status === 'Done' ? 'To Do' : 'Done';
+            changeIssueStatus(issueId, nextStatus);
+            showToast(nextStatus === 'Done' ? `ปิดงาน ${issueId} เรียบร้อย!` : `เปิดงาน ${issueId} อีกครั้ง`);
+        }
+
+        // Calendar Drag & Drop Handlers
+        let draggedCalendarIssueId = null;
+
+        function handleCalendarDragStart(e, issueId) {
+            draggedCalendarIssueId = issueId;
+            e.dataTransfer.setData('text/plain', issueId);
+        }
+
+        function handleCalendarDropDate(e, targetDateYMD) {
+            e.preventDefault();
+            const issueId = e.dataTransfer.getData('text/plain') || draggedCalendarIssueId;
+            const issue = appState.issues.find(i => i.id === issueId);
+            if (!issue) return;
+
+            issue.dueDate = targetDateYMD;
+            if (issue.status === 'Backlog') issue.status = 'To Do';
+            saveState();
+            renderCalendar();
+            showToast(`ย้าย ${issueId} ไปวันที่ ${targetDateYMD}`);
+        }
+
+        function handleCalendarDropSlot(e, targetDateYMD, targetTimeHHMM) {
+            e.preventDefault();
+            const issueId = e.dataTransfer.getData('text/plain') || draggedCalendarIssueId;
+            const issue = appState.issues.find(i => i.id === issueId);
+            if (!issue) return;
+
+            issue.dueDate = targetDateYMD;
+            issue.scheduledStart = targetTimeHHMM;
+            if (issue.status === 'Backlog') issue.status = 'To Do';
+            saveState();
+            renderCalendar();
+            showToast(targetTimeHHMM ? `ลงตาราง ${issueId} เวลา ${targetTimeHHMM}` : `ย้าย ${issueId} ไปวันที่ ${targetDateYMD}`);
+        }
+
+        // Date Utility Helpers
+        function parseYMD(ymdStr) {
+            const [y, m, d] = ymdStr.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function formatYMD(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // ==========================================
+        // 6. BACKLOG VIEW
+        // ==========================================
+        function renderBacklog() {
+            const filtered = getFilteredIssues();
+            const sprintIssues = filtered.filter(i => i.status !== 'Backlog');
+            const backlogIssues = filtered.filter(i => i.status === 'Backlog');
+
+            document.getElementById('backlog-sprint-count').textContent = `${sprintIssues.length} issues`;
+            document.getElementById('backlog-sprint-pts').textContent = sprintIssues.reduce((s, i) => s + Number(i.points || 0), 0);
+            document.getElementById('backlog-pool-count').textContent = `${backlogIssues.length} issues`;
+
+            const sprintContainer = document.getElementById('backlog-sprint-list');
+            sprintContainer.innerHTML = sprintIssues.length === 0 
+                ? `<div class="p-6 text-center text-sm text-jira-muted">ยังไม่มีงานใน Active Sprint — กดปุ่ม "ส่งเข้า Sprint" จากรายการด้านล่างได้เลย</div>`
+                : sprintIssues.map(i => createBacklogRowHTML(i, true)).join('');
+
+            const poolContainer = document.getElementById('backlog-pool-list');
+            poolContainer.innerHTML = backlogIssues.length === 0 
+                ? `<div class="p-6 text-center text-sm text-jira-muted">Backlog ว่างเปล่า เยี่ยมมาก!</div>`
+                : backlogIssues.map(i => createBacklogRowHTML(i, false)).join('');
+        }
+
+        function createBacklogRowHTML(issue, isInSprint) {
+            const epic = appState.epics.find(e => e.id === issue.epicId);
+            const epicStyle = epic ? (EPIC_COLORS[epic.color] || EPIC_COLORS.purple) : null;
+
+            return `
+                <div class="px-4 py-3 hover:bg-slate-50/90 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
+                    <div onclick="openIssueModal('${issue.id}')" class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                        ${getTypeIconHTML(issue.type)}
+                        <span class="text-xs font-bold text-jira-muted shrink-0">${issue.id}</span>
+                        <span class="text-sm font-medium text-jira-text truncate ${issue.status === 'Done' ? 'line-through text-jira-muted' : ''}">
+                            ${escapeHTML(issue.summary)}
+                        </span>
+                        ${epic ? `
+                            <span class="hidden md:inline-block text-[11px] font-semibold px-2 py-0.5 rounded shrink-0 ${epicStyle.bg} ${epicStyle.text}">
+                                ${escapeHTML(epic.name)}
+                            </span>
+                        ` : ''}
+                    </div>
+
+                    <div class="flex items-center justify-end gap-3 shrink-0">
+                        ${getStatusBadgeHTML(issue.status)}
+                        ${getPriorityBadgeHTML(issue.priority)}
+                        <span class="inline-flex items-center justify-center w-6 h-6 text-xs font-bold bg-slate-100 text-jira-subtext rounded-full border border-slate-200">
+                            ${issue.points}
+                        </span>
+                        ${isInSprint ? `
+                            <button onclick="changeIssueStatus('${issue.id}', 'Backlog')" class="text-xs text-jira-subtext hover:text-jira-text bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-md transition-colors" title="ย้ายกลับไป Backlog">
+                                ย้ายออก
+                            </button>
+                        ` : `
+                            <button onclick="changeIssueStatus('${issue.id}', 'To Do')" class="text-xs font-medium text-jira-blue bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-md transition-colors">
+                                + ส่งเข้า Sprint
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 8. INSIGHTS / REPORTS & MONTHLY SUMMARY VIEW
+        // ==========================================
+        function renderAnalytics() {
+            const monthInput = document.getElementById('reportMonthSelect');
+            const selectedMonth = monthInput && monthInput.value ? monthInput.value : '2026-12'; // YYYY-MM
+
+            // Filter issues belonging to selected month (by dueDate, resolvedAt, or createdAt)
+            const monthIssues = appState.issues.filter(issue => {
+                const dueMonth = issue.dueDate ? issue.dueDate.slice(0, 7) : '';
+                const resolvedMonth = issue.resolvedAt ? formatYMD(new Date(issue.resolvedAt)).slice(0, 7) : '';
+                const createdMonth = issue.createdAt ? formatYMD(new Date(issue.createdAt)).slice(0, 7) : '';
+                return dueMonth === selectedMonth || resolvedMonth === selectedMonth || (!issue.dueDate && createdMonth === selectedMonth);
+            });
+
+            const doneIssues = monthIssues.filter(i => i.status === 'Done');
+            const blockedIssues = monthIssues.filter(i => i.status === 'Blocked');
+
+            // 1. Monthly Completed Points
+            const velocity = doneIssues.reduce((s, i) => s + Number(i.points || 0), 0);
+            document.getElementById('stat-velocity').textContent = `${velocity} pts`;
+            document.getElementById('stat-velocity-sub').textContent = `จาก ${doneIssues.length} งานที่ปิดในเดือน ${selectedMonth}`;
+
+            // 2. Completion Rate
+            const compRate = monthIssues.length > 0 ? Math.round((doneIssues.length / monthIssues.length) * 100) : 0;
+            document.getElementById('stat-completion').textContent = `${compRate}%`;
+            document.getElementById('stat-completion-sub').textContent = `${doneIssues.length} / ${monthIssues.length} งานในเดือนนี้`;
+
+            // 3. Cycle Time Average (startedAt -> resolvedAt)
+            const cycleTimes = doneIssues
+                .filter(i => i.startedAt && i.resolvedAt && i.resolvedAt >= i.startedAt)
+                .map(i => (i.resolvedAt - i.startedAt) / (1000 * 60 * 60)); // in hours
+
+            if (cycleTimes.length > 0) {
+                const avgHours = cycleTimes.reduce((a, b) => a + b, 0) / cycleTimes.length;
+                document.getElementById('stat-cycletime').textContent = avgHours < 24 
+                    ? `${avgHours.toFixed(1)} ชม.` 
+                    : `${(avgHours / 24).toFixed(1)} วัน`;
+            } else {
+                document.getElementById('stat-cycletime').textContent = 'N/A';
+            }
+
+            // 4. Total Scheduled Hours & Blocked Count
+            const totalHours = monthIssues.reduce((s, i) => s + Number(i.durationHours || 0), 0);
+            document.getElementById('stat-hours').textContent = `${totalHours} ชม.`;
+            document.getElementById('stat-blocked-sub').textContent = `ติดปัญหา ${blockedIssues.length} งาน`;
+
+            // Chart 1: Monthly Status Breakdown
+            const statuses = [
+                { key: 'Done', label: 'Done (เสร็จสมบูรณ์)', color: 'bg-emerald-500' },
+                { key: 'In Progress', label: 'In Progress (กำลังทำ)', color: 'bg-jira-blue' },
+                { key: 'To Do', label: 'To Do (วางแผนไว้)', color: 'bg-slate-400' },
+                { key: 'Blocked', label: 'Blocked (ติดปัญหา)', color: 'bg-rose-500' },
+                { key: 'Backlog', label: 'Backlog (รอดำเนินการ)', color: 'bg-slate-300' }
+            ];
+
+            document.getElementById('chart-status').innerHTML = statuses.map(st => {
+                const count = monthIssues.filter(i => i.status === st.key).length;
+                const pct = monthIssues.length > 0 ? Math.round((count / monthIssues.length) * 100) : 0;
+                return `
+                    <div>
+                        <div class="flex justify-between text-xs font-medium mb-1">
+                            <span class="text-jira-text">${st.label}</span>
+                            <span class="text-jira-subtext">${count} งาน (${pct}%)</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full ${st.color} rounded-full transition-all" style="width: ${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Chart 2: Epic Points & Hours Distribution (Monthly)
+            const totalMonthPts = monthIssues.reduce((s, i) => s + Number(i.points || 0), 0);
+            const epicRows = appState.epics.map(ep => {
+                const epItems = monthIssues.filter(i => i.epicId === ep.id);
+                const pts = epItems.reduce((s, i) => s + Number(i.points || 0), 0);
+                const hrs = epItems.reduce((s, i) => s + Number(i.durationHours || 0), 0);
+                const style = EPIC_COLORS[ep.color] || EPIC_COLORS.purple;
+                return { name: ep.name, pts, hrs, bar: style.bar };
+            }).filter(r => r.pts > 0 || r.hrs > 0);
+
+            document.getElementById('chart-epics').innerHTML = epicRows.length === 0 
+                ? `<p class="text-xs text-jira-muted py-4">ยังไม่มีข้อมูลงานในเดือน ${selectedMonth}</p>`
+                : epicRows.map(row => {
+                    const pct = totalMonthPts > 0 ? Math.round((row.pts / totalMonthPts) * 100) : 0;
+                    return `
+                        <div>
+                            <div class="flex justify-between text-xs font-medium mb-1">
+                                <span class="text-jira-text truncate max-w-[60%]">${escapeHTML(row.name)}</span>
+                                <span class="text-jira-subtext">${row.pts} pts • ${row.hrs} ชม. (${pct}%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${row.bar} rounded-full transition-all" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            // Monthly Activity Log List
+            document.getElementById('monthly-log-count').textContent = `${monthIssues.length} รายการ`;
+            const logListEl = document.getElementById('monthly-log-list');
+            logListEl.innerHTML = monthIssues.length === 0
+                ? `<div class="p-6 text-center text-xs text-jira-muted">ไม่มีรายการงานในเดือน ${selectedMonth}</div>`
+                : monthIssues.map(issue => `
+                    <div onclick="openIssueModal('${issue.id}')" class="px-5 py-3 hover:bg-slate-50 flex flex-wrap items-center justify-between gap-2 cursor-pointer transition-colors">
+                        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                            ${getTypeIconHTML(issue.type)}
+                            <span class="text-xs font-bold text-jira-muted">${issue.id}</span>
+                            <span class="text-sm font-medium text-jira-text truncate">${escapeHTML(issue.summary)}</span>
+                        </div>
+                        <div class="flex items-center gap-3 text-xs shrink-0">
+                            <span class="text-jira-muted">${issue.dueDate || 'No date'}</span>
+                            ${getStatusBadgeHTML(issue.status)}
+                            <span class="font-bold text-jira-subtext w-12 text-right">${issue.points} pts</span>
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        // ==========================================
+        // 9. ISSUE MODAL (CREATE / EDIT / SUBTASKS)
+        // ==========================================
+        function openIssueModal(issueId = null, defaultStatus = 'To Do', defaultDueDate = '', defaultStartTime = '') {
+            populateEpicDropdowns();
+            const modal = document.getElementById('issueModal');
+            const deleteBtn = document.getElementById('deleteIssueBtn');
+            const timestampsDiv = document.getElementById('timestampsInfo');
+
+            if (issueId) {
+                const issue = appState.issues.find(i => i.id === issueId);
+                if (!issue) return;
+
+                document.getElementById('editIssueId').value = issue.id;
+                document.getElementById('modalIssueKeyBadge').textContent = issue.id;
+                document.getElementById('modalTitle').textContent = 'รายละเอียดงาน (Issue Detail)';
+                document.getElementById('fieldType').value = issue.type;
+                document.getElementById('fieldEpic').value = issue.epicId || '';
+                document.getElementById('fieldSummary').value = issue.summary;
+                document.getElementById('fieldDescription').value = issue.description || '';
+                document.getElementById('fieldStatus').value = issue.status;
+                document.getElementById('fieldPriority').value = issue.priority;
+                document.getElementById('fieldPoints').value = issue.points;
+                document.getElementById('fieldDueDate').value = issue.dueDate || '';
+                document.getElementById('fieldScheduledStart').value = issue.scheduledStart || '';
+                document.getElementById('fieldDuration').value = String(issue.durationHours || 1);
+
+                tempSubtasks = JSON.parse(JSON.stringify(issue.subtasks || []));
+                deleteBtn.classList.remove('hidden');
+
+                // Show Timestamps
+                timestampsDiv.classList.remove('hidden');
+                timestampsDiv.innerHTML = `
+                    <span>สร้างเมื่อ: <strong>${formatDate(issue.createdAt)}</strong></span>
+                    ${issue.startedAt ? `<span>เริ่มทำ: <strong>${formatDate(issue.startedAt)}</strong></span>` : ''}
+                    ${issue.resolvedAt ? `<span>เสร็จสิ้น: <strong>${formatDate(issue.resolvedAt)}</strong></span>` : ''}
+                `;
+            } else {
+                document.getElementById('editIssueId').value = '';
+                document.getElementById('modalIssueKeyBadge').textContent = `ME-${appState.nextIssueNumber}`;
+                document.getElementById('modalTitle').textContent = 'สร้างงานใหม่ (Create Issue)';
+                document.getElementById('issueForm').reset();
+                document.getElementById('fieldStatus').value = defaultStatus;
+                document.getElementById('fieldPoints').value = '3';
+                document.getElementById('fieldDueDate').value = defaultDueDate;
+                document.getElementById('fieldScheduledStart').value = defaultStartTime;
+                document.getElementById('fieldDuration').value = '1';
+                tempSubtasks = [];
+                deleteBtn.classList.add('hidden');
+                timestampsDiv.classList.add('hidden');
+            }
+
+            renderSubtasksInModal();
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeIssueModal() {
+            document.getElementById('issueModal').classList.add('hidden');
+        }
+
+        function renderSubtasksInModal() {
+            const list = document.getElementById('subtaskList');
+            const counter = document.getElementById('subtaskCounter');
+            const doneCount = tempSubtasks.filter(s => s.done).length;
+            counter.textContent = `${doneCount}/${tempSubtasks.length} เสร็จแล้ว`;
+
+            list.innerHTML = tempSubtasks.map((st, idx) => `
+                <div class="flex items-center justify-between bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80 text-xs">
+                    <label class="flex items-center gap-2 cursor-pointer flex-1">
+                        <input type="checkbox" ${st.done ? 'checked' : ''} onchange="toggleSubtaskItem(${idx})" class="rounded text-jira-blue focus:ring-jira-blue">
+                        <span class="${st.done ? 'line-through text-jira-muted' : 'text-jira-text'}">${escapeHTML(st.text)}</span>
+                    </label>
+                    <button type="button" onclick="removeSubtaskItem(${idx})" class="text-slate-400 hover:text-rose-500 p-1">
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function addSubtaskItem() {
+            const input = document.getElementById('newSubtaskInput');
+            const text = input.value.trim();
+            if (!text) return;
+            tempSubtasks.push({ id: 'st-' + Date.now(), text, done: false });
+            input.value = '';
+            renderSubtasksInModal();
+        }
+
+        function toggleSubtaskItem(idx) {
+            tempSubtasks[idx].done = !tempSubtasks[idx].done;
+            renderSubtasksInModal();
+        }
+
+        function removeSubtaskItem(idx) {
+            tempSubtasks.splice(idx, 1);
+            renderSubtasksInModal();
+        }
+
+        function saveIssue(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editIssueId').value;
+            const newStatus = document.getElementById('fieldStatus').value;
+
+            const payload = {
+                type: document.getElementById('fieldType').value,
+                epicId: document.getElementById('fieldEpic').value,
+                summary: document.getElementById('fieldSummary').value.trim(),
+                description: document.getElementById('fieldDescription').value.trim(),
+                status: newStatus,
+                priority: document.getElementById('fieldPriority').value,
+                points: Number(document.getElementById('fieldPoints').value),
+                dueDate: document.getElementById('fieldDueDate').value,
+                scheduledStart: document.getElementById('fieldScheduledStart').value,
+                durationHours: Number(document.getElementById('fieldDuration').value || 1),
+                subtasks: tempSubtasks
+            };
+
+            if (editId) {
+                const idx = appState.issues.findIndex(i => i.id === editId);
+                if (idx !== -1) {
+                    const existing = appState.issues[idx];
+                    // Auto timestamps on status change
+                    let startedAt = existing.startedAt;
+                    let resolvedAt = existing.resolvedAt;
+                    if (newStatus === 'In Progress' && !startedAt) startedAt = Date.now();
+                    if (newStatus === 'Done') {
+                        if (!startedAt) startedAt = Date.now();
+                        if (!resolvedAt) resolvedAt = Date.now();
+                    } else {
+                        resolvedAt = null;
+                    }
+
+                    appState.issues[idx] = { ...existing, ...payload, startedAt, resolvedAt };
+                    showToast(`อัปเดต ${editId} เรียบร้อยแล้ว`);
+                }
+            } else {
+                const newId = `ME-${appState.nextIssueNumber++}`;
+                const now = Date.now();
+                appState.issues.unshift({
+                    id: newId,
+                    ...payload,
+                    createdAt: now,
+                    startedAt: (newStatus === 'In Progress' || newStatus === 'Done') ? now : null,
+                    resolvedAt: newStatus === 'Done' ? now : null
+                });
+                showToast(`สร้างงาน ${newId} สำเร็จ`);
+            }
+
+            saveState();
+            closeIssueModal();
+            renderCurrentView();
+        }
+
+        function deleteCurrentIssue() {
+            const editId = document.getElementById('editIssueId').value;
+            if (!editId) return;
+            appState.issues = appState.issues.filter(i => i.id !== editId);
+            saveState();
+            closeIssueModal();
+            renderCurrentView();
+            showToast(`ลบงาน ${editId} แล้ว`);
+        }
+
+        // ==========================================
+        // 9. EPIC MODAL (CREATE / EDIT)
+        // ==========================================
+        function openEpicModal(epicId = null) {
+            const modal = document.getElementById('epicModal');
+            const deleteBtn = document.getElementById('deleteEpicBtn');
+
+            if (epicId) {
+                const epic = appState.epics.find(e => e.id === epicId);
+                if (!epic) return;
+                document.getElementById('editEpicId').value = epic.id;
+                document.getElementById('epicModalTitle').textContent = 'แก้ไข Epic';
+                document.getElementById('epicNameInput').value = epic.name;
+                document.getElementById('epicDescInput').value = epic.description || '';
+                selectEpicColor(epic.color || 'purple');
+                deleteBtn.classList.remove('hidden');
+            } else {
+                document.getElementById('editEpicId').value = '';
+                document.getElementById('epicModalTitle').textContent = 'สร้าง Epic ใหม่';
+                document.getElementById('epicNameInput').value = '';
+                document.getElementById('epicDescInput').value = '';
+                selectEpicColor('purple');
+                deleteBtn.classList.add('hidden');
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeEpicModal() {
+            document.getElementById('epicModal').classList.add('hidden');
+        }
+
+        function selectEpicColor(color) {
+            selectedEpicColor = color;
+            document.querySelectorAll('.color-opt').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-offset-2', 'ring-slate-600');
+                if (btn.dataset.color === color) {
+                    btn.classList.add('ring-2', 'ring-offset-2', 'ring-slate-600');
+                }
+            });
+        }
+
+        function saveEpic(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editEpicId').value;
+            const name = document.getElementById('epicNameInput').value.trim();
+            const description = document.getElementById('epicDescInput').value.trim();
+
+            if (editId) {
+                const epic = appState.epics.find(ep => ep.id === editId);
+                if (epic) {
+                    epic.name = name;
+                    epic.description = description;
+                    epic.color = selectedEpicColor;
+                }
+                showToast('อัปเดต Epic เรียบร้อย');
+            } else {
+                appState.epics.push({
+                    id: 'EPIC-' + Date.now(),
+                    name,
+                    description,
+                    color: selectedEpicColor
+                });
+                showToast('สร้าง Epic ใหม่สำเร็จ');
+            }
+
+            saveState();
+            closeEpicModal();
+            renderCurrentView();
+        }
+
+        function deleteCurrentEpic() {
+            const editId = document.getElementById('editEpicId').value;
+            if (!editId) return;
+            appState.epics = appState.epics.filter(e => e.id !== editId);
+            // Unlink child issues
+            appState.issues.forEach(i => { if (i.epicId === editId) i.epicId = ''; });
+            saveState();
+            closeEpicModal();
+            renderCurrentView();
+            showToast('ลบ Epic แล้ว');
+        }
+
+        // ==========================================
+        // 10. DATA BACKUP, IMPORT, RESET & UI HELPERS
+        // ==========================================
+        function toggleDataMenu() {
+            document.getElementById('dataMenu').classList.toggle('hidden');
+        }
+
+        window.addEventListener('click', (e) => {
+            const container = document.getElementById('dataMenuContainer');
+            if (container && !container.contains(e.target)) {
+                document.getElementById('dataMenu').classList.add('hidden');
+            }
+        });
+
+        function exportData() {
+            const dataStr = JSON.stringify(appState, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `personal-jira-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            toggleDataMenu();
+            showToast('ดาวน์โหลดไฟล์ Backup เรียบร้อย');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (imported && Array.isArray(imported.issues) && Array.isArray(imported.epics)) {
+                        appState = { ...DEFAULT_STATE, ...imported };
+                        saveState();
+                        renderCurrentView();
+                        showToast('นำเข้าข้อมูลสำเร็จ!');
+                    } else {
+                        showToast('รูปแบบไฟล์ JSON ไม่ถูกต้อง', 'error');
+                    }
+                } catch (err) {
+                    showToast('เกิดข้อผิดพลาดในการอ่านไฟล์', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+            toggleDataMenu();
+        }
+
+        function confirmResetSample() {
+            toggleDataMenu();
+            openConfirmDialog(
+                'รีเซ็ตเป็นข้อมูลตัวอย่าง?',
+                'ข้อมูลปัจจุบันของคุณจะถูกแทนที่ด้วยข้อมูลตัวอย่างเริ่มต้น',
+                () => {
+                    appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                    saveState();
+                    renderCurrentView();
+                    showToast('รีเซ็ตข้อมูลตัวอย่างเรียบร้อย');
+                }
+            );
+        }
+
+        function confirmClearAll() {
+            toggleDataMenu();
+            openConfirmDialog(
+                'ล้างข้อมูลทั้งหมด?',
+                'งานและ Epic ทั้งหมดจะถูกลบออกเพื่อให้คุณเริ่มต้นบอร์ดเปล่าๆ',
+                () => {
+                    appState.epics = [];
+                    appState.issues = [];
+                    appState.nextIssueNumber = 101;
+                    saveState();
+                    renderCurrentView();
+                    showToast('ล้างข้อมูลทั้งหมดเรียบร้อย');
+                }
+            );
+        }
+
+        function openConfirmDialog(title, msg, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = msg;
+            const btn = document.getElementById('confirmActionBtn');
+            btn.onclick = () => {
+                closeConfirmDialog();
+                onConfirm();
+            };
+            document.getElementById('confirmDialog').classList.remove('hidden');
+        }
+
+        function closeConfirmDialog() {
+            document.getElementById('confirmDialog').classList.add('hidden');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : type === 'warning' ? 'bg-amber-600' : 'bg-slate-800';
+            toast.className = `${bgClass} text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg transition-all transform translate-y-2 opacity-0`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Visual Badges & Formatting Helpers
+        function getTypeIconHTML(type) {
+            if (type === 'Bug/Fix') {
+                return `<span class="w-4 h-4 rounded bg-rose-100 text-rose-600 flex items-center justify-center" title="Bug / Fix"><i data-lucide="bug" class="w-3 h-3"></i></span>`;
+            }
+            if (type === 'Chore') {
+                return `<span class="w-4 h-4 rounded bg-slate-200 text-slate-600 flex items-center justify-center" title="Chore"><i data-lucide="settings-2" class="w-3 h-3"></i></span>`;
+            }
+            return `<span class="w-4 h-4 rounded bg-blue-100 text-jira-blue flex items-center justify-center" title="Task"><i data-lucide="check-square" class="w-3 h-3"></i></span>`;
+        }
+
+        function getPriorityBadgeHTML(priority) {
+            const map = {
+                Highest: { icon: 'chevrons-up', color: 'text-rose-600', label: 'Highest' },
+                High:    { icon: 'chevron-up',  color: 'text-orange-500', label: 'High' },
+                Medium:  { icon: 'equal',       color: 'text-amber-500', label: 'Medium' },
+                Low:     { icon: 'chevron-down',color: 'text-blue-500', label: 'Low' }
+            };
+            const p = map[priority] || map.Medium;
+            return `<span class="${p.color}" title="Priority: ${p.label}"><i data-lucide="${p.icon}" class="w-4 h-4"></i></span>`;
+        }
+
+        function getStatusBadgeHTML(status) {
+            const map = {
+                'Backlog':     'bg-slate-100 text-slate-600',
+                'To Do':       'bg-slate-200 text-slate-800',
+                'In Progress': 'bg-blue-100 text-jira-blue',
+                'Blocked':     'bg-rose-100 text-rose-700',
+                'Done':        'bg-emerald-100 text-emerald-700'
+            };
+            return `<span class="text-[11px] font-bold px-2 py-0.5 rounded uppercase ${map[status] || map['To Do']}">${status}</span>`;
+        }
+
+        function formatDate(ts) {
+            if (!ts) return '-';
+            return new Date(ts).toLocaleString('th-TH', {
+                day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+            });
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        // Boot App
+        window.addEventListener('DOMContentLoaded', () => {
+            switchView(appState.currentView || 'board');
+        });
+    </script>
+</body>
+</html>
