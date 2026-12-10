@@ -1,0 +1,2144 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Jira Tracker — MKT Campaign Hub & Meetings</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans Thai -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans Thai', 'sans-serif'],
+                    },
+                    colors: {
+                        jira: {
+                            blue: '#0C66E4',
+                            blueHover: '#0055CC',
+                            blueLight: '#E9F2FF',
+                            bg: '#F7F8F9',
+                            surface: '#FFFFFF',
+                            border: '#DFE1E6',
+                            text: '#172B4D',
+                            subtext: '#44546F',
+                            muted: '#626F86'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+        .dragging {
+            opacity: 0.55;
+            transform: rotate(1deg);
+        }
+        .drag-over {
+            background-color: #E9F2FF !important;
+            border: 2px dashed #0C66E4 !important;
+        }
+        .kanban-col {
+            min-height: calc(100vh - 280px);
+        }
+        /* Calendar Fixed Column Ratio & 24-Hour Timeline */
+        .cal-grid-month {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+        .cal-grid-week {
+            display: grid;
+            grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+        }
+        .cal-grid-day {
+            display: grid;
+            grid-template-columns: 64px minmax(0, 1fr);
+        }
+        .cal-clamp-2 {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .cal-busy-stripe {
+            background-image: repeating-linear-gradient(
+                -45deg,
+                rgba(100, 116, 139, 0.08),
+                rgba(100, 116, 139, 0.08) 6px,
+                transparent 6px,
+                transparent 12px
+            );
+        }
+        .cal-event-block {
+            transition: box-shadow 0.15s ease, transform 0.15s ease, z-index 0.1s;
+        }
+        .cal-event-block:hover {
+            z-index: 25 !important;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+        }
+    </style>
+</head>
+<body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
+
+    <div class="min-h-screen flex flex-col">
+        <!-- Top Navigation Bar -->
+        <header class="bg-jira-surface border-b border-jira-border sticky top-0 z-30">
+            <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+                <!-- Brand -->
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <div class="w-8 h-8 rounded-lg bg-jira-blue flex items-center justify-center text-white shadow-xs">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-base sm:text-lg tracking-tight text-jira-text">Personal Tracker</h1>
+                        <span class="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-jira-blue rounded border border-blue-200">MKT & Life</span>
+                    </div>
+                </div>
+
+                <!-- Primary View Tabs (Desktop) -->
+                <nav class="hidden lg:flex items-center gap-1 bg-slate-100/80 p-1 rounded-lg border border-slate-200/70">
+                    <button type="button" onclick="switchView('campaigns')" id="tab-campaigns" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="megaphone" class="w-4 h-4"></i>
+                        <span>Campaign Hub</span>
+                    </button>
+                    <button type="button" onclick="switchView('meetings')" id="tab-meetings" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                        <span>Meetings & Impact</span>
+                    </button>
+                    <button type="button" onclick="switchView('board')" id="tab-board" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="kanban" class="w-4 h-4"></i>
+                        <span>Kanban Board</span>
+                    </button>
+                    <button type="button" onclick="switchView('calendar')" id="tab-calendar" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="calendar" class="w-4 h-4"></i>
+                        <span>Calendar</span>
+                    </button>
+                    <button type="button" onclick="switchView('calc')" id="tab-calc" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="calculator" class="w-4 h-4"></i>
+                        <span>Backward Calc</span>
+                    </button>
+                    <button type="button" onclick="switchView('analytics')" id="tab-analytics" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                        <span>Summary</span>
+                    </button>
+                </nav>
+
+                <!-- Right Controls -->
+                <div class="flex items-center gap-2">
+                    <!-- Dual-Track Filter Switcher -->
+                    <div class="hidden sm:inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/80 text-xs font-semibold">
+                        <button type="button" onclick="setTrackFilter('ALL')" id="track-btn-ALL" class="track-filter-btn px-2.5 py-1 rounded-md transition-all">All</button>
+                        <button type="button" onclick="setTrackFilter('Work')" id="track-btn-Work" class="track-filter-btn px-2.5 py-1 rounded-md transition-all">💼 Work</button>
+                        <button type="button" onclick="setTrackFilter('Life')" id="track-btn-Life" class="track-filter-btn px-2.5 py-1 rounded-md transition-all">🌿 Life</button>
+                    </div>
+
+                    <!-- Sync Status Badge -->
+                    <button type="button" id="syncStatusBadge" onclick="toggleSyncBar()" title="คลิกเพื่อตั้งค่า Google Sheet Sync" class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100/80 px-2.5 py-1 rounded-full border border-emerald-200/80 transition-colors max-w-[205px]">
+                        <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+                        <span id="syncStatusText" class="truncate">Saved locally</span>
+                    </button>
+
+                    <!-- Quick Create Buttons -->
+                    <button type="button" onclick="openCampaignModal()" class="hidden md:inline-flex bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs px-3 py-2 rounded-lg shadow-xs items-center gap-1.5 transition-colors shrink-0">
+                        <i data-lucide="megaphone" class="w-3.5 h-3.5"></i>
+                        <span>+ Campaign</span>
+                    </button>
+                    <button type="button" onclick="openIssueModal()" class="bg-jira-blue hover:bg-jira-blueHover text-white font-medium text-xs sm:text-sm px-3 py-2 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors shrink-0">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>สร้างงาน</span>
+                    </button>
+
+                    <!-- Settings / Backup Menu -->
+                    <div class="relative" id="dataMenuContainer">
+                        <button type="button" onclick="toggleDataMenu()" class="p-2 text-jira-subtext hover:text-jira-text hover:bg-slate-100 rounded-lg border border-transparent hover:border-slate-200 transition-colors" title="Sync, Config & Backup">
+                            <i data-lucide="settings" class="w-5 h-5"></i>
+                        </button>
+                        <div id="dataMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-50 text-sm">
+                            <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">Google Sheet Sync</div>
+                            <button type="button" onclick="closeDataMenu(); toggleSyncBar(true);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
+                                <i data-lucide="cloud" class="w-4 h-4 text-jira-blue"></i>
+                                <span>เปิดแถบตั้งค่า Sync URL</span>
+                            </button>
+                            <button type="button" onclick="closeDataMenu(); manualPullFromSheet();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
+                                <i data-lucide="refresh-cw" class="w-4 h-4 text-sky-600"></i>
+                                <span>Pull from Sheet</span>
+                            </button>
+                            <button type="button" onclick="closeDataMenu(); manualPushToSheet();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
+                                <i data-lucide="send" class="w-4 h-4 text-indigo-600"></i>
+                                <span>Push to Sheet</span>
+                            </button>
+
+                            <div class="my-1 border-t border-slate-100"></div>
+                            <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">MKT Config</div>
+                            <button type="button" onclick="closeDataMenu(); openDeliverableCatalogModal();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
+                                <i data-lucide="list-checks" class="w-4 h-4 text-purple-600"></i>
+                                <span>ตั้งชื่อรายการ 1–11 & Strategy</span>
+                            </button>
+                            <button type="button" onclick="closeDataMenu(); openProductCatalogModal();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
+                                <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-600"></i>
+                                <span>จัดการโครงสร้าง Product 3 ชั้น</span>
+                            </button>
+
+                            <div class="my-1 border-t border-slate-100"></div>
+                            <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">JSON Backup</div>
+                            <button type="button" onclick="exportData()" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
+                                <i data-lucide="download" class="w-4 h-4 text-emerald-600"></i>
+                                <span>Export JSON Backup</span>
+                            </button>
+                            <label class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text cursor-pointer">
+                                <i data-lucide="upload" class="w-4 h-4 text-amber-600"></i>
+                                <span>Import JSON Backup</span>
+                                <input type="file" id="importFileInput" accept=".json" class="hidden" onchange="importData(event)">
+                            </label>
+
+                            <div class="my-1 border-t border-slate-100"></div>
+                            <button type="button" onclick="confirmResetSample()" class="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center gap-2.5 text-amber-700">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                                <span>รีเซ็ตข้อมูลตัวอย่าง</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collapsible Google Apps Script Sync Bar -->
+            <div id="syncConfigBar" class="bg-slate-50 border-t border-jira-border px-4 sm:px-6 py-2.5">
+                <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                    <div class="flex flex-1 items-center gap-2 min-w-0">
+                        <span class="text-xs font-bold text-jira-subtext shrink-0 flex items-center gap-1">
+                            <i data-lucide="cloud" class="w-3.5 h-3.5 text-jira-blue"></i>
+                            <span>Apps Script URL:</span>
+                        </span>
+                        <input type="url" id="sheetWebAppUrlInput" placeholder="วางลิงก์ Web App URL ที่ลงท้ายด้วย /exec ..."
+                            class="flex-1 min-w-0 text-xs bg-white border border-jira-border rounded-lg px-3 py-1.5 focus:outline-none focus:border-jira-blue">
+                        <button type="button" onclick="saveSyncSettings()" class="text-xs font-semibold bg-jira-blue hover:bg-jira-blueHover text-white px-3 py-1.5 rounded-lg shrink-0 transition-colors">
+                            บันทึก URL
+                        </button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-jira-text bg-white px-2.5 py-1.5 rounded-lg border border-jira-border cursor-pointer select-none">
+                            <input type="checkbox" id="autoSyncCheckbox" onchange="toggleAutoSyncSetting(this.checked)" class="rounded text-jira-blue">
+                            <span>Auto-Sync</span>
+                        </label>
+                        <button type="button" onclick="manualPullFromSheet()" class="text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition-colors">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                            <span>Pull</span>
+                        </button>
+                        <button type="button" onclick="manualPushToSheet()" class="text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition-colors">
+                            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                            <span>Push</span>
+                        </button>
+                        <button type="button" onclick="toggleSyncBar(false)" class="p-1 text-jira-muted hover:text-jira-text rounded" title="ซ่อนแถบ Sync">
+                            <i data-lucide="chevron-up" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mobile Secondary Navigation -->
+            <div class="flex lg:hidden items-center justify-between border-t border-jira-border bg-slate-50 px-3 py-1.5 gap-2 overflow-x-auto">
+                <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="switchView('campaigns')" id="m-tab-campaigns" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Campaigns
+                    </button>
+                    <button type="button" onclick="switchView('meetings')" id="m-tab-meetings" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="users" class="w-3.5 h-3.5"></i> Meetings
+                    </button>
+                    <button type="button" onclick="switchView('board')" id="m-tab-board" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="kanban" class="w-3.5 h-3.5"></i> Kanban
+                    </button>
+                    <button type="button" onclick="switchView('calendar')" id="m-tab-calendar" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
+                    </button>
+                    <button type="button" onclick="switchView('calc')" id="m-tab-calc" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Calc
+                    </button>
+                    <button type="button" onclick="switchView('analytics')" id="m-tab-analytics" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i> Summary
+                    </button>
+                </div>
+
+                <div class="flex sm:hidden items-center bg-slate-200/70 p-0.5 rounded-md text-[11px] font-semibold shrink-0">
+                    <button type="button" onclick="setTrackFilter('ALL')" id="m-track-btn-ALL" class="m-track-btn px-2 py-1 rounded">All</button>
+                    <button type="button" onclick="setTrackFilter('Work')" id="m-track-btn-Work" class="m-track-btn px-2 py-1 rounded">Work</button>
+                    <button type="button" onclick="setTrackFilter('Life')" id="m-track-btn-Life" class="m-track-btn px-2 py-1 rounded">Life</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Sub-header Filter Bar (Board & Calendar) -->
+        <div id="filterBar" class="hidden bg-white border-b border-jira-border/70 py-2.5 px-4 sm:px-6">
+            <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="relative w-full sm:w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" oninput="renderCurrentView()" placeholder="ค้นหารหัสงาน (ME-101) หรือชื่องาน..."
+                            class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:border-jira-blue focus:bg-white">
+                    </div>
+
+                    <select id="campaignTaskFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                        <option value="ALL">ทุก Campaign (All Campaigns)</option>
+                    </select>
+
+                    <select id="priorityFilter" onchange="renderCurrentView()" class="text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-3 py-1.5 text-jira-text focus:outline-none focus:border-jira-blue">
+                        <option value="ALL">ทุกระดับความสำคัญ</option>
+                        <option value="Highest">🔴 Highest</option>
+                        <option value="High">🟠 High</option>
+                        <option value="Medium">🟡 Medium</option>
+                        <option value="Low">🔵 Low</option>
+                    </select>
+
+                    <button type="button" onclick="resetFilters()" id="clearFilterBtn" class="hidden text-xs font-medium text-jira-blue hover:underline px-2 py-1">
+                        ล้างตัวกรอง
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3 text-xs text-jira-subtext">
+                    <div id="activeTrackPill" class="flex items-center gap-1.5 bg-blue-50 text-jira-blue px-2.5 py-1 rounded-md font-semibold border border-blue-100">
+                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                        <span>Workspace • All Tracks</span>
+                    </div>
+                    <div class="hidden lg:flex items-center gap-1.5">
+                        <span>WIP Limit:</span>
+                        <input type="number" id="wipLimitInput" min="1" max="15" value="3" onchange="updateWipLimit(this.value)"
+                            class="w-12 text-center border border-jira-border rounded px-1 py-0.5 font-semibold text-jira-text">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5">
+
+            <!-- =============================================================== -->
+            <!-- VIEW 1: CAMPAIGN HUB                                            -->
+            <!-- =============================================================== -->
+            <section id="view-campaigns" class="view-section space-y-5">
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-jira-border shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="font-bold text-base sm:text-lg text-jira-text flex items-center gap-2">
+                                <i data-lucide="megaphone" class="w-5 h-5 text-jira-blue"></i>
+                                <span>MKT Campaign Hub & Monthly Requirement Intake</span>
+                            </h2>
+                            <span id="campaignTotalBadge" class="text-xs font-bold bg-blue-50 text-jira-blue px-2.5 py-0.5 rounded-full border border-blue-200">0 Campaigns</span>
+                        </div>
+                        <p class="text-xs text-jira-subtext mt-1">
+                            จัดการแคมเปญรายเดือน • Product Offer 3 ชั้น (Cascading Multi-select เลือกข้ามขาได้) • Base Lead Criteria + Strategy • รายการ Request 1–11 พร้อม Detail & Criteria รายช่องทาง และประวัติแก้เกณฑ์รายเดือน
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openProductCatalogModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold px-3 py-2 rounded-lg border border-emerald-200 flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-700"></i>
+                            <span>จัดการ Product 3 ชั้น</span>
+                        </button>
+                        <button type="button" onclick="openDeliverableCatalogModal()" class="bg-slate-100 hover:bg-slate-200 text-jira-text text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="list-checks" class="w-4 h-4 text-purple-600"></i>
+                            <span>ตั้งชื่อ 1–11 & Strategy</span>
+                        </button>
+                        <button type="button" onclick="openCampaignModal()" class="bg-jira-blue hover:bg-jira-blueHover text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>สร้าง Campaign ใหม่</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Campaign Filters -->
+                <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative w-full sm:w-64">
+                            <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="campaignSearchInput" oninput="renderCampaignHub()" placeholder="ค้นหา CMP-101, ชื่อแคมเปญ, Product, Criteria..."
+                                class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:border-jira-blue focus:bg-white">
+                        </div>
+
+                        <select id="campaignIntakeMonthFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกรอบรับโจทย์ (All Months)</option>
+                        </select>
+
+                        <select id="campaignProductGroupFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-emerald-600">
+                            <option value="ALL">ทุก Product Group</option>
+                        </select>
+
+                        <select id="campaignStatusFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกสถานะ</option>
+                            <option value="Planning">📝 Planning</option>
+                            <option value="Active">🟢 Active</option>
+                            <option value="Extended">🟣 Extended</option>
+                            <option value="Completed">🔵 Completed</option>
+                        </select>
+
+                        <select id="campaignDeliverableFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกประเภทรายการ (1–11)</option>
+                        </select>
+                    </div>
+
+                    <button type="button" onclick="resetCampaignFilters()" id="clearCampFilterBtn" class="hidden text-xs font-semibold text-jira-blue hover:underline px-2 py-1">
+                        ล้างตัวกรองแคมเปญ
+                    </button>
+                </div>
+
+                <!-- Summary KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">ACTIVE / EXTENDED CAMPAIGNS</div>
+                        <div id="camp-stat-active" class="text-2xl font-bold text-jira-blue mt-1">0</div>
+                        <div id="camp-stat-active-sub" class="text-xs text-jira-muted mt-0.5">จากทั้งหมด 0 Campaigns</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">REQUESTED DELIVERABLES (1–11)</div>
+                        <div id="camp-stat-items" class="text-2xl font-bold text-jira-text mt-1">0 รายการ</div>
+                        <div id="camp-stat-items-sub" class="text-xs text-jira-muted mt-0.5">ส่งออก/เสร็จสิ้นแล้ว 0 รายการ</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">IMPACTED BY MEETINGS</div>
+                        <div id="camp-stat-impacted" class="text-2xl font-bold text-amber-600 mt-1">0 แคมเปญ</div>
+                        <div id="camp-stat-impacted-sub" class="text-xs text-jira-muted mt-0.5">เชื่อมโยงจากประชุมที่บันทึกไว้</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">CRITERIA REVISIONS</div>
+                        <div id="camp-stat-revisions" class="text-2xl font-bold text-purple-700 mt-1">0 เวอร์ชัน</div>
+                        <div class="text-xs text-jira-muted mt-0.5">ประวัติการปรับ Criteria รายเดือน</div>
+                    </div>
+                </div>
+
+                <!-- Campaigns List -->
+                <div id="campaignsListContainer" class="space-y-4"></div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- VIEW 2: MEETINGS & IMPACT HUB                                   -->
+            <!-- =============================================================== -->
+            <section id="view-meetings" class="view-section hidden space-y-5">
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-jira-border shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="font-bold text-base sm:text-lg text-jira-text flex items-center gap-2">
+                                <i data-lucide="users" class="w-5 h-5 text-amber-600"></i>
+                                <span>Meetings & Campaign Impact Tracker</span>
+                            </h2>
+                            <span id="meetingTotalBadge" class="text-xs font-bold bg-amber-50 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-200">0 Meetings</span>
+                        </div>
+                        <p class="text-xs text-jira-subtext mt-1">
+                            บันทึกนัดประชุม ช่วงเวลา (กี่โมงถึงกี่โมง) ประเด็น Product Offer 3 ชั้น (Group / Sub-Group / Product) หรือช่องทางที่มีปัญหา พร้อมวิเคราะห์ Campaign และรายการ 1–11 ที่ได้รับผลกระทบอัตโนมัติ
+                        </p>
+                    </div>
+
+                    <button type="button" onclick="openMeetingModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors shrink-0">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>+ บันทึก Meeting ใหม่</span>
+                    </button>
+                </div>
+
+                <!-- Meeting Filters -->
+                <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="relative w-full sm:w-64">
+                            <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="meetingSearchInput" oninput="renderMeetingsHub()" placeholder="ค้นหาหัวข้อประชุม, Product, แคมเปญ..."
+                                class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:border-amber-500 focus:bg-white">
+                        </div>
+
+                        <select id="meetingChannelFilter" onchange="renderMeetingsHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-amber-500">
+                            <option value="ALL">ทุก Channel Focus</option>
+                            <option value="Overall">🌐 Overall (ภาพรวม)</option>
+                        </select>
+
+                        <select id="meetingSkipFilter" onchange="renderMeetingsHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-amber-500">
+                            <option value="ALL">ทุกสถานะกระทบเวลา</option>
+                            <option value="SKIP_ONLY">⏱️ นับเป็นช่วงเวลาติด Meeting (Skip)</option>
+                            <option value="NO_SKIP">ℹ️ ไม่หักเวลาทำงาน</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Meetings List Container -->
+                <div id="meetingsListContainer" class="space-y-4"></div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- VIEW 3: KANBAN BOARD                                            -->
+            <!-- =============================================================== -->
+            <section id="view-board" class="view-section hidden space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 items-start">
+                    <!-- Column 1: Backlog -->
+                    <div class="bg-slate-100/80 rounded-xl p-3 border border-slate-200/80">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-jira-subtext">Backlog</h2>
+                                <span id="count-Backlog" class="text-xs font-semibold bg-slate-200/90 text-jira-subtext px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <span id="pts-Backlog" class="text-xs font-medium text-jira-muted">0 pts</span>
+                        </div>
+                        <div id="col-Backlog" data-status="Backlog" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'Backlog')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+
+                    <!-- Column 2: To Do -->
+                    <div class="bg-slate-100/90 rounded-xl p-3 border border-slate-200/90">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-jira-subtext">To Do</h2>
+                                <span id="count-To Do" class="text-xs font-semibold bg-slate-200/90 text-jira-subtext px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <span id="pts-To Do" class="text-xs font-medium text-jira-muted">0 pts</span>
+                        </div>
+                        <div id="col-To Do" data-status="To Do" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'To Do')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+
+                    <!-- Column 3: In Progress -->
+                    <div class="bg-blue-50/50 rounded-xl p-3 border border-blue-200/70">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-jira-blue"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-jira-blue">In Progress</h2>
+                                <span id="wip-badge" class="text-xs font-bold bg-blue-100 text-jira-blue px-2 py-0.5 rounded-full">0 / 3 Max</span>
+                            </div>
+                            <span id="pts-In Progress" class="text-xs font-medium text-jira-blue/80">0 pts</span>
+                        </div>
+                        <div id="col-In Progress" data-status="In Progress" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'In Progress')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+
+                    <!-- Column 4: Review -->
+                    <div class="bg-amber-50/40 rounded-xl p-3 border border-amber-200/70">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-amber-800">Review</h2>
+                                <span id="count-Review" class="text-xs font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <span id="pts-Review" class="text-xs font-medium text-amber-700/80">0 pts</span>
+                        </div>
+                        <div id="col-Review" data-status="Review" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'Review')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+
+                    <!-- Column 5: Done -->
+                    <div class="bg-emerald-50/40 rounded-xl p-3 border border-emerald-200/60">
+                        <div class="flex items-center justify-between px-1 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                                <h2 class="font-bold text-xs uppercase tracking-wider text-emerald-800">Done</h2>
+                                <span id="count-Done" class="text-xs font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">0</span>
+                            </div>
+                            <span id="pts-Done" class="text-xs font-medium text-emerald-700/80">0 pts</span>
+                        </div>
+                        <div id="col-Done" data-status="Done" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'Done')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- VIEW 4: MULTI-VIEW CALENDAR                                     -->
+            <!-- =============================================================== -->
+            <section id="view-calendar" class="view-section hidden space-y-3.5">
+                <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <div class="inline-flex rounded-lg border border-jira-border bg-slate-50 p-0.5">
+                            <button type="button" onclick="navigateCalendar(-1)" class="p-1.5 text-jira-subtext hover:text-jira-text hover:bg-white rounded-md transition-colors">
+                                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                            </button>
+                            <button type="button" onclick="jumpToToday()" class="px-3 py-1 text-xs font-semibold text-jira-text hover:bg-white rounded-md transition-colors">
+                                Today
+                            </button>
+                            <button type="button" onclick="navigateCalendar(1)" class="p-1.5 text-jira-subtext hover:text-jira-text hover:bg-white rounded-md transition-colors">
+                                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                        <h2 id="calendarPeriodTitle" class="text-base sm:text-lg font-bold text-jira-text ml-1">December 2026</h2>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200/80">
+                            <button type="button" onclick="setCalendarMode('month')" id="cal-mode-month" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Month</button>
+                            <button type="button" onclick="setCalendarMode('week')" id="cal-mode-week" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Week</button>
+                            <button type="button" onclick="setCalendarMode('day')" id="cal-mode-day" class="cal-mode-btn px-3 py-1 rounded-md text-xs font-semibold transition-all">Day</button>
+                        </div>
+
+                        <!-- Quick Time Jump (แสดงเฉพาะ Week / Day) -->
+                        <div id="calQuickJumpBar" class="hidden inline-flex items-center gap-1 bg-slate-50 border border-jira-border rounded-lg p-0.5 text-[11px] font-semibold">
+                            <button type="button" onclick="scrollCalendarToHour(0)" class="px-2 py-1 rounded hover:bg-white text-jira-subtext" title="เลื่อนไป 00:00">00:00</button>
+                            <button type="button" onclick="scrollCalendarToHour(8)" class="px-2 py-1 rounded hover:bg-white text-jira-blue" title="เลื่อนไปเวลาเริ่มงาน 08:00">☀️ 08:00</button>
+                            <button type="button" onclick="scrollCalendarToHour(13)" class="px-2 py-1 rounded hover:bg-white text-jira-subtext" title="เลื่อนไปช่วงบ่าย 13:00">13:00</button>
+                            <button type="button" onclick="scrollCalendarToHour(18)" class="px-2 py-1 rounded hover:bg-white text-jira-subtext" title="เลื่อนไปช่วงเย็น 18:00">🌙 18:00</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openMeetingModal()" class="text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg border border-amber-200 flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+                            <span>+ Meeting</span>
+                        </button>
+                        <button type="button" onclick="openBusyBlockModal()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-jira-text px-3 py-1.5 rounded-lg border border-slate-200 flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="lock" class="w-3.5 h-3.5 text-slate-600"></i>
+                            <span>+ Personal Busy</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Track Mode Boundary Banner + Legend -->
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 px-4 py-2 rounded-xl border bg-slate-50 border-slate-200 text-xs">
+                    <div id="calendarTrackNotice" class="font-medium text-jira-subtext flex items-center gap-2"></div>
+                    <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-jira-subtext shrink-0">
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-amber-400"></span>Meeting</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-blue-500"></span>Work Task</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>Life</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-slate-400"></span>Personal Busy</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-purple-500"></span>Campaign</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-400"></span>วันหยุด</span>
+                    </div>
+                </div>
+
+                <!-- Calendar Grid -->
+                <div id="calendarMainContainer" class="w-full bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden"></div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- VIEW 5: BACKWARD WORKING DAY & MEETING-SKIP CALCULATOR          -->
+            <!-- =============================================================== -->
+            <section id="view-calc" class="view-section hidden space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <!-- Calculator Card -->
+                    <div class="lg:col-span-6 bg-white p-5 rounded-xl border border-jira-border shadow-2xs space-y-4">
+                        <div>
+                            <h2 class="font-bold text-base text-jira-text flex items-center gap-2">
+                                <i data-lucide="calculator" class="w-5 h-5 text-jira-blue"></i>
+                                <span>Backward Working Day & Meeting-Skip Calculator</span>
+                            </h2>
+                            <p class="text-xs text-jira-subtext mt-1">
+                                คำนวณวันและเวลาเริ่มทำงานย้อนหลังจากวันกำหนดส่ง (Due Date) โดยข้ามเสาร์-อาทิตย์ วันหยุดราชการไทย 2026 และช่วงเวลาติด Meeting
+                            </p>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">วันกำหนดส่ง (Target Due Date)</label>
+                                <input type="date" id="calcDueDate" value="2026-12-15" oninput="runStandaloneBackwardCalc()"
+                                    class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">จำนวนวันทำงานที่ต้องใช้ (Working Days)</label>
+                                <input type="number" id="calcWorkingDays" min="1" max="90" value="3" oninput="runStandaloneBackwardCalc()"
+                                    class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ชั่วโมงทำงานสุทธิที่ต้องใช้ (Optional Hrs)</label>
+                                <input type="number" id="calcRequiredHours" min="0" max="200" step="0.5" value="12" oninput="runStandaloneBackwardCalc()"
+                                    class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ชั่วโมงทำงานต่อวัน (Work Hrs / Day)</label>
+                                <input type="number" id="calcHoursPerDay" min="1" max="16" step="0.5" value="8" oninput="runStandaloneBackwardCalc()"
+                                    class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2">
+                            <label class="inline-flex items-start gap-2.5 text-xs font-semibold text-amber-950 cursor-pointer select-none">
+                                <input type="checkbox" id="calcSkipMeetingsToggle" checked onchange="runStandaloneBackwardCalc()" class="mt-0.5 rounded text-amber-700 w-4 h-4">
+                                <span>คำนวณวันย้อนหลังแบบข้ามวันหยุด/ช่วงเวลาติด Meeting สำหรับรายการนี้ด้วย (หักชั่วโมงประชุมที่ติ๊กกระทบเวลาออกอัตโนมัติ)</span>
+                            </label>
+                        </div>
+
+                        <div id="calcResultBox" class="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-2"></div>
+                    </div>
+
+                    <!-- Thailand 2026 Holidays Manager -->
+                    <div class="lg:col-span-6 bg-white p-5 rounded-xl border border-jira-border shadow-2xs space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-bold text-base text-jira-text flex items-center gap-2">
+                                    <i data-lucide="calendar-off" class="w-4 h-4 text-rose-600"></i>
+                                    <span>ปฏิทินวันหยุด (Thailand 2026 Holidays)</span>
+                                </h3>
+                                <p class="text-xs text-jira-subtext">วันหยุดที่ใช้ข้ามอัตโนมัติเมื่อคำนวณวันทำงานย้อนหลัง</p>
+                            </div>
+                            <button type="button" onclick="restoreDefaultHolidays()" class="text-xs font-semibold text-jira-subtext hover:text-jira-text bg-slate-100 px-2.5 py-1.5 rounded-lg">
+                                คืนค่า 2026
+                            </button>
+                        </div>
+
+                        <form onsubmit="addHoliday(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <input type="date" id="holidayDateInput" required class="text-xs bg-white border border-jira-border rounded-lg px-2.5 py-1.5">
+                            <input type="text" id="holidayNameInput" required placeholder="ชื่อวันหยุด / วันลา" class="text-xs bg-white border border-jira-border rounded-lg px-2.5 py-1.5">
+                            <button type="submit" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold py-1.5 px-3 rounded-lg">+ เพิ่มวันหยุด</button>
+                        </form>
+
+                        <div id="holidayListContainer" class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden max-h-[360px] overflow-y-auto"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =============================================================== -->
+            <!-- VIEW 6: MONTHLY SUMMARY REPORT                                  -->
+            <!-- =============================================================== -->
+            <section id="view-analytics" class="view-section hidden space-y-5">
+                <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-base text-jira-text flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5 text-jira-blue"></i>
+                            <span>Monthly Summary & MKT Deliverables Report</span>
+                        </h2>
+                        <p class="text-xs text-jira-subtext mt-0.5">สรุปแคมเปญ MKT รายเดือน รายการ 1–11 การประชุมที่กระทบ และผลงาน Work / Life</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="reportMonthSelect" class="text-xs font-semibold text-jira-subtext">เลือกเดือน:</label>
+                        <input type="month" id="reportMonthSelect" value="2026-12" onchange="renderAnalytics()"
+                            class="text-sm font-semibold border border-jira-border rounded-lg px-3 py-1.5 bg-slate-50 text-jira-text focus:outline-none focus:border-jira-blue">
+                    </div>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-xs font-medium text-jira-subtext">ACTIVE CAMPAIGNS</div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-camp-count" class="text-2xl font-bold text-jira-blue">0</span>
+                            <span class="text-xs text-jira-muted">แคมเปญในเดือนนี้</span>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-xs font-medium text-jira-subtext">DELIVERABLES DONE (1–11)</div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-deliv-done" class="text-2xl font-bold text-emerald-700">0/0</span>
+                            <span class="text-xs text-jira-muted">ส่งออก/เสร็จสิ้น</span>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-xs font-medium text-jira-subtext">MEETINGS IN MONTH</div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-meet-month" class="text-2xl font-bold text-amber-600">0</span>
+                            <span id="stat-meet-hrs" class="text-xs text-jira-muted">(0 ชม. ประชุม)</span>
+                        </div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-xs font-medium text-jira-subtext">KANBAN COMPLETION</div>
+                        <div class="mt-2 flex items-baseline gap-2">
+                            <span id="stat-completion" class="text-2xl font-bold text-jira-text">0%</span>
+                            <span id="stat-completion-sub" class="text-xs text-jira-muted">0/0 งาน</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Breakdown Charts -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-white p-5 rounded-xl border border-jira-border shadow-2xs">
+                        <h3 class="font-bold text-sm text-jira-text mb-4">สัดส่วนรายการ Deliverables (1–11) ในเดือนที่เลือก</h3>
+                        <div id="chart-deliverables" class="space-y-3"></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-jira-border shadow-2xs">
+                        <h3 class="font-bold text-sm text-jira-text mb-4">สถานะงาน Kanban ในเดือนที่เลือก</h3>
+                        <div id="chart-status" class="space-y-3.5"></div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- MODAL 1: CAMPAIGN + PRODUCT OFFER + LEAD CRITERIA + 1-11 DELIVERABLES   -->
+    <!-- ======================================================================= -->
+    <div id="campaignModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-5xl overflow-hidden my-6">
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50/80">
+                <div class="flex items-center gap-2.5">
+                    <span id="modalCampaignCodeBadge" class="px-2.5 py-1 text-xs font-bold bg-blue-100 text-jira-blue rounded-md">CMP-NEW</span>
+                    <h3 id="campaignModalTitle" class="font-bold text-base text-jira-text">สร้าง Campaign ใหม่</h3>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="deleteCampaignBtn" onclick="deleteCurrentCampaign()" class="hidden p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="ลบ Campaign นี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeCampaignModal()" class="p-2 text-jira-subtext hover:bg-slate-200/70 rounded-lg transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <form id="campaignForm" onsubmit="saveCampaign(event)" class="p-6 space-y-5 max-h-[84vh] overflow-y-auto">
+                <input type="hidden" id="editCampaignId">
+
+                <!-- Row 1: Monthly Intake, Name, Status -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">รอบเดือนรับโจทย์ (Intake) *</label>
+                        <input type="month" id="campIntakeMonth" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ชื่อ Campaign *</label>
+                        <input type="text" id="campName" required placeholder="เช่น แคมเปญเสนอขายบัตรเครดิต/สินเชื่อ Q4"
+                            class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">สถานะ Campaign</label>
+                        <select id="campStatus" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="Planning">📝 Planning</option>
+                            <option value="Active">🟢 Active</option>
+                            <option value="Extended">🟣 Extended (ขยายต่อเดือน)</option>
+                            <option value="Completed">🔵 Completed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Row 2: Start Date, End Date, Requester -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-blue-50/40 p-3.5 rounded-xl border border-blue-100">
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">วันเริ่ม Campaign (Start Date) *</label>
+                        <input type="date" id="campStartDate" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">วันสิ้นสุด Campaign (End Date) *</label>
+                        <input type="date" id="campEndDate" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ผู้ขอ / ทีม MKT (Owner)</label>
+                        <input type="text" id="campOwner" placeholder="เช่น MKT Growth / คุณเอ"
+                            class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                </div>
+
+                <!-- Row 3: Product Offer (3-Level Cascading Multi-Select) -->
+                <div class="bg-emerald-50/50 p-4 rounded-xl border border-emerald-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-bold text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="package" class="w-4 h-4 text-emerald-700"></i>
+                            <span>Product Offer (Cascading Multi-Select 3 ชั้น — เลือกข้ามขาได้)</span>
+                        </h4>
+                        <button type="button" onclick="openProductCatalogModal()" class="text-[11px] font-bold text-emerald-800 hover:underline flex items-center gap-1">
+                            <i data-lucide="folder-tree" class="w-3.5 h-3.5"></i>
+                            <span>จัดการ Tree 3 ชั้น</span>
+                        </button>
+                    </div>
+                    <div id="campCascadingProductPicker" class="space-y-3"></div>
+                </div>
+
+                <!-- Row 4: Lead Criteria + By Channel Strategy + Monthly Revision History -->
+                <div class="bg-purple-50/50 p-4 rounded-xl border border-purple-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="text-xs font-bold text-purple-950 uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="git-branch" class="w-4 h-4 text-purple-700"></i>
+                            <span>Base Lead Criteria, By Channel Strategy & ประวัติการปรับเกณฑ์รายเดือน</span>
+                        </h4>
+                        <span id="modalRevisionCountBadge" class="text-xs font-bold bg-purple-100 text-purple-800 px-2.5 py-0.5 rounded-full">0 Revisions</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-purple-900 mb-1">By Channel Strategy</label>
+                            <select id="campChannelStrategy" class="w-full text-xs sm:text-sm bg-white border border-purple-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-purple-600">
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-purple-900 mb-1">เดือนที่มีผล (Effective Month)</label>
+                            <input type="month" id="campCriteriaMonth" class="w-full text-xs sm:text-sm bg-white border border-purple-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-purple-600">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-purple-900 mb-1">บันทึกการปรับเกณฑ์ (Change Note)</label>
+                            <input type="text" id="campCriteriaNote" placeholder="เช่น รอบ ม.ค. เพิ่มเงื่อนไขลูกค้าถือ Product A"
+                                class="w-full text-xs sm:text-sm bg-white border border-purple-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-purple-600">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-purple-900 mb-1">Base Lead Criteria (เกณฑ์หลักระดับ Campaign แม่) *</label>
+                        <textarea id="campCurrentCriteria" rows="2" placeholder="เช่น ลูกค้าถือ Product A อย่างน้อย 6 เดือน มียอดใช้จ่ายสะสม >= 5,000 บาท..."
+                            class="w-full text-xs sm:text-sm bg-white border border-purple-200 rounded-lg px-3.5 py-2 focus:outline-none focus:border-purple-600"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <button type="button" onclick="recordManualCriteriaRevision()" class="text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>เพิ่มเป็น Revision ใหม่ทันที</span>
+                        </button>
+                        <span class="text-[11px] text-purple-800">หากแก้ไข Base Lead Criteria แล้วกดบันทึก Campaign ระบบจะสร้าง Revision ใหม่อัตโนมัติ</span>
+                    </div>
+
+                    <div id="modalCriteriaHistoryList" class="space-y-2 max-h-40 overflow-y-auto pt-1"></div>
+                </div>
+
+                <!-- Row 5: 11 Deliverables Selector with Detail + Channel-Specific Additional Lead Criteria -->
+                <div class="bg-slate-50/90 p-4 rounded-xl border border-slate-200/90 space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs font-bold text-jira-text uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="check-square" class="w-4 h-4 text-jira-blue"></i>
+                                <span>รายการ Request 1–11 (Detail & Additional Lead Criteria เฉพาะช่องทาง)</span>
+                            </h4>
+                            <p class="text-[11px] text-jira-subtext mt-0.5">
+                                ติ๊กเลือกรายการที่ Request (1–11) แล้วใส่ Detail และเกณฑ์ลูกค้าเพิ่มเติมเฉพาะช่องทางนั้น (Additional Lead Criteria)
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="openDeliverableCatalogModal()" class="text-[11px] font-semibold text-jira-blue hover:underline">
+                                แก้ชื่อรายการ 1–11
+                            </button>
+                            <span id="modalSelectedDeliverablesCount" class="text-xs font-bold bg-blue-100 text-jira-blue px-2.5 py-0.5 rounded-full">เลือกแล้ว 0/11</span>
+                        </div>
+                    </div>
+
+                    <div id="deliverablesEditorGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">หมายเหตุเพิ่มเติม</label>
+                    <textarea id="campNotes" rows="2" placeholder="ข้อควรระวังหรือบริบทแคมเปญ..."
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:border-jira-blue"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-jira-border flex justify-end gap-2.5">
+                    <button type="button" onclick="closeCampaignModal()" class="px-4 py-2 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg transition-colors">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-jira-blue hover:bg-jira-blueHover text-white rounded-lg shadow-xs transition-colors">
+                        บันทึก Campaign
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- MODAL 2: MEETING & IMPACT MODAL                                         -->
+    <!-- ======================================================================= -->
+    <div id="meetingModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-4xl overflow-hidden my-6">
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-amber-50/70">
+                <div class="flex items-center gap-2.5">
+                    <span id="modalMeetingCodeBadge" class="px-2.5 py-1 text-xs font-bold bg-amber-200/80 text-amber-950 rounded-md">MTG-NEW</span>
+                    <h3 id="meetingModalTitle" class="font-bold text-base text-jira-text">บันทึก Meeting & ประเมินผลกระทบ Campaign</h3>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="deleteMeetingBtn" onclick="deleteCurrentMeeting()" class="hidden p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="ลบ Meeting นี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeMeetingModal()" class="p-2 text-jira-subtext hover:bg-slate-200/70 rounded-lg transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <form id="meetingForm" onsubmit="saveMeeting(event)" class="p-6 space-y-4 max-h-[84vh] overflow-y-auto">
+                <input type="hidden" id="editMeetingId">
+
+                <div>
+                    <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">หัวข้อ / ประเด็นการประชุม (Meeting Topic) *</label>
+                    <input type="text" id="mtgTitle" required placeholder="เช่น ประชุมปรับเกณฑ์ Product A หรือ แจ้งระบบส่ง SMS / Lead Call ขัดข้อง"
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:border-amber-600">
+                </div>
+
+                <!-- Date, Start Time, End Time, Main Channel Focus -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <div>
+                        <label class="block text-[11px] font-bold text-jira-subtext uppercase mb-1">วันที่ประชุม *</label>
+                        <input type="date" id="mtgDate" required class="w-full text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-600">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-jira-subtext uppercase mb-1">เวลาเริ่ม (กี่โมง) *</label>
+                        <input type="time" id="mtgStartTime" required value="10:00" class="w-full text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-600">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-jira-subtext uppercase mb-1">เวลาจบ (ถึงกี่โมง) *</label>
+                        <input type="time" id="mtgEndTime" required value="11:30" class="w-full text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-600">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-jira-subtext uppercase mb-1">Channel Focus หลัก</label>
+                        <select id="mtgChannelFocus" onchange="previewMeetingAutoImpact()" class="w-full text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-amber-600">
+                        </select>
+                    </div>
+                </div>
+
+                <!-- 3-Level Cascading Affected Products + Extra Keywords + Multi-Channels -->
+                <div class="space-y-3">
+                    <div id="mtgCascadingProductPicker" class="space-y-3 bg-emerald-50/40 p-3.5 rounded-xl border border-emerald-200/80"></div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">Keyword เพิ่มเติมใน Criteria / หัวข้อ</label>
+                            <input type="text" id="mtgProductKeywords" oninput="previewMeetingAutoImpact()" placeholder="เช่น ถือครอง 6 เดือน, วงเงินเพิ่ม"
+                                class="w-full text-xs sm:text-sm border border-jira-border rounded-lg px-3 py-1.5 focus:outline-none focus:border-amber-600">
+                            <p class="text-[11px] text-jira-muted mt-0.5">จับคู่เพิ่มจาก Product 3 ชั้นที่เลือกด้านบนและช่องทางที่กระทบ</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ช่องทางอื่นที่กระทบ (เช่น SMS, Lead Call, Fulfillment)</label>
+                            <div id="mtgMultiChannelsBox" class="flex flex-wrap gap-1.5 p-2 bg-slate-50 rounded-lg border border-slate-200 max-h-24 overflow-y-auto"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Auto-Detected Impact Preview + Manual Campaign/Deliverable Linking -->
+                <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-jira-blue uppercase tracking-wider flex items-center gap-1.5">
+                            <i data-lucide="zap" class="w-4 h-4"></i>
+                            <span>Campaign & Request (1–11) ที่ได้รับผลกระทบ</span>
+                        </span>
+                        <span id="mtgAutoMatchCount" class="text-[11px] font-bold bg-blue-100 text-jira-blue px-2 py-0.5 rounded-full">0 Matched</span>
+                    </div>
+                    <div id="mtgImpactedCampaignsList" class="space-y-2 max-h-48 overflow-y-auto"></div>
+                </div>
+
+                <!-- Schedule Impact Toggle Button -->
+                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300/80 space-y-1.5">
+                    <label class="inline-flex items-start gap-2.5 text-xs sm:text-sm font-bold text-amber-950 cursor-pointer select-none">
+                        <input type="checkbox" id="mtgSkipInSchedule" checked class="mt-0.5 rounded text-amber-700 w-4 h-4">
+                        <span>คำนวณวันย้อนหลังแบบข้ามวันหยุด/ช่วงเวลาติด Meeting สำหรับรายการนี้ด้วย</span>
+                    </label>
+                    <p class="text-[11px] text-amber-900/80 pl-6">
+                        เมื่อเปิดใช้งาน: ช่วงเวลาประชุมนี้จะแสดงบน Calendar และถูกนำไปหักลบออกจากการคำนวณเวลาทำงานย้อนหลังอัตโนมัติ
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">สรุปผลการประชุม / Action ที่ต้องปรับ</label>
+                    <textarea id="mtgNotes" rows="2" placeholder="เช่น ต้องปรับ Criteria ของ Product A ใหม่ หรือเลื่อนส่ง SMS รอระบบแก้ไข..."
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:border-amber-600"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-jira-border flex justify-end gap-2.5">
+                    <button type="button" onclick="closeMeetingModal()" class="px-4 py-2 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg shadow-xs">
+                        บันทึก Meeting
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- MODAL 3: CREATE / EDIT KANBAN TASK MODAL                                -->
+    <!-- ======================================================================= -->
+    <div id="issueModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-2xl overflow-hidden my-6">
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                    <span id="modalIssueKeyBadge" class="px-2.5 py-1 text-xs font-bold bg-jira-blueLight text-jira-blue rounded-md">ME-NEW</span>
+                    <h3 id="modalTitle" class="font-bold text-base text-jira-text">สร้างรายการงานใหม่</h3>
+                </div>
+                <div class="flex items-center gap-1">
+                    <button type="button" id="deleteIssueBtn" onclick="deleteCurrentIssue()" class="hidden p-2 text-rose-600 hover:bg-rose-50 rounded-lg" title="ลบรายการนี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeIssueModal()" class="p-2 text-jira-subtext hover:bg-slate-200/70 rounded-lg">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <form id="issueForm" onsubmit="saveIssue(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                <input type="hidden" id="editIssueId">
+
+                <!-- Track Selector -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="setModalTrack('Work')" id="modalTrackWorkBtn" class="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-sm font-semibold transition-all">
+                        <span>💼 Work (งานโปรเจกต์ / MKT)</span>
+                    </button>
+                    <button type="button" onclick="setModalTrack('Life')" id="modalTrackLifeBtn" class="flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-sm font-semibold transition-all">
+                        <span>🌿 Life (ชีวิตส่วนตัว)</span>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ประเภท (Type)</label>
+                        <select id="fieldType" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                            <option value="Task">☑️ Task (งานทั่วไป)</option>
+                            <option value="Bug/Fix">🐞 Bug / Fix (แก้ไขปัญหา)</option>
+                            <option value="Chore">⚙️ Chore (กิจวัตร / ธุระ)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ผูกกับ Campaign</label>
+                        <select id="fieldCampaign" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                            <option value="">-- ไม่ผูก Campaign --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ชื่องาน / กิจกรรม *</label>
+                    <input type="text" id="fieldSummary" required placeholder="เช่น เตรียมไฟล์ Hashfile รอบธันวาคม หรือ วิ่ง Zone 2..."
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:border-jira-blue">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">รายละเอียด / โน้ต</label>
+                    <textarea id="fieldDescription" rows="2" class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:border-jira-blue"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">สถานะ (Status)</label>
+                        <select id="fieldStatus" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                            <option value="Backlog">📥 Backlog</option>
+                            <option value="To Do">📋 To Do</option>
+                            <option value="In Progress">⚡ In Progress</option>
+                            <option value="Review">🔍 Review</option>
+                            <option value="Done">✅ Done</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ความสำคัญ (Priority)</label>
+                        <select id="fieldPriority" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                            <option value="Highest">🔴 Highest</option>
+                            <option value="High">🟠 High</option>
+                            <option value="Medium" selected>🟡 Medium</option>
+                            <option value="Low">🔵 Low</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">Story Points</label>
+                        <select id="fieldPoints" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                            <option value="1">1 pt</option>
+                            <option value="2">2 pts</option>
+                            <option value="3" selected>3 pts</option>
+                            <option value="5">5 pts</option>
+                            <option value="8">8 pts</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Backward Working Day + Meeting Skip Box -->
+                <div class="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200/80 space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-amber-900">Backward Working Day & Meeting Skip</span>
+                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-950 cursor-pointer">
+                            <input type="checkbox" id="fieldSkipMeetings" checked onchange="recalculateIssueBackwardStart()" class="rounded text-amber-700">
+                            <span>คำนวณวันย้อนหลังแบบข้ามวันหยุด/ช่วงเวลาติด Meeting สำหรับรายการนี้ด้วย</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-amber-900 mb-1">จำนวนวันทำงาน</label>
+                            <input type="number" id="fieldWorkingDays" min="1" max="90" value="2" oninput="recalculateIssueBackwardStart()"
+                                class="w-full text-sm bg-white border border-amber-300 rounded-lg px-3 py-1.5">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-amber-900 mb-1">วันเริ่มงาน (Start Date)</label>
+                            <input type="date" id="fieldStartDate" class="w-full text-sm bg-white border border-amber-300 rounded-lg px-3 py-1.5">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-amber-900 mb-1">วันกำหนดส่ง (Due Date)</label>
+                            <input type="date" id="fieldDueDate" oninput="recalculateIssueBackwardStart()" class="w-full text-sm bg-white border border-amber-300 rounded-lg px-3 py-1.5">
+                        </div>
+                    </div>
+                    <p id="backwardCalcSummary" class="text-[11px] text-amber-900"></p>
+                </div>
+
+                <!-- Time Block -->
+                <div class="bg-blue-50/50 p-3.5 rounded-xl border border-blue-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาเริ่ม (Start Time)</label>
+                        <input type="time" id="fieldScheduledStart" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาจบ (End Time)</label>
+                        <input type="time" id="fieldScheduledEnd" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white">
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-jira-border flex justify-end gap-2.5">
+                    <button type="button" onclick="closeIssueModal()" class="px-4 py-2 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-jira-blue hover:bg-jira-blueHover text-white rounded-lg shadow-xs">บันทึกงาน</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- MODAL 4: CUSTOMIZE 1-11 DELIVERABLE LABELS & STRATEGY SLOTS             -->
+    <!-- ======================================================================= -->
+    <div id="deliverableCatalogModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-2xl overflow-hidden my-6">
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="list-checks" class="w-5 h-5 text-purple-600"></i>
+                    <h3 class="font-bold text-base text-jira-text">ตั้งชื่อรายการ Request 1–11 และ By Channel Strategy</h3>
+                </div>
+                <button type="button" onclick="closeDeliverableCatalogModal()" class="p-1.5 text-jira-subtext hover:bg-slate-200 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form onsubmit="saveDeliverableCatalog(event)" class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <div>
+                    <h4 class="text-xs font-bold text-jira-subtext uppercase mb-2">รายการ Deliverables / Action Items (1–11)</h4>
+                    <div id="deliverableCatalogFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+                <div>
+                    <h4 class="text-xs font-bold text-purple-900 uppercase mb-2">By Channel Strategy (Cross-sell / Up-sell / #3 / #4)</h4>
+                    <div id="strategyCatalogFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+                <div class="pt-3 border-t border-jira-border flex justify-between items-center">
+                    <button type="button" onclick="resetCatalogDefaults()" class="text-xs font-semibold text-jira-subtext hover:text-jira-text">คืนค่าเริ่มต้น</button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeDeliverableCatalogModal()" class="px-3.5 py-2 text-sm text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+                        <button type="submit" class="px-4 py-2 text-sm font-semibold bg-purple-600 hover:bg-purple-700 text-white rounded-lg">บันทึกทั้งหมด</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- MODAL 4B: 3-LEVEL PRODUCT CATALOG TREE MANAGER                          -->
+    <!-- ======================================================================= -->
+    <div id="productCatalogModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-4xl overflow-hidden my-6">
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-emerald-50/70">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="folder-tree" class="w-5 h-5 text-emerald-700"></i>
+                    <div>
+                        <h3 class="font-bold text-base text-jira-text">จัดการโครงสร้าง Product 3 ชั้น (Group → Sub-Product Group → Product)</h3>
+                        <p class="text-[11px] text-jira-subtext">เพิ่ม แก้ไข หรือลบโครงสร้างสินค้า ข้อมูลทั้งหมดจะถูกบันทึกและ Sync ไปพร้อม JSON Backup / Google Sheet</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeProductCatalogModal()" class="p-1.5 text-jira-subtext hover:bg-slate-200 rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                <!-- Add New Product Group Bar -->
+                <div class="flex flex-col sm:flex-row gap-2 bg-slate-50 p-3 rounded-xl border border-jira-border">
+                    <input type="text" id="newProductGroupInput" placeholder="ชื่อ Product Group ใหม่ (เช่น Deposit, Unsecure Lending, Bancassurance)..."
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();addProductGroupToTree();}"
+                        class="flex-1 text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-3 py-2 focus:outline-none focus:border-emerald-600">
+                    <button type="button" onclick="addProductGroupToTree()" class="px-4 py-2 text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shrink-0">
+                        + เพิ่ม Product Group
+                    </button>
+                </div>
+
+                <!-- 3-Level Tree Editor Container -->
+                <div id="productTreeEditorContainer" class="space-y-3"></div>
+
+                <div class="pt-3 border-t border-jira-border flex flex-wrap justify-between items-center gap-2">
+                    <button type="button" onclick="resetProductTreeDefaults()" class="text-xs font-semibold text-jira-subtext hover:text-jira-text">
+                        เพิ่มรายการมาตรฐานเริ่มต้น (ไม่ลบของเดิม)
+                    </button>
+                    <button type="button" onclick="closeProductCatalogModal()" class="px-4 py-2 text-sm font-semibold bg-jira-blue hover:bg-jira-blueHover text-white rounded-lg">
+                        เสร็จสิ้น
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================================= -->
+    <!-- MODAL 5: PERSONAL BUSY BLOCK MODAL                                      -->
+    <!-- ======================================================================= -->
+    <div id="busyBlockModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-md overflow-hidden">
+            <div class="px-5 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50">
+                <h3 id="busyModalTitle" class="font-bold text-base text-jira-text flex items-center gap-2">
+                    <i data-lucide="lock" class="w-4 h-4 text-slate-700"></i>
+                    <span>เพิ่มช่วงเวลาส่วนตัว (Personal Busy)</span>
+                </h3>
+                <div class="flex items-center gap-1">
+                    <button type="button" id="deleteBusyBtn" onclick="deleteCurrentBusyBlock()" class="hidden p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg" title="ลบช่วงเวลานี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeBusyBlockModal()" class="p-1.5 text-jira-subtext hover:bg-slate-200 rounded-lg">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <form onsubmit="saveBusyBlock(event)" class="p-5 space-y-4">
+                <input type="hidden" id="editBusyId">
+                <div>
+                    <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">ชื่อธุระส่วนตัว *</label>
+                    <input type="text" id="busyTitleInput" required placeholder="เช่น นัดหมอฟัน / รับส่งครอบครัว / พักเที่ยง"
+                        class="w-full text-sm border border-jira-border rounded-lg px-3 py-2">
+                </div>
+                <div class="grid grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">วันที่ *</label>
+                        <input type="date" id="busyDateInput" required class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาเริ่ม *</label>
+                        <input type="time" id="busyStartInput" required value="12:00" class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาจบ *</label>
+                        <input type="time" id="busyEndInput" required value="13:00" class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-2">
+                    </div>
+                </div>
+                <div class="pt-2 border-t border-jira-border flex justify-end gap-2">
+                    <button type="button" onclick="closeBusyBlockModal()" class="px-3.5 py-2 text-sm text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-lg">บันทึกเวลา</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- CONFIRM DIALOG & TOAST -->
+    <div id="confirmDialog" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl border border-jira-border max-w-sm w-full p-5 space-y-4">
+            <h4 id="confirmTitle" class="font-bold text-base text-jira-text">ยืนยันการทำรายการ</h4>
+            <p id="confirmMessage" class="text-sm text-jira-subtext">คุณแน่ใจหรือไม่?</p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeConfirmDialog()" class="px-3.5 py-1.5 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+                <button type="button" id="confirmActionBtn" class="px-3.5 py-1.5 text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white rounded-lg">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // =========================================================================
+        // 1. STORAGE KEYS & 3-LEVEL PRODUCT TREE DEFAULTS
+        // =========================================================================
+        const STORAGE_KEY = 'personal_jira_tracker_state_v4';
+        const LEGACY_STORAGE_KEYS = [
+            'personal_jira_tracker_state_v3',
+            'personal_jira_tracker_state_v2',
+            'personal_jira_tracker_state_v1'
+        ];
+        const SYNC_URL_KEY = 'personal_jira_sheet_url_v1';
+        const AUTO_SYNC_KEY = 'personal_jira_auto_sync_v1';
+        const TODAY_STR = '2026-12-10';
+
+        const DEFAULT_PRODUCT_TREE = [
+            {
+                id: 'PG-DEPOSIT',
+                name: 'Deposit',
+                subGroups: [
+                    {
+                        id: 'SPG-TERM-DEBT',
+                        name: 'Term Debt',
+                        products: ['Term Debt Special Rate', 'Smart Deposit Plus']
+                    },
+                    {
+                        id: 'SPG-SAVINGS',
+                        name: 'Savings & Current',
+                        products: ['E-Savings High Yield']
+                    }
+                ]
+            },
+            {
+                id: 'PG-UNSECURE',
+                name: 'Unsecure Lending',
+                subGroups: [
+                    {
+                        id: 'SPG-CC',
+                        name: 'Credit Card',
+                        products: ['Reserve Infinite Credit Card', 'Product A', 'Product A Platinum', 'Product B Gold']
+                    },
+                    {
+                        id: 'SPG-PLOAN',
+                        name: 'Personal Loan',
+                        products: ['Revolving Cash Plus']
+                    }
+                ]
+            },
+            {
+                id: 'PG-WEALTH',
+                name: 'Wealth & Investment',
+                subGroups: [
+                    {
+                        id: 'SPG-MFUND',
+                        name: 'Mutual Fund',
+                        products: ['Tax Saving Fund 2026']
+                    }
+                ]
+            }
+        ];
+
+        function cloneDefaultProductTree() {
+            return JSON.parse(JSON.stringify(DEFAULT_PRODUCT_TREE));
+        }
+
+        function flattenProductTreeNames(tree) {
+            const set = new Set();
+            (Array.isArray(tree) ? tree : []).forEach(g => {
+                (g.subGroups || []).forEach(sg => {
+                    (sg.products || []).forEach(p => {
+                        const clean = String(p || '').trim();
+                        if (clean) set.add(clean);
+                    });
+                });
+            });
+            return Array.from(set);
+        }
+
+        const DEFAULT_PRODUCT_CATALOG = flattenProductTreeNames(DEFAULT_PRODUCT_TREE);
+
+        const DEFAULT_DELIVERABLE_CATALOG = [
+            { slot: 1,  key: 'sms',          label: 'SMS' },
+            { slot: 2,  key: 'lead_call',    label: 'Lead Call' },
+            { slot: 3,  key: 'account_plan', label: 'Account Plan' },
+            { slot: 4,  key: 'pm_card',      label: 'PM Card' },
+            { slot: 5,  key: 'pm_push',      label: 'PM-Push' },
+            { slot: 6,  key: 'data',         label: 'Data' },
+            { slot: 7,  key: 'tracking',     label: 'Tracking' },
+            { slot: 8,  key: 'fulfillment',  label: 'Fulfillment' },
+            { slot: 9,  key: 'hashfile',     label: 'Hashfile' },
+            { slot: 10, key: 'custom_10',    label: 'Item 10 (Custom)' },
+            { slot: 11, key: 'custom_11',    label: 'Item 11 (Custom)' }
+        ];
+
+        const DEFAULT_STRATEGY_CATALOG = [
+            { slot: 1, key: 'cross_sell', label: 'Cross-sell' },
+            { slot: 2, key: 'up_sell',    label: 'Up-sell' },
+            { slot: 3, key: 'sell_3',     label: 'Strategy #3 (Custom)' },
+            { slot: 4, key: 'sell_4',     label: 'Strategy #4 (Custom)' }
+        ];
+
+        const DEFAULT_THAILAND_2026_HOLIDAYS = [
+            { date: '2026-01-01', name: 'วันขึ้นปีใหม่' },
+            { date: '2026-01-02', name: 'วันหยุดพิเศษปีใหม่' },
+            { date: '2026-03-03', name: 'วันมาฆบูชา' },
+            { date: '2026-04-06', name: 'วันจักรี' },
+            { date: '2026-04-13', name: 'วันสงกรานต์' },
+            { date: '2026-04-14', name: 'วันสงกรานต์' },
+            { date: '2026-04-15', name: 'วันสงกรานต์' },
+            { date: '2026-05-01', name: 'วันแรงงานแห่งชาติ' },
+            { date: '2026-05-04', name: 'วันฉัตรมงคล' },
+            { date: '2026-06-01', name: 'วันวิสาขบูชา' },
+            { date: '2026-06-03', name: 'วันเฉลิมพระชนมพรรษาพระราชินี' },
+            { date: '2026-07-28', name: 'วันเฉลิมพระชนมพรรษา ร.10' },
+            { date: '2026-07-29', name: 'วันอาสาฬหบูชา' },
+            { date: '2026-08-12', name: 'วันแม่แห่งชาติ' },
+            { date: '2026-10-13', name: 'วันนวมินทรมหาราช' },
+            { date: '2026-10-23', name: 'วันปิยมหาราช' },
+            { date: '2026-12-07', name: 'ชดเชยวันพ่อแห่งชาติ' },
+            { date: '2026-12-31', name: 'วันสิ้นปี' }
+        ];
+
+        const DEFAULT_STATE = {
+            updatedAt: new Date('2026-12-10T18:00:00+07:00').toISOString(),
+            currentView: 'campaigns',
+            trackFilter: 'ALL',
+            calendarMode: 'month',
+            calendarDate: TODAY_STR,
+            wipLimit: 3,
+            nextIssueNumber: 106,
+            nextCampaignNumber: 104,
+            nextMeetingNumber: 103,
+            productTree: cloneDefaultProductTree(),
+            productCatalog: [...DEFAULT_PRODUCT_CATALOG],
+            deliverableCatalog: JSON.parse(JSON.stringify(DEFAULT_DELIVERABLE_CATALOG)),
+            strategyCatalog: JSON.parse(JSON.stringify(DEFAULT_STRATEGY_CATALOG)),
+            holidays: JSON.parse(JSON.stringify(DEFAULT_THAILAND_2026_HOLIDAYS)),
+            busyBlocks: [
+                { id: 'BUSY-1', title: 'พักเที่ยง & ธุระส่วนตัว', date: '2026-12-10', start: '12:00', end: '13:00' }
+            ],
+            campaigns: [
+                {
+                    id: 'CMP-101',
+                    intakeMonth: '2026-12',
+                    name: 'แคมเปญ Cross-sell บัตรเครดิตสำหรับลูกค้า Product A',
+                    status: 'Active',
+                    owner: 'MKT Growth Team',
+                    startDate: '2026-12-01',
+                    endDate: '2027-01-31',
+                    productGroups: ['Unsecure Lending'],
+                    subProductGroups: ['Credit Card'],
+                    productGroup: 'Unsecure Lending',
+                    subProductGroup: 'Credit Card',
+                    products: ['Product A Platinum', 'Product A'],
+                    channelStrategy: 'cross_sell',
+                    notes: 'แคมเปญวิ่งข้ามปี 2 เดือน สามารถปรับ Criteria รายเดือนได้',
+                    currentCriteria: 'ลูกค้าที่ถือ Product A อย่างน้อย 6 เดือน มียอดใช้จ่ายสะสม >= 5,000 บาท และไม่ติดสถานะค้างชำระ',
+                    criteriaHistory: [
+                        {
+                            version: 'v1',
+                            month: '2026-12',
+                            note: 'เกณฑ์เริ่มต้นรอบรับโจทย์เดือนธันวาคม',
+                            criteria: 'ลูกค้าที่ถือ Product A อย่างน้อย 6 เดือน มียอดใช้จ่ายสะสม >= 5,000 บาท และไม่ติดสถานะค้างชำระ',
+                            updatedAt: '2026-12-01T10:00:00.000Z'
+                        }
+                    ],
+                    deliverables: {
+                        sms: { enabled: true, detail: 'ส่ง SMS แจ้งสิทธิ์พร้อมลิงก์สมัครด่วน', additionalCriteria: 'เฉพาะลูกค้าที่ Opt-in รับ SMS และมีเบอร์มือถือยืนยันแล้ว', dueDate: '2026-12-11', status: 'In Progress', linkedIssueId: 'ME-102' },
+                        lead_call: { enabled: true, detail: 'ส่งรายชื่อให้ทีม Tele-sales โทรนำเสนอ', additionalCriteria: 'คัดเฉพาะกลุ่มวงเงินอนุมัติเบื้องต้น >= 50,000 บาท', dueDate: '2026-12-12', status: 'Pending', linkedIssueId: '' },
+                        account_plan: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        pm_card: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        pm_push: { enabled: true, detail: 'ยิง PM-Push ช่วง 11:00 น.', additionalCriteria: 'เฉพาะผู้ใช้งาน Mobile App ในช่วง 30 วันล่าสุด', dueDate: '2026-12-14', status: 'Pending', linkedIssueId: '' },
+                        data: { enabled: true, detail: 'ส่งออกไฟล์รายชื่อ Master Target (CSV)', additionalCriteria: 'รวมทุก Segment ที่ผ่าน Base Criteria', dueDate: '2026-12-09', status: 'Sent/Done', linkedIssueId: 'ME-101' },
+                        tracking: { enabled: true, detail: 'ติดตามยอดสมัครและอนุมัติรายสัปดาห์', additionalCriteria: '', dueDate: '2026-12-31', status: 'In Progress', linkedIssueId: '' },
+                        fulfillment: { enabled: true, detail: 'ส่งข้อมูลมอบของสมนาคุณเมื่อเปิดใช้บัตร', additionalCriteria: 'ใช้จ่ายครบ 3,000 บาทภายใน 30 วัน', dueDate: '2027-01-15', status: 'Pending', linkedIssueId: '' },
+                        hashfile: { enabled: true, detail: 'เข้ารหัส SHA-256 ส่งพาร์ทเนอร์', additionalCriteria: '', dueDate: '2026-12-11', status: 'Ready', linkedIssueId: '' },
+                        custom_10: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        custom_11: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' }
+                    },
+                    createdAt: new Date('2026-12-01T10:00:00').getTime(),
+                    updatedAt: new Date('2026-12-10T10:00:00').toISOString()
+                },
+                {
+                    id: 'CMP-102',
+                    intakeMonth: '2026-12',
+                    name: 'แคมเปญ Up-sell วงเงินสินเชื่อหมุนเวียน (Top-Up)',
+                    status: 'Active',
+                    owner: 'MKT Lending Team',
+                    startDate: '2026-12-05',
+                    endDate: '2026-12-28',
+                    productGroups: ['Unsecure Lending'],
+                    subProductGroups: ['Personal Loan'],
+                    productGroup: 'Unsecure Lending',
+                    subProductGroup: 'Personal Loan',
+                    products: ['Revolving Cash Plus'],
+                    channelStrategy: 'up_sell',
+                    notes: 'เน้นช่องทาง SMS และ Fulfillment ของรางวัล',
+                    currentCriteria: 'ลูกค้าสินเชื่อเดิมที่ชำระตรงเวลา 12 งวดติดต่อกัน และใช้วงเงินเกิน 70%',
+                    criteriaHistory: [
+                        {
+                            version: 'v1',
+                            month: '2026-12',
+                            note: 'เปิดแคมเปญรอบธันวาคม',
+                            criteria: 'ลูกค้าสินเชื่อเดิมที่ชำระตรงเวลา 12 งวดติดต่อกัน และใช้วงเงินเกิน 70%',
+                            updatedAt: '2026-12-05T09:00:00.000Z'
+                        }
+                    ],
+                    deliverables: {
+                        sms: { enabled: true, detail: 'ส่ง SMS ข้อเสนอเพิ่มวงเงินอัตโนมัติ', additionalCriteria: 'ไม่รวมลูกค้าที่ได้รับ SMS แคมเปญอื่นใน 7 วัน', dueDate: '2026-12-11', status: 'In Progress', linkedIssueId: '' },
+                        lead_call: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        account_plan: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        pm_card: { enabled: true, detail: 'แบนเนอร์หน้าแรกในแอป', additionalCriteria: '', dueDate: '2026-12-15', status: 'Pending', linkedIssueId: '' },
+                        pm_push: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        data: { enabled: true, detail: 'ดึงรายชื่อผู้มีสิทธิ์ Up-sell', additionalCriteria: '', dueDate: '2026-12-10', status: 'Sent/Done', linkedIssueId: '' },
+                        tracking: { enabled: true, detail: 'สรุปยอดกดรับสิทธิ์รายสัปดาห์', additionalCriteria: '', dueDate: '2026-12-28', status: 'Pending', linkedIssueId: '' },
+                        fulfillment: { enabled: true, detail: 'ส่ง e-Voucher เมื่อเบิกใช้วงเงินเพิ่ม', additionalCriteria: 'เบิกใช้ขั้นต่ำ 10,000 บาท', dueDate: '2026-12-30', status: 'Pending', linkedIssueId: '' },
+                        hashfile: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        custom_10: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        custom_11: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' }
+                    },
+                    createdAt: new Date('2026-12-05T09:00:00').getTime(),
+                    updatedAt: new Date('2026-12-10T09:30:00').toISOString()
+                },
+                {
+                    id: 'CMP-103',
+                    intakeMonth: '2026-12',
+                    name: 'แคมเปญแนะนำกองทุนลดหย่อนภาษีปลายปี (Product A Holders)',
+                    status: 'Planning',
+                    owner: 'MKT Wealth Team',
+                    startDate: '2026-12-12',
+                    endDate: '2026-12-30',
+                    productGroups: ['Wealth & Investment'],
+                    subProductGroups: ['Mutual Fund'],
+                    productGroup: 'Wealth & Investment',
+                    subProductGroup: 'Mutual Fund',
+                    products: ['Tax Saving Fund 2026'],
+                    channelStrategy: 'cross_sell',
+                    notes: 'ดึงฐานลูกค้าที่ถือ Product A มาเสนอขายกองทุนลดหย่อนภาษี',
+                    currentCriteria: 'ลูกค้าที่ถือ Product A และมียอดเงินฝาก/ลงทุนรวม >= 100,000 บาท',
+                    criteriaHistory: [
+                        {
+                            version: 'v1',
+                            month: '2026-12',
+                            note: 'ร่างเงื่อนไขเริ่มต้น',
+                            criteria: 'ลูกค้าที่ถือ Product A และมียอดเงินฝาก/ลงทุนรวม >= 100,000 บาท',
+                            updatedAt: '2026-12-08T11:00:00.000Z'
+                        }
+                    ],
+                    deliverables: {
+                        sms: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        lead_call: { enabled: true, detail: 'ส่งลิสต์ให้ RM / Investment Advisor โทรแนะนำ', additionalCriteria: 'เฉพาะลูกค้าที่มีพอร์ต Active', dueDate: '2026-12-14', status: 'Pending', linkedIssueId: '' },
+                        account_plan: { enabled: true, detail: 'จัดทำ Account Plan รายบุคคลสำหรับกลุ่ม High Net Worth', additionalCriteria: 'AUM >= 1 ล้านบาท', dueDate: '2026-12-15', status: 'Pending', linkedIssueId: '' },
+                        pm_card: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        pm_push: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        data: { enabled: true, detail: 'เตรียมไฟล์ฐานข้อมูลลูกค้า Product A', additionalCriteria: '', dueDate: '2026-12-11', status: 'In Progress', linkedIssueId: 'ME-103' },
+                        tracking: { enabled: true, detail: 'ติดตามยอดซื้อกองทุนถึง 30 ธ.ค.', additionalCriteria: '', dueDate: '2026-12-30', status: 'Pending', linkedIssueId: '' },
+                        fulfillment: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        hashfile: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        custom_10: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' },
+                        custom_11: { enabled: false, detail: '', additionalCriteria: '', dueDate: '', status: 'Pending', linkedIssueId: '' }
+                    },
+                    createdAt: new Date('2026-12-08T11:00:00').getTime(),
+                    updatedAt: new Date('2026-12-10T08:00:00').toISOString()
+                }
+            ],
+            meetings: [
+                {
+                    id: 'MTG-101',
+                    title: 'ประชุมทบทวนเกณฑ์ Product A (กระทบทั้ง Offer และ Lead Criteria)',
+                    date: '2026-12-10',
+                    startTime: '10:00',
+                    endTime: '11:30',
+                    channelFocus: 'Overall',
+                    affectedChannels: [],
+                    selectedProductGroups: ['Unsecure Lending'],
+                    selectedSubProductGroups: ['Credit Card'],
+                    selectedProducts: ['Product A'],
+                    productKeywords: '',
+                    impactedCampaignIds: ['CMP-101', 'CMP-103'],
+                    skipInSchedule: true,
+                    notes: 'อาจต้องปรับเงื่อนไขระยะเวลาถือครอง Product A จาก 6 เดือนเป็น 3 เดือนในรอบถัดไป',
+                    createdAt: new Date('2026-12-09T16:00:00').getTime()
+                },
+                {
+                    id: 'MTG-102',
+                    title: 'War Room แก้ปัญหาโปรแกรมส่ง SMS, Lead Call และ Fulfillment ขัดข้อง',
+                    date: '2026-12-11',
+                    startTime: '13:30',
+                    endTime: '15:00',
+                    channelFocus: 'sms',
+                    affectedChannels: ['sms', 'lead_call', 'fulfillment'],
+                    selectedProductGroups: [],
+                    selectedSubProductGroups: [],
+                    selectedProducts: [],
+                    productKeywords: '',
+                    impactedCampaignIds: ['CMP-101', 'CMP-102', 'CMP-103'],
+                    skipInSchedule: true,
+                    notes: 'ชะลอการส่งไฟล์เข้าคิว SMS / Lead Call / Fulfillment จนกว่าทีมระบบจะยืนยันแก้ไขเสร็จ',
+                    createdAt: new Date('2026-12-10T09:00:00').getTime()
+                }
+            ],
+            issues: [
+                {
+                    id: 'ME-101',
+                    track: 'Work',
+                    type: 'Task',
+                    summary: '[CMP-101] ดึงไฟล์ Data กลุ่มเป้าหมายรอบธันวาคม',
+                    description: 'ตรวจสอบเงื่อนไขลูกค้าถือ Product A >= 6 เดือน',
+                    status: 'Done',
+                    priority: 'High',
+                    points: 3,
+                    campaignId: 'CMP-101',
+                    workingDays: 2,
+                    skipMeetings: true,
+                    startDate: '2026-12-08',
+                    dueDate: '2026-12-09',
+                    scheduledStart: '09:00',
+                    scheduledEnd: '11:00',
+                    createdAt: new Date('2026-12-07T09:00:00').getTime(),
+                    resolvedAt: new Date('2026-12-09T15:30:00').getTime()
+                },
+                {
+                    id: 'ME-102',
+                    track: 'Work',
+                    type: 'Task',
+                    summary: '[CMP-101] เตรียมส่ง SMS แจ้งสิทธิ์พร้อมลิงก์สมัคร',
+                    description: 'เช็กผลกระทบจาก Meeting ระบบ SMS และเกณฑ์ Product A',
+                    status: 'In Progress',
+                    priority: 'Highest',
+                    points: 3,
+                    campaignId: 'CMP-101',
+                    workingDays: 2,
+                    skipMeetings: true,
+                    startDate: '2026-12-10',
+                    dueDate: '2026-12-11',
+                    scheduledStart: '15:00',
+                    scheduledEnd: '17:00',
+                    createdAt: new Date('2026-12-08T08:30:00').getTime(),
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-103',
+                    track: 'Work',
+                    type: 'Task',
+                    summary: '[CMP-103] เตรียมไฟล์ Data ลูกค้าถือ Product A เสนอขายกองทุน',
+                    description: 'รอสรุปเกณฑ์ Product A จากประชุมรอบเช้า',
+                    status: 'To Do',
+                    priority: 'High',
+                    points: 3,
+                    campaignId: 'CMP-103',
+                    workingDays: 2,
+                    skipMeetings: true,
+                    startDate: '2026-12-10',
+                    dueDate: '2026-12-11',
+                    scheduledStart: '13:00',
+                    scheduledEnd: '15:00',
+                    createdAt: new Date('2026-12-09T10:00:00').getTime(),
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-104',
+                    track: 'Life',
+                    type: 'Chore',
+                    summary: 'วิ่ง Zone 2 & ยืดเหยียดกล้ามเนื้อ',
+                    description: 'รักษา Heart Rate 130-145 bpm',
+                    status: 'To Do',
+                    priority: 'Medium',
+                    points: 2,
+                    campaignId: '',
+                    workingDays: 1,
+                    skipMeetings: false,
+                    startDate: '2026-12-10',
+                    dueDate: '2026-12-10',
+                    scheduledStart: '17:30',
+                    scheduledEnd: '18:30',
+                    createdAt: new Date('2026-12-08T19:00:00').getTime(),
+                    resolvedAt: null
+                },
+                {
+                    id: 'ME-105',
+                    track: 'Work',
+                    type: 'Task',
+                    summary: 'ปรับปรุง SQL Template สำหรับดึงข้อมูล Product Offer 3 ระดับ',
+                    description: 'รองรับ Product Group / Sub-Product Group / Products Multi-select',
+                    status: 'Backlog',
+                    priority: 'Medium',
+                    points: 5,
+                    campaignId: '',
+                    workingDays: 3,
+                    skipMeetings: true,
+                    startDate: '',
+                    dueDate: '',
+                    scheduledStart: '',
+                    scheduledEnd: '',
+                    createdAt: new Date('2026-12-06T12:00:00').getTime(),
+                    resolvedAt: null
+                }
+            ]
+        };
+
+        let appState = loadLocalState();
+        let tempCampaignSelection = { groups: [], subGroups: [], products: [] };
+        let tempCampaignProductSearch = '';
+        let tempCampaignDeliverables = {};
+        let tempCampaignCriteriaHistory = [];
+        let tempMeetingSelection = { groups: [], subGroups: [], products: [] };
+        let tempMeetingProductSearch = '';
+        let tempMeetingImpactedIds = [];
+        let tempMeetingAffectedChannels = [];
+        let modalTrack = 'Work';
+        let syncDebounceTimer = null;
+        let isSyncingToSheet = false;
+        let pendingSyncAfterCurrent = false;
+
+        // =========================================================================
+        // 2. 3-LEVEL PRODUCT TREE, CASCADING PRUNING, NORMALIZATION & SHEET SYNC
+        // =========================================================================
+        function normalizeStringArray(rawVal) {
+            if (Array.isArray(rawVal)) {
+                return [...new Set(rawVal.map(v => String(v || '').trim()).filter(Boolean))];
+            }
+            if (typeof rawVal === 'string' && rawVal.trim()) {
+                return [...new Set(rawVal.split(/[,/]/).map(v => v.trim()).filter(Boolean))];
+            }
+            return [];
+        }
+
+        function normalizeProductTree(rawTree) {
+            const tree = [];
+            const source = Array.isArray(rawTree) ? rawTree : cloneDefaultProductTree();
+
+            source.forEach((g, gIdx) => {
+                const gName = String(g && g.name ? g.name : '').trim();
+                if (!gName) return;
+                let existingGroup = tree.find(item => item.name.toLowerCase() === gName.toLowerCase());
+                if (!existingGroup) {
+                    existingGroup = {
+                        id: (g && g.id) || `PG-${Date.now()}-${gIdx}`,
+                        name: gName,
+                        subGroups: []
+                    };
+                    tree.push(existingGroup);
+                }
+
+                (Array.isArray(g && g.subGroups) ? g.subGroups : []).forEach((sg, sgIdx) => {
+                    const sgName = String(sg && sg.name ? sg.name : '').trim();
+                    if (!sgName) return;
+                    let existingSub = existingGroup.subGroups.find(item => item.name.toLowerCase() === sgName.toLowerCase());
+                    if (!existingSub) {
+                        existingSub = {
+                            id: (sg && sg.id) || `SPG-${Date.now()}-${gIdx}-${sgIdx}`,
+                            name: sgName,
+                            products: []
+                        };
+                        existingGroup.subGroups.push(existingSub);
+                    }
+
+                    (Array.isArray(sg && sg.products) ? sg.products : []).forEach(p => {
+                        const pName = String(p || '').trim();
+                        if (pName && !existingSub.products.some(x => x.toLowerCase() === pName.toLowerCase())) {
+                            existingSub.products.push(pName);
+                        }
+                    });
+                });
+            });
+
+            return tree.length > 0 ? tree : cloneDefaultProductTree();
+        }
+
+        function getProductTree() {
+            if (!Array.isArray(appState.productTree) || appState.productTree.length === 0) {
+                appState.productTree = cloneDefaultProductTree();
+            }
+            return appState.productTree;
+        }
+
+        function upsertPathIntoTree(tree, groupName, subGroupName, productNames = []) {
+            const cleanProds = normalizeStringArray(productNames);
+            const gName = String(groupName || '').trim() || (cleanProds.length ? 'Uncategorized Group' : '');
+            const sgName = String(subGroupName || '').trim() || (cleanProds.length ? 'General Sub-Group' : '');
+            if (!gName && !sgName && cleanProds.length === 0) return;
+
+            let groupObj = tree.find(g => g.name.toLowerCase() === gName.toLowerCase());
+            if (!groupObj) {
+                groupObj = { id: `PG-${Date.now()}-${Math.floor(Math.random() * 1000)}`, name: gName, subGroups: [] };
+                tree.push(groupObj);
+            }
+
+            if (!sgName && cleanProds.length === 0) return;
+            const targetSubName = sgName || 'General Sub-Group';
+            let subObj = groupObj.subGroups.find(sg => sg.name.toLowerCase() === targetSubName.toLowerCase());
+            if (!subObj) {
+                subObj = { id: `SPG-${Date.now()}-${Math.floor(Math.random() * 1000)}`, name: targetSubName, products: [] };
+                groupObj.subGroups.push(subObj);
+            }
+
+            cleanProds.forEach(pName => {
+                const existsAnywhere = tree.some(g =>
+                    g.subGroups.some(sg => sg.products.some(p => p.toLowerCase() === pName.toLowerCase()))
+                );
+                if (!existsAnywhere && !subObj.products.some(p => p.toLowerCase() === pName.toLowerCase())) {
+                    subObj.products.push(pName);
+                }
+            });
+        }
+
+        function findProductPathsInTree(tree, productName) {
+            const target = String(productName || '').trim().toLowerCase();
+            const matches = [];
+            (tree || []).forEach(g => {
+                (g.subGroups || []).forEach(sg => {
+                    if ((sg.products || []).some(p => p.toLowerCase() === target)) {
+                        matches.push({ group: g.name, subGroup: sg.name, product: productName });
+                    }
+                });
+            });
+            return matches;
+        }
+
+        function pruneCascadingSelection(sel, tree = getProductTree()) {
+            const validGroups = [];
+            const validSubGroups = [];
+            const validProducts = [];
+
+            const selGroupsLower = new Set((sel.groups || []).map(x => x.toLowerCase()));
+            const selSubsLower = new Set((sel.subGroups || []).map(x => x.toLowerCase()));
+            const selProdsLower = new Set((sel.products || []).map(x => x.toLowerCase()));
+
+            tree.forEach(g => {
+                if (!selGroupsLower.has(g.name.toLowerCase())) return;
+                if (!validGroups.some(x => x.toLowerCase() === g.name.toLowerCase())) {
+                    validGroups.push(g.name);
+                }
+                (g.subGroups || []).forEach(sg => {
+                    if (!selSubsLower.has(sg.name.toLowerCase())) return;
+                    if (!validSubGroups.some(x => x.toLowerCase() === sg.name.toLowerCase())) {
+                        validSubGroups.push(sg.name);
+                    }
+                    (sg.products || []).forEach(p => {
+                        if (selProdsLower.has(p.toLowerCase()) && !validProducts.some(x => x.toLowerCase() === p.toLowerCase())) {
+                            validProducts.push(p);
+                        }
+                    });
+                });
+            });
+
+            return { groups: validGroups, subGroups: validSubGroups, products: validProducts };
+        }
+
+        function hydrateSelectionFromProducts(sel, tree = getProductTree()) {
+            const groups = [...normalizeStringArray(sel.groups)];
+            const subGroups = [...normalizeStringArray(sel.subGroups)];
+            const products = [...normalizeStringArray(sel.products)];
+
+            products.forEach(pName => {
+                const paths = findProductPathsInTree(tree, pName);
+                paths.forEach(path => {
+                    if (!groups.some(g => g.toLowerCase() === path.group.toLowerCase())) groups.push(path.group);
+                    if (!subGroups.some(sg => sg.toLowerCase() === path.subGroup.toLowerCase())) subGroups.push(path.subGroup);
+                });
+            });
+
+            return { groups, subGroups, products };
+        }
+
+        function formatCampaignProductHierarchyHTML(camp) {
+            const tree = getProductTree();
+            const groups = camp.productGroups || [];
+            const subs = camp.subProductGroups || [];
+            const prods = camp.products || [];
+
+            if (groups.length === 0 && subs.length === 0 && prods.length === 0) {
+                return `<span class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">📦 ยังไม่ระบุ Product Offer</span>`;
+            }
+
+            const branchBadges = [];
+            const coveredProds = new Set();
+
+            groups.forEach(gName => {
+                const gObj = tree.find(g => g.name.toLowerCase() === gName.toLowerCase());
+                if (!gObj) {
+                    branchBadges.push(`<span class="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">📦 ${escapeHTML(gName)}</span>`);
+                    return;
+                }
+                const matchedSubs = gObj.subGroups.filter(sg => subs.some(s => s.toLowerCase() === sg.name.toLowerCase()));
+                if (matchedSubs.length === 0) {
+                    branchBadges.push(`<span class="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">📦 ${escapeHTML(gObj.name)}</span>`);
+                    return;
+                }
+                matchedSubs.forEach(sgObj => {
+                    const matchedProds = sgObj.products.filter(p => prods.some(sp => sp.toLowerCase() === p.toLowerCase()));
+                    matchedProds.forEach(p => coveredProds.add(p.toLowerCase()));
+                    const chips = matchedProds.length > 0
+                        ? matchedProds.map(p => `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-semibold text-[10px]">${escapeHTML(p)}</span>`).join(' ')
+                        : `<span class="text-[10px] text-emerald-700 italic">(ทั้ง Sub-group)</span>`;
+                    branchBadges.push(`
+                        <span class="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-flex items-center flex-wrap gap-1">
+                            <span>📦 ${escapeHTML(gObj.name)} › ${escapeHTML(sgObj.name)} ›</span>
+                            ${chips}
+                        </span>
+                    `);
+                });
+            });
+
+            const remainingProds = prods.filter(p => !coveredProds.has(p.toLowerCase()));
+            if (remainingProds.length > 0) {
+                branchBadges.push(`
+                    <span class="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-flex items-center flex-wrap gap-1">
+                        <span>📦</span>
+                        ${remainingProds.map(p => `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-semibold text-[10px]">${escapeHTML(p)}</span>`).join(' ')}
+                    </span>
+                `);
+            }
+
+            return branchBadges.join(' ');
+        }
+
+        function getDeliverableCatalog() {
+            const raw = Array.isArray(appState.deliverableCatalog) ? appState.deliverableCatalog : DEFAULT_DELIVERABLE_CATALOG;
+            return DEFAULT_DELIVERABLE_CATALOG.map(base => {
+                const found = raw.find(r => r && (r.slot === base.slot || r.key === base.key));
+                return {
+                    slot: base.slot,
+                    key: base.key,
+                    label: (found && found.label && found.label.trim()) ? found.label.trim() : base.label
+                };
+            });
+        }
+
+        function getStrategyCatalog() {
+            const raw = Array.isArray(appState.strategyCatalog) ? appState.strategyCatalog : DEFAULT_STRATEGY_CATALOG;
+            return DEFAULT_STRATEGY_CATALOG.map(base => {
+                const found = raw.find(r => r && (r.slot === base.slot || r.key === base.key));
+                return {
+                    slot: base.slot,
+                    key: base.key,
+                    label: (found && found.label && found.label.trim()) ? found.label.trim() : base.label
+                };
+            });
+        }
+
+        function getDeliverableLabel(key) {
+            if (key === 'Overall') return '🌐 Overall (ภาพรวม)';
+            const found = getDeliverableCatalog().find(c => c.key === key);
+            return found ? found.label : key;
+        }
+
+        function getStrategyLabel(key) {
+            const found = getStrategyCatalog().find(c => c.key === key);
+            return found ? found.label : key;
+        }
+
+        function getDeliverableCatalogFromRaw(raw) {
+            const list = Array.isArray(raw) ? raw : DEFAULT_DELIVERABLE_CATALOG;
+            return DEFAULT_DELIVERABLE_CATALOG.map(base => {
+                const found = list.find(item => item && (item.slot === base.slot || item.key === base.key));
+                return { slot: base.slot, key: base.key, label: (found && found.label) ? found.label : base.label };
+            });
+        }
+
+        function getStrategyCatalogFromRaw(raw) {
+            const list = Array.isArray(raw) ? raw : DEFAULT_STRATEGY_CATALOG;
+            return DEFAULT_STRATEGY_CATALOG.map(base => {
+                const found = list.find(item => item && (item.slot === base.slot || item.key === base.key));
+                return { slot: base.slot, key: base.key, label: (found && found.label) ? found.label : base.label };
+            });
+        }
+
+        function normalizeCampaign(camp) {
+            const deliverables = {};
+            DEFAULT_DELIVERABLE_CATALOG.forEach(slotDef => {
+                const ex = (camp && camp.deliverables && camp.deliverables[slotDef.key]) || {};
+                deliverables[slotDef.key] = {
+                    enabled: Boolean(ex.enabled),
+                    detail: ex.detail || '',
+                    additionalCriteria: ex.additionalCriteria || '',
+                    dueDate: ex.dueDate || '',
+                    status: ex.status || 'Pending',
+                    linkedIssueId: ex.linkedIssueId || ''
+                };
+            });
+
+            const history = Array.isArray(camp && camp.criteriaHistory) ? [...camp.criteriaHistory] : [];
+            const currentCriteria = (camp && camp.currentCriteria) || (history.length ? history[history.length - 1].criteria : '');
+            if (history.length === 0 && currentCriteria) {
+                history.push({
+                    version: 'v1',
+                    month: (camp && camp.intakeMonth) || TODAY_STR.slice(0, 7),
+                    note: 'เกณฑ์เริ่มต้น',
+                    criteria: currentCriteria,
+                    updatedAt: new Date().toISOString()
+                });
+            }
+
+            const products = normalizeStringArray(
+                camp && camp.products !== undefined ? camp.products : (camp && camp.product ? camp.product : [])
+            );
+            const productGroups = normalizeStringArray(
+                camp && camp.productGroups !== undefined ? camp.productGroups : (camp && camp.productGroup ? camp.productGroup : [])
+            );
+            const subProductGroups = normalizeStringArray(
+                camp && camp.subProductGroups !== undefined ? camp.subProductGroups : (camp && camp.subProductGroup ? camp.subProductGroup : [])
+            );
+
+            return {
+                id: (camp && camp.id) || ('CMP-' + Date.now()),
+                intakeMonth: (camp && camp.intakeMonth) || TODAY_STR.slice(0, 7),
+                name: (camp && camp.name) || 'Untitled Campaign',
+                status: (camp && camp.status) || 'Active',
+                owner: (camp && camp.owner) || '',
+                productGroups,
+                subProductGroups,
+                productGroup: productGroups.join(', '),
+                subProductGroup: subProductGroups.join(', '),
+                products,
+                startDate: (camp && camp.startDate) || TODAY_STR,
+                endDate: (camp && camp.endDate) || TODAY_STR,
+                channelStrategy: (camp && camp.channelStrategy) || 'cross_sell',
+                notes: (camp && camp.notes) || '',
+                currentCriteria,
+                criteriaHistory: history,
+                deliverables,
+                createdAt: (camp && camp.createdAt) || Date.now(),
+                updatedAt: (camp && camp.updatedAt) || new Date().toISOString()
+            };
+        }
+
+        function normalizeMeeting(mtg) {
+            return {
+                id: (mtg && mtg.id) || ('MTG-' + Date.now()),
+                title: (mtg && mtg.title) || 'Untitled Meeting',
+                date: (mtg && mtg.date) || TODAY_STR,
+                startTime: (mtg && mtg.startTime) || '10:00',
+                endTime: (mtg && mtg.endTime) || '11:00',
+                channelFocus: (mtg && mtg.channelFocus) || 'Overall',
+                affectedChannels: Array.isArray(mtg && mtg.affectedChannels) ? [...mtg.affectedChannels] : [],
+                selectedProductGroups: normalizeStringArray(mtg && mtg.selectedProductGroups !== undefined ? mtg.selectedProductGroups : []),
+                selectedSubProductGroups: normalizeStringArray(mtg && mtg.selectedSubProductGroups !== undefined ? mtg.selectedSubProductGroups : []),
+                selectedProducts: normalizeStringArray(mtg && mtg.selectedProducts !== undefined ? mtg.selectedProducts : []),
+                productKeywords: (mtg && mtg.productKeywords) || '',
+                impactedCampaignIds: Array.isArray(mtg && mtg.impactedCampaignIds) ? [...mtg.impactedCampaignIds] : [],
+                skipInSchedule: mtg && mtg.skipInSchedule !== undefined ? Boolean(mtg.skipInSchedule) : true,
+                notes: (mtg && mtg.notes) || '',
+                createdAt: (mtg && mtg.createdAt) || Date.now()
+            };
+        }
+
+        function normalizeStateShape(raw) {
+            const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            const src = (raw && typeof raw === 'object') ? raw : base;
+            const tree = normalizeProductTree(src.productTree);
+
+            const campaigns = Array.isArray(src.campaigns) ? src.campaigns.map(normalizeCampaign) : base.campaigns;
+            const meetings = Array.isArray(src.meetings) ? src.meetings.map(normalizeMeeting) : base.meetings;
+
+            if (Array.isArray(src.productCatalog)) {
+                upsertPathIntoTree(tree, '', '', src.productCatalog);
+            }
+            campaigns.forEach(c => {
+                upsertPathIntoTree(tree, c.productGroups[0] || '', c.subProductGroups[0] || '', c.products);
+                const hydrated = hydrateSelectionFromProducts({
+                    groups: c.productGroups,
+                    subGroups: c.subProductGroups,
+                    products: c.products
+                }, tree);
+                c.productGroups = hydrated.groups;
+                c.subProductGroups = hydrated.subGroups;
+                c.productGroup = hydrated.groups.join(', ');
+                c.subProductGroup = hydrated.subGroups.join(', ');
+            });
+            meetings.forEach(m => {
+                upsertPathIntoTree(tree, m.selectedProductGroups[0] || '', m.selectedSubProductGroups[0] || '', m.selectedProducts);
+                const hydrated = hydrateSelectionFromProducts({
+                    groups: m.selectedProductGroups,
+                    subGroups: m.selectedSubProductGroups,
+                    products: m.selectedProducts
+                }, tree);
+                m.selectedProductGroups = hydrated.groups;
+                m.selectedSubProductGroups = hydrated.subGroups;
+            });
+
+            return {
+                ...base,
+                ...src,
+                productTree: tree,
+                productCatalog: flattenProductTreeNames(tree),
+                deliverableCatalog: getDeliverableCatalogFromRaw(src.deliverableCatalog),
+                strategyCatalog: getStrategyCatalogFromRaw(src.strategyCatalog),
+                holidays: Array.isArray(src.holidays) ? src.holidays : base.holidays,
+                busyBlocks: Array.isArray(src.busyBlocks) ? src.busyBlocks : base.busyBlocks,
+                campaigns,
+                meetings,
+                issues: Array.isArray(src.issues) ? src.issues : base.issues
+            };
+        }
+
+        function loadLocalState() {
+            try {
+                const rawV4 = localStorage.getItem(STORAGE_KEY);
+                if (rawV4) {
+                    return normalizeStateShape(JSON.parse(rawV4));
+                }
+                for (const legacyKey of LEGACY_STORAGE_KEYS) {
+                    const legacyRaw = localStorage.getItem(legacyKey);
+                    if (legacyRaw) {
+                        const migrated = normalizeStateShape(JSON.parse(legacyRaw));
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+                        return migrated;
+                    }
+                }
+            } catch (err) {
+                console.error('loadLocalState error:', err);
+            }
+            return normalizeStateShape(DEFAULT_STATE);
+        }
+
+        function saveLocalState() {
+            appState.updatedAt = new Date().toISOString();
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                updateSyncIndicator('Storage error', 'error');
+            }
+        }
+
+        function getSheetWebAppUrl() {
+            return (localStorage.getItem(SYNC_URL_KEY) || '').trim();
+        }
+
+        function isAutoSyncEnabled() {
+            const raw = local
