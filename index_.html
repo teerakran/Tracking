@@ -2141,4 +2141,99 @@
         }
 
         function isAutoSyncEnabled() {
-            const raw = local
+            const raw = localStorage.getItem(AUTO_SYNC_KEY);
+            return raw === null ? true : raw === 'true';
+        }
+
+        function updateSyncIndicator(text, mode = 'local') {
+            const textEl = document.getElementById('syncStatusText');
+            const dotEl = document.getElementById('syncStatusDot');
+            const badgeEl = document.getElementById('syncStatusBadge');
+            if (!textEl || !dotEl || !badgeEl) return;
+
+            textEl.textContent = text;
+            dotEl.className = 'w-2 h-2 rounded-full shrink-0';
+            badgeEl.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors max-w-[205px]';
+
+            if (mode === 'syncing' || mode === 'pending') {
+                dotEl.classList.add('bg-amber-500', 'animate-pulse');
+                badgeEl.classList.add('text-amber-800', 'bg-amber-50', 'border-amber-200');
+            } else if (mode === 'error') {
+                dotEl.classList.add('bg-rose-500');
+                badgeEl.classList.add('text-rose-700', 'bg-rose-50', 'border-rose-200');
+            } else if (mode === 'cloud') {
+                dotEl.classList.add('bg-sky-500');
+                badgeEl.classList.add('text-sky-800', 'bg-sky-50', 'border-sky-200');
+            } else {
+                dotEl.classList.add('bg-emerald-500');
+                badgeEl.classList.add('text-emerald-700', 'bg-emerald-50', 'border-emerald-200');
+            }
+        }
+
+        function commitStateChange() {
+            saveLocalState();
+            updateSyncIndicator('Saved locally', 'local');
+
+            if (!isAutoSyncEnabled() || !getSheetWebAppUrl()) return;
+
+            clearTimeout(syncDebounceTimer);
+            updateSyncIndicator('Pending sync...', 'pending');
+            syncDebounceTimer = setTimeout(() => {
+                pushStateToGoogleSheet(false);
+            }, 2500);
+        }
+
+        async function pushStateToGoogleSheet(notifyUser = false) {
+            const url = getSheetWebAppUrl();
+            if (!url) {
+                if (notifyUser) showToast('กรุณาวาง Google Apps Script Web App URL (/exec) ก่อน', 'warning');
+                return false;
+            }
+            if (isSyncingToSheet) {
+                pendingSyncAfterCurrent = true;
+                return false;
+            }
+
+            isSyncingToSheet = true;
+            pendingSyncAfterCurrent = false;
+            updateSyncIndicator('Syncing...', 'syncing');
+
+            try {
+                const payload = {
+                    updatedAt: appState.updatedAt || new Date().toISOString(),
+                    data: appState
+                };
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+                const json = await res.json();
+                if (!json.ok) throw new Error(json.error || 'Push failed');
+
+                const t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+                updateSyncIndicator(`Synced ${t}`, 'cloud');
+                if (notifyUser) showToast('Push ข้อมูลขึ้น Google Sheet สำเร็จ');
+                return true;
+            } catch (err) {
+                updateSyncIndicator('Sync failed (local saved)', 'error');
+                if (notifyUser) showToast(`Push ไม่สำเร็จ: ${err.message}`, 'error');
+                return false;
+            } finally {
+                isSyncingToSheet = false;
+                if (pendingSyncAfterCurrent) pushStateToGoogleSheet(false);
+            }
+        }
+
+        async function pullStateFromGoogleSheet(notifyUser = false) {
+            const url = getSheetWebAppUrl();
+            if (!url) {
+                if (notifyUser) showToast('กรุณาวาง Google Apps Script Web App URL (/exec) ก่อน', 'warning');
+                return false;
+            }
+
+            updateSyncIndicator('Pulling...', 'syncing');
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                const json = await res.json();
+                if (!json.ok) throw new Error(json.error || 'Pull failed');
