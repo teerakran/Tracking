@@ -2779,18 +2779,19 @@
         }
 
         // =========================================================================
-// 4. MEETING IMPACT DETECTION & BACKWARD WORKING DAY CALCULATOR
+        // 4. MEETING IMPACT DETECTION & BACKWARD WORKING DAY CALCULATOR
         // =========================================================================
         function computeMeetingImpactedCampaigns(mtgObj) {
             const allCamps = (appState.campaigns || []).map(normalizeCampaign);
-            const selectedProds = normalizeProductArray(mtgObj.selectedProducts || []);
-            const kwList = (mtgObj.productKeywords || '')
-                .split(',')
-                .map(s => s.trim().toLowerCase())
-                .filter(Boolean);
+            const selectedGroups = normalizeStringArray(mtgObj.selectedProductGroups || []);
+            const selectedSubs = normalizeStringArray(mtgObj.selectedSubProductGroups || []);
+            const selectedProds = normalizeStringArray(mtgObj.selectedProducts || []);
+            const kwList = (mtgObj.productKeywords || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 
-            const combinedProductTerms = [
-                ...selectedProds.map(p => p.toLowerCase()),
+            const combinedTerms = [
+                ...selectedGroups.map(x => x.toLowerCase()),
+                ...selectedSubs.map(x => x.toLowerCase()),
+                ...selectedProds.map(x => x.toLowerCase()),
                 ...kwList
             ];
 
@@ -2800,28 +2801,28 @@
             }
 
             const results = [];
-
             allCamps.forEach(camp => {
                 const reasons = [];
                 const matchedChannels = [];
 
-                // 1. Check Multi-select Products & Keywords against Campaign Products & Criteria
-                if (combinedProductTerms.length > 0) {
-                    const campProdsLower = (camp.products || []).map(p => p.toLowerCase());
-                    const groupHaystack = `${camp.productGroup} ${camp.subProductGroup}`.toLowerCase();
+                if (combinedTerms.length > 0) {
+                    const campAllOfferLower = [
+                        ...(camp.productGroups || []),
+                        ...(camp.subProductGroups || []),
+                        ...(camp.products || [])
+                    ].map(x => x.toLowerCase());
                     const criteriaHaystack = `${camp.currentCriteria} ${Object.values(camp.deliverables).map(d => d.additionalCriteria).join(' ')}`.toLowerCase();
 
-                    combinedProductTerms.forEach(term => {
-                        const exactOrPartialProd = campProdsLower.some(cp => cp.includes(term) || term.includes(cp));
-                        if (exactOrPartialProd || groupHaystack.includes(term)) {
-                            reasons.push(`Offer Product ตรง "${term}"`);
+                    combinedTerms.forEach(term => {
+                        const hitOffer = campAllOfferLower.some(item => item.includes(term) || term.includes(item));
+                        if (hitOffer) {
+                            reasons.push(`Product Offer ตรง "${term}"`);
                         } else if (criteriaHaystack.includes(term)) {
                             reasons.push(`Lead Criteria มี "${term}"`);
                         }
                     });
                 }
 
-                // 2. Check Affected Channels (1-11)
                 if (channelsToCheck.size > 0) {
                     channelsToCheck.forEach(chKey => {
                         if (camp.deliverables[chKey] && camp.deliverables[chKey].enabled) {
@@ -3099,6 +3100,8 @@
         function resetCampaignFilters() {
             document.getElementById('campaignSearchInput').value = '';
             document.getElementById('campaignIntakeMonthFilter').value = 'ALL';
+            const pgEl = document.getElementById('campaignProductGroupFilter');
+            if (pgEl) pgEl.value = 'ALL';
             document.getElementById('campaignStatusFilter').value = 'ALL';
             document.getElementById('campaignDeliverableFilter').value = 'ALL';
             renderCampaignHub();
@@ -3117,6 +3120,15 @@
                 if ([...monthSelect.options].some(o => o.value === prev)) monthSelect.value = prev;
             }
 
+            const pgSelect = document.getElementById('campaignProductGroupFilter');
+            if (pgSelect) {
+                const prevPG = pgSelect.value;
+                const treeGroups = getProductTree().map(g => g.name);
+                pgSelect.innerHTML = '<option value="ALL">ทุก Product Group</option>' +
+                    treeGroups.map(gName => `<option value="${escapeHTML(gName)}">📦 ${escapeHTML(gName)}</option>`).join('');
+                if ([...pgSelect.options].some(o => o.value === prevPG)) pgSelect.value = prevPG;
+            }
+
             const delivSelect = document.getElementById('campaignDeliverableFilter');
             const catalog = getDeliverableCatalog();
             if (delivSelect) {
@@ -3128,13 +3140,17 @@
 
             const search = (document.getElementById('campaignSearchInput')?.value || '').trim().toLowerCase();
             const monthFilter = monthSelect?.value || 'ALL';
+            const pgFilter = pgSelect?.value || 'ALL';
             const statusFilter = document.getElementById('campaignStatusFilter')?.value || 'ALL';
             const delivFilter = delivSelect?.value || 'ALL';
 
             const clearBtn = document.getElementById('clearCampFilterBtn');
             if (clearBtn) {
-                if (search || monthFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL') clearBtn.classList.remove('hidden');
-                else clearBtn.classList.add('hidden');
+                if (search || monthFilter !== 'ALL' || pgFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL') {
+                    clearBtn.classList.remove('hidden');
+                } else {
+                    clearBtn.classList.add('hidden');
+                }
             }
 
             const allCamps = (appState.campaigns || []).map(normalizeCampaign);
@@ -3153,12 +3169,17 @@
 
             const filtered = allCamps.filter(camp => {
                 const matchMonth = monthFilter === 'ALL' || camp.intakeMonth === monthFilter;
+                const matchPG = pgFilter === 'ALL' || (camp.productGroups || []).some(g => g.toLowerCase() === pgFilter.toLowerCase());
                 const matchStatus = statusFilter === 'ALL' || camp.status === statusFilter;
                 const matchDeliv = delivFilter === 'ALL' || (camp.deliverables[delivFilter] && camp.deliverables[delivFilter].enabled);
-                const prodsText = (camp.products || []).join(' ');
-                const haystack = `${camp.id} ${camp.name} ${camp.owner} ${camp.productGroup} ${camp.subProductGroup} ${prodsText} ${camp.currentCriteria}`.toLowerCase();
+                const prodsText = [
+                    ...(camp.productGroups || []),
+                    ...(camp.subProductGroups || []),
+                    ...(camp.products || [])
+                ].join(' ');
+                const haystack = `${camp.id} ${camp.name} ${camp.owner} ${prodsText} ${camp.currentCriteria}`.toLowerCase();
                 const matchSearch = !search || haystack.includes(search);
-                return matchMonth && matchStatus && matchDeliv && matchSearch;
+                return matchMonth && matchPG && matchStatus && matchDeliv && matchSearch;
             });
 
             const activeCount = allCamps.filter(c => c.status === 'Active' || c.status === 'Extended').length;
@@ -3196,10 +3217,6 @@
                 const latestRev = revCount ? camp.criteriaHistory[revCount - 1] : null;
                 const linkedMtgs = campMeetingsMap[camp.id] || [];
 
-                const prodChips = (camp.products || []).length > 0
-                    ? camp.products.map(p => `<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white font-semibold text-[10px]">${escapeHTML(p)}</span>`).join(' ')
-                    : `<span class="text-emerald-800">-</span>`;
-
                 return `
                     <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
                         <!-- Campaign Header -->
@@ -3214,12 +3231,9 @@
                                     ${camp.owner ? `<span class="text-xs text-jira-muted">• MKT: <strong>${escapeHTML(camp.owner)}</strong></span>` : ''}
                                 </div>
                                 <h3 class="text-base font-bold text-jira-text">${escapeHTML(camp.name)}</h3>
-                                <!-- Product Offer Hierarchy Breadcrumb & Multi-select Chips -->
+                                <!-- Product Offer 3-Level Hierarchy Breadcrumbs -->
                                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                                    <span class="font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-flex items-center flex-wrap gap-1">
-                                        <span>📦 ${escapeHTML(camp.productGroup || '-')} › ${escapeHTML(camp.subProductGroup || '-')} ›</span>
-                                        ${prodChips}
-                                    </span>
+                                    ${formatCampaignProductHierarchyHTML(camp)}
                                     ${linkedMtgs.length > 0 ? `
                                         <span class="font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded">
                                             ⚠️ กระทบจาก ${linkedMtgs.length} Meeting
@@ -3346,8 +3360,7 @@
                 `;
             }).join('');
         }
-
-        function getCampaignStatusBadgeHTML(status) {
+function getCampaignStatusBadgeHTML(status) {
             const map = {
                 'Planning':  'bg-slate-200 text-slate-800',
                 'Active':    'bg-emerald-100 text-emerald-800',
@@ -3419,35 +3432,19 @@
         }
 
         function refreshCampaignProductPicker() {
-            renderProductMultiSelectUI({
-                containerId: 'campProductMultiPicker',
-                selectedProducts: tempCampaignProducts,
+            renderCascadingProductPicker({
+                containerId: 'campCascadingProductPicker',
+                selection: tempCampaignSelection,
                 searchQuery: tempCampaignProductSearch,
-                onToggleProduct: (prod, checked) => {
-                    if (checked && !tempCampaignProducts.some(p => p.toLowerCase() === prod.toLowerCase())) {
-                        tempCampaignProducts.push(prod);
-                    } else if (!checked) {
-                        tempCampaignProducts = tempCampaignProducts.filter(p => p.toLowerCase() !== prod.toLowerCase());
-                    }
-                    refreshCampaignProductPicker();
-                },
-                onRemoveProduct: prod => {
-                    tempCampaignProducts = tempCampaignProducts.filter(p => p.toLowerCase() !== prod.toLowerCase());
+                onChangeSelection: nextSel => {
+                    tempCampaignSelection = nextSel;
                     refreshCampaignProductPicker();
                 },
                 onSearchChange: q => {
                     tempCampaignProductSearch = q;
                     refreshCampaignProductPicker();
                 },
-                onAddNewProduct: newName => {
-                    ensureProductsInCatalog([newName]);
-                    if (!tempCampaignProducts.some(p => p.toLowerCase() === newName.toLowerCase())) {
-                        tempCampaignProducts.push(newName);
-                    }
-                    tempCampaignProductSearch = '';
-                    refreshCampaignProductPicker();
-                    showToast(`เพิ่ม Product "${newName}" เข้าระบบแล้ว`);
-                }
+                allowQuickAdd: true
             });
         }
 
@@ -3473,9 +3470,13 @@
                 document.getElementById('campStartDate').value = camp.startDate;
                 document.getElementById('campEndDate').value = camp.endDate;
                 document.getElementById('campOwner').value = camp.owner;
-                document.getElementById('campProductGroup').value = camp.productGroup;
-                document.getElementById('campSubProductGroup').value = camp.subProductGroup;
-                tempCampaignProducts = [...camp.products];
+
+                tempCampaignSelection = hydrateSelectionFromProducts({
+                    groups: camp.productGroups,
+                    subGroups: camp.subProductGroups,
+                    products: camp.products
+                });
+
                 strategySelect.value = camp.channelStrategy;
                 document.getElementById('campCurrentCriteria').value = camp.currentCriteria;
                 document.getElementById('campCriteriaMonth').value = TODAY_STR.slice(0, 7);
@@ -3497,7 +3498,7 @@
                 document.getElementById('campEndDate').value = '2026-12-31';
                 document.getElementById('campCriteriaMonth').value = TODAY_STR.slice(0, 7);
 
-                tempCampaignProducts = [];
+                tempCampaignSelection = { groups: [], subGroups: [], products: [] };
                 tempCampaignDeliverables = normalizeCampaign({}).deliverables;
                 tempCampaignCriteriaHistory = [];
                 deleteBtn.classList.add('hidden');
@@ -3647,7 +3648,8 @@
             renderModalCriteriaHistory();
             showToast(`บันทึก Revision v${tempCampaignCriteriaHistory.length} แล้ว`);
         }
-function saveCampaign(e) {
+
+        function saveCampaign(e) {
             e.preventDefault();
             const editId = document.getElementById('editCampaignId').value;
             const intakeMonth = document.getElementById('campIntakeMonth').value || TODAY_STR.slice(0, 7);
@@ -3656,16 +3658,18 @@ function saveCampaign(e) {
             const startDate = document.getElementById('campStartDate').value;
             const endDate = document.getElementById('campEndDate').value;
             const owner = document.getElementById('campOwner').value.trim();
-            const productGroup = document.getElementById('campProductGroup').value.trim();
-            const subProductGroup = document.getElementById('campSubProductGroup').value.trim();
-            const products = normalizeProductArray(tempCampaignProducts);
+
+            const productGroups = normalizeStringArray(tempCampaignSelection.groups);
+            const subProductGroups = normalizeStringArray(tempCampaignSelection.subGroups);
+            const products = normalizeStringArray(tempCampaignSelection.products);
+
             const channelStrategy = document.getElementById('campChannelStrategy').value;
             const currentCriteria = document.getElementById('campCurrentCriteria').value.trim();
             const criteriaMonth = document.getElementById('campCriteriaMonth').value || intakeMonth;
             const criteriaNote = document.getElementById('campCriteriaNote').value.trim();
             const notes = document.getElementById('campNotes').value.trim();
 
-            ensureProductsInCatalog(products);
+            appState.productCatalog = flattenProductTreeNames(getProductTree());
             appendCriteriaRevisionIfNeeded(currentCriteria, criteriaMonth, criteriaNote, false);
             const cleanDeliverables = normalizeCampaign({ deliverables: tempCampaignDeliverables }).deliverables;
 
@@ -3680,8 +3684,10 @@ function saveCampaign(e) {
                         startDate,
                         endDate,
                         owner,
-                        productGroup,
-                        subProductGroup,
+                        productGroups,
+                        subProductGroups,
+                        productGroup: productGroups.join(', '),
+                        subProductGroup: subProductGroups.join(', '),
                         products,
                         channelStrategy,
                         currentCriteria,
@@ -3703,8 +3709,10 @@ function saveCampaign(e) {
                     startDate,
                     endDate,
                     owner,
-                    productGroup,
-                    subProductGroup,
+                    productGroups,
+                    subProductGroups,
+                    productGroup: productGroups.join(', '),
+                    subProductGroup: subProductGroups.join(', '),
                     products,
                     channelStrategy,
                     currentCriteria,
@@ -3792,8 +3800,7 @@ function saveCampaign(e) {
             openDeliverableCatalogModal();
             showToast('คืนค่าชื่อเริ่มต้นแล้ว');
         }
-
-        // =========================================================================
+// =========================================================================
         // 7. MEETINGS & IMPACT HUB + MODAL
         // =========================================================================
         function renderMeetingsHub() {
@@ -3816,7 +3823,11 @@ function saveCampaign(e) {
                 const matchSkip = skipFilter === 'ALL' || (skipFilter === 'SKIP_ONLY' && mtg.skipInSchedule) || (skipFilter === 'NO_SKIP' && !mtg.skipInSchedule);
                 const impacted = computeMeetingImpactedCampaigns(mtg);
                 const impactedNames = impacted.map(i => `${i.campaign.id} ${i.campaign.name}`).join(' ');
-                const prodsText = (mtg.selectedProducts || []).join(' ');
+                const prodsText = [
+                    ...(mtg.selectedProductGroups || []),
+                    ...(mtg.selectedSubProductGroups || []),
+                    ...(mtg.selectedProducts || [])
+                ].join(' ');
                 const haystack = `${mtg.id} ${mtg.title} ${prodsText} ${mtg.productKeywords} ${mtg.notes} ${impactedNames}`.toLowerCase();
                 return matchCh && matchSkip && (!search || haystack.includes(search));
             });
@@ -3838,6 +3849,12 @@ function saveCampaign(e) {
                 ];
                 const uniqueChannels = [...new Set(allChannelsDisplay)];
 
+                const mtgOfferTags = [
+                    ...(mtg.selectedProductGroups || []).map(g => `Group: ${g}`),
+                    ...(mtg.selectedSubProductGroups || []).map(s => `Sub: ${s}`),
+                    ...(mtg.selectedProducts || [])
+                ];
+
                 return `
                     <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
                         <div class="px-5 py-4 bg-amber-50/50 border-b border-jira-border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -3855,7 +3872,7 @@ function saveCampaign(e) {
                                 </div>
                                 <h3 class="text-base font-bold text-jira-text">${escapeHTML(mtg.title)}</h3>
                                 <div class="flex flex-wrap items-center gap-2 text-xs text-jira-subtext">
-                                    ${(mtg.selectedProducts || []).length > 0 ? `<span>📦 Products: <strong>${escapeHTML(mtg.selectedProducts.join(', '))}</strong></span>` : ''}
+                                    ${mtgOfferTags.length > 0 ? `<span>📦 Product Offer: <strong>${escapeHTML(mtgOfferTags.join(', '))}</strong></span>` : ''}
                                     ${mtg.productKeywords ? `<span>🔍 Keywords: <strong>${escapeHTML(mtg.productKeywords)}</strong></span>` : ''}
                                     ${uniqueChannels.length > 0 ? `<span>📡 ช่องทางที่ระบุ: <strong>${escapeHTML(uniqueChannels.map(getDeliverableLabel).join(', '))}</strong></span>` : ''}
                                 </div>
@@ -3884,7 +3901,7 @@ function saveCampaign(e) {
                                                     ${getCampaignStatusBadgeHTML(imp.campaign.status)}
                                                 </div>
                                                 <div class="text-[11px] text-jira-subtext">
-                                                    Products: <strong>${escapeHTML((imp.campaign.products || []).join(', ') || imp.campaign.subProductGroup || imp.campaign.productGroup || '-')}</strong>
+                                                    Products: <strong>${escapeHTML((imp.campaign.products || []).join(', ') || (imp.campaign.subProductGroups || []).join(', ') || (imp.campaign.productGroups || []).join(', ') || '-')}</strong>
                                                 </div>
                                                 <div class="text-[11px] font-semibold text-amber-900">
                                                     สาเหตุที่กระทบ: ${escapeHTML(imp.reasons.join(' • '))}
@@ -3901,21 +3918,12 @@ function saveCampaign(e) {
         }
 
         function refreshMeetingProductPicker() {
-            renderProductMultiSelectUI({
-                containerId: 'mtgProductMultiPicker',
-                selectedProducts: tempMeetingSelectedProducts,
+            renderCascadingProductPicker({
+                containerId: 'mtgCascadingProductPicker',
+                selection: tempMeetingSelection,
                 searchQuery: tempMeetingProductSearch,
-                onToggleProduct: (prod, checked) => {
-                    if (checked && !tempMeetingSelectedProducts.some(p => p.toLowerCase() === prod.toLowerCase())) {
-                        tempMeetingSelectedProducts.push(prod);
-                    } else if (!checked) {
-                        tempMeetingSelectedProducts = tempMeetingSelectedProducts.filter(p => p.toLowerCase() !== prod.toLowerCase());
-                    }
-                    refreshMeetingProductPicker();
-                    previewMeetingAutoImpact();
-                },
-                onRemoveProduct: prod => {
-                    tempMeetingSelectedProducts = tempMeetingSelectedProducts.filter(p => p.toLowerCase() !== prod.toLowerCase());
+                onChangeSelection: nextSel => {
+                    tempMeetingSelection = nextSel;
                     refreshMeetingProductPicker();
                     previewMeetingAutoImpact();
                 },
@@ -3923,16 +3931,7 @@ function saveCampaign(e) {
                     tempMeetingProductSearch = q;
                     refreshMeetingProductPicker();
                 },
-                onAddNewProduct: newName => {
-                    ensureProductsInCatalog([newName]);
-                    if (!tempMeetingSelectedProducts.some(p => p.toLowerCase() === newName.toLowerCase())) {
-                        tempMeetingSelectedProducts.push(newName);
-                    }
-                    tempMeetingProductSearch = '';
-                    refreshMeetingProductPicker();
-                    previewMeetingAutoImpact();
-                    showToast(`เพิ่ม Product "${newName}" เข้าระบบแล้ว`);
-                }
+                allowQuickAdd: true
             });
         }
 
@@ -3960,7 +3959,13 @@ function saveCampaign(e) {
                 document.getElementById('mtgStartTime').value = mtg.startTime;
                 document.getElementById('mtgEndTime').value = mtg.endTime;
                 chSelect.value = mtg.channelFocus;
-                tempMeetingSelectedProducts = [...mtg.selectedProducts];
+
+                tempMeetingSelection = hydrateSelectionFromProducts({
+                    groups: mtg.selectedProductGroups,
+                    subGroups: mtg.selectedSubProductGroups,
+                    products: mtg.selectedProducts
+                });
+
                 document.getElementById('mtgProductKeywords').value = mtg.productKeywords;
                 document.getElementById('mtgSkipInSchedule').checked = mtg.skipInSchedule;
                 document.getElementById('mtgNotes').value = mtg.notes;
@@ -3980,7 +3985,7 @@ function saveCampaign(e) {
                 chSelect.value = 'Overall';
                 document.getElementById('mtgSkipInSchedule').checked = true;
 
-                tempMeetingSelectedProducts = [];
+                tempMeetingSelection = { groups: [], subGroups: [], products: [] };
                 tempMeetingImpactedIds = [];
                 tempMeetingAffectedChannels = [];
                 deleteBtn.classList.add('hidden');
@@ -4032,7 +4037,9 @@ function saveCampaign(e) {
             const draftMtg = {
                 channelFocus: document.getElementById('mtgChannelFocus')?.value || 'Overall',
                 affectedChannels: tempMeetingAffectedChannels,
-                selectedProducts: tempMeetingSelectedProducts,
+                selectedProductGroups: tempMeetingSelection.groups,
+                selectedSubProductGroups: tempMeetingSelection.subGroups,
+                selectedProducts: tempMeetingSelection.products,
                 productKeywords: document.getElementById('mtgProductKeywords')?.value || '',
                 impactedCampaignIds: tempMeetingImpactedIds
             };
@@ -4059,7 +4066,7 @@ function saveCampaign(e) {
                             <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleMeetingManualCampaign('${camp.id}', this.checked)" class="mt-0.5 rounded text-jira-blue">
                             <div class="min-w-0">
                                 <div class="text-xs font-bold text-jira-text truncate">${camp.id}: ${escapeHTML(camp.name)}</div>
-                                <div class="text-[11px] text-jira-subtext">Products: ${escapeHTML((camp.products || []).join(', ') || camp.subProductGroup || camp.productGroup || '-')}</div>
+                                <div class="text-[11px] text-jira-subtext">Products: ${escapeHTML((camp.products || []).join(', ') || (camp.subProductGroups || []).join(', ') || (camp.productGroups || []).join(', ') || '-')}</div>
                                 ${matchInfo ? `<div class="text-[11px] font-semibold text-amber-800 mt-0.5">⚡ ${escapeHTML(matchInfo.reasons.join(' • '))}</div>` : ''}
                             </div>
                         </div>
@@ -4076,12 +4083,16 @@ function saveCampaign(e) {
             const startTime = document.getElementById('mtgStartTime').value;
             const endTime = document.getElementById('mtgEndTime').value;
             const channelFocus = document.getElementById('mtgChannelFocus').value;
-            const selectedProducts = normalizeProductArray(tempMeetingSelectedProducts);
+
+            const selectedProductGroups = normalizeStringArray(tempMeetingSelection.groups);
+            const selectedSubProductGroups = normalizeStringArray(tempMeetingSelection.subGroups);
+            const selectedProducts = normalizeStringArray(tempMeetingSelection.products);
+
             const productKeywords = document.getElementById('mtgProductKeywords').value.trim();
             const skipInSchedule = document.getElementById('mtgSkipInSchedule').checked;
             const notes = document.getElementById('mtgNotes').value.trim();
 
-            ensureProductsInCatalog(selectedProducts);
+            appState.productCatalog = flattenProductTreeNames(getProductTree());
 
             const payload = {
                 title,
@@ -4090,6 +4101,8 @@ function saveCampaign(e) {
                 endTime,
                 channelFocus,
                 affectedChannels: [...tempMeetingAffectedChannels],
+                selectedProductGroups,
+                selectedSubProductGroups,
                 selectedProducts,
                 productKeywords,
                 impactedCampaignIds: [...tempMeetingImpactedIds],
@@ -4251,8 +4264,7 @@ function saveCampaign(e) {
                 renderBoard();
             }
         }
-
-        // =========================================================================
+// =========================================================================
         // 9. CALENDAR VIEW (24-HOUR TIMELINE, FIXED RATIOS & SPANNING TIME BLOCKS)
         // =========================================================================
         const CAL_HOUR_HEIGHT = 56; // 56px ต่อชั่วโมง => 24 ชม. = 1,344px
@@ -4582,7 +4594,7 @@ function saveCampaign(e) {
         }
 
         // -------------------- MONTH VIEW (FIXED 7 EQUAL COLUMNS) --------------------
-function renderMonthlyCalendar(anchorDate, visibleItems) {
+        function renderMonthlyCalendar(anchorDate, visibleItems) {
             const year = anchorDate.getFullYear();
             const month = anchorDate.getMonth();
             const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -4671,8 +4683,7 @@ function renderMonthlyCalendar(anchorDate, visibleItems) {
             html += `</div>`;
             document.getElementById('calendarMainContainer').innerHTML = html;
         }
-
-        // -------------------- WEEK VIEW (FULL 24 HOURS + FIXED 7 COLUMNS) --------------------
+// -------------------- WEEK VIEW (FULL 24 HOURS + FIXED 7 COLUMNS) --------------------
         function renderWeeklyCalendar(anchorDate, visibleItems) {
             const offset = (anchorDate.getDay() + 6) % 7;
             const weekStart = new Date(anchorDate);
@@ -5051,8 +5062,7 @@ function renderMonthlyCalendar(anchorDate, visibleItems) {
                 </div>`;
             }).join('');
         }
-
-        // =========================================================================
+// =========================================================================
         // 11. TASK MODAL, BUSY BLOCKS, BACKUP & HELPERS
         // =========================================================================
         function setModalTrack(track) {
