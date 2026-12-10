@@ -94,6 +94,10 @@
                         <i data-lucide="kanban" class="w-4 h-4"></i>
                         <span>Active Sprint</span>
                     </button>
+                    <button type="button" onclick="switchView('campaigns')" id="tab-campaigns" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="megaphone" class="w-4 h-4"></i>
+                        <span>Campaign Hub</span>
+                    </button>
                     <button type="button" onclick="switchView('calendar')" id="tab-calendar" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <span>Calendar</span>
@@ -188,6 +192,9 @@
                 <div class="flex items-center gap-1 shrink-0">
                     <button type="button" onclick="switchView('board')" id="m-tab-board" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="kanban" class="w-3.5 h-3.5"></i> Sprint
+                    </button>
+                    <button type="button" onclick="switchView('campaigns')" id="m-tab-campaigns" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Campaigns
                     </button>
                     <button type="button" onclick="switchView('calendar')" id="m-tab-calendar" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
@@ -317,6 +324,72 @@
                         <div id="col-Done" data-status="Done" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event, 'Done')" class="kanban-col space-y-2.5 rounded-lg transition-colors"></div>
                     </div>
                 </div>
+            </section>
+
+            <!-- VIEW 1.5: MKT CAMPAIGN HUB (MONTHLY REQUIREMENT INTAKE + 11 DELIVERABLES + CRITERIA REVISIONS) -->
+            <section id="view-campaigns" class="view-section hidden space-y-5">
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-jira-border shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="font-bold text-base sm:text-lg text-jira-text flex items-center gap-2">
+                                <i data-lucide="megaphone" class="w-5 h-5 text-jira-blue"></i>
+                                <span>MKT Campaign Hub & Monthly Requirement Intake</span>
+                            </h2>
+                            <span id="campaignTotalBadge" class="text-xs font-bold bg-blue-50 text-jira-blue px-2.5 py-0.5 rounded-full border border-blue-200">0 Campaigns</span>
+                        </div>
+                        <p class="text-xs text-jira-subtext mt-1">
+                            จัดการ Campaign รายเดือน กำหนดช่วงวันเริ่ม–สิ้นสุด เลือกงาน/ไฟล์ที่ขอ (1–11 รายการ) พร้อมกรอก Detail รายข้อ และบันทึกประวัติการแก้ Criteria รายเดือน
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <label for="campaignIntakeMonthFilter" class="text-xs font-semibold text-jira-subtext">รอบรับโจทย์:</label>
+                            <select id="campaignIntakeMonthFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
+                                <option value="ALL">ทุกรอบเดือน (All Months)</option>
+                            </select>
+                        </div>
+
+                        <select id="campaignStatusFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกสถานะ</option>
+                            <option value="Active">🟢 Active</option>
+                            <option value="Draft">⚪ Draft</option>
+                            <option value="On Hold">🟡 On Hold</option>
+                            <option value="Completed">🔵 Completed</option>
+                        </select>
+
+                        <button type="button" onclick="openCampaignModal()" class="bg-jira-blue hover:bg-jira-blueHover text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>สร้าง Campaign ใหม่</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Summary Strip for Campaigns -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">ACTIVE CAMPAIGNS</div>
+                        <div id="camp-stat-active" class="text-2xl font-bold text-jira-blue mt-1">0</div>
+                        <div id="camp-stat-active-sub" class="text-xs text-jira-muted mt-0.5">รอบรับโจทย์ปัจจุบัน</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">SELECTED DELIVERABLES (1–11)</div>
+                        <div id="camp-stat-items" class="text-2xl font-bold text-jira-text mt-1">0 รายการ</div>
+                        <div id="camp-stat-items-sub" class="text-xs text-jira-muted mt-0.5">เสร็จสิ้นแล้ว 0 รายการ</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">CRITERIA REVISIONS</div>
+                        <div id="camp-stat-revisions" class="text-2xl font-bold text-purple-700 mt-1">0 เวอร์ชัน</div>
+                        <div class="text-xs text-jira-muted mt-0.5">บันทึกการปรับเกณฑ์รายเดือน</div>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">CUSTOM SLOTS (#10–#11)</div>
+                        <div id="camp-stat-custom-labels" class="text-xs font-semibold text-jira-text mt-1.5 leading-relaxed"></div>
+                    </div>
+                </div>
+
+                <!-- Campaigns List Container -->
+                <div id="campaignsListContainer" class="space-y-4"></div>
             </section>
 
             <!-- VIEW 2: MULTI-VIEW CALENDAR (MONTH / WEEK / DAY) -->
@@ -550,6 +623,15 @@
                         <span id="monthly-log-count" class="text-xs font-semibold text-jira-subtext">0 รายการ</span>
                     </div>
                     <div id="monthly-log-list" class="divide-y divide-slate-100"></div>
+                </div>
+
+                <!-- Monthly MKT Campaign Summary -->
+                <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-50 border-b border-jira-border flex items-center justify-between">
+                        <h3 class="font-bold text-sm text-jira-text">สรุป MKT Campaigns & Deliverables ในเดือนที่เลือก</h3>
+                        <span id="monthly-camp-count" class="text-xs font-semibold text-jira-subtext">0 Campaigns</span>
+                    </div>
+                    <div id="monthly-camp-list" class="divide-y divide-slate-100"></div>
                 </div>
             </section>
 
@@ -789,6 +871,162 @@
         </div>
     </div>
 
+    <!-- MODAL 2.5: MKT CAMPAIGN + 11 DELIVERABLES + CRITERIA REVISION MODAL -->
+    <div id="campaignModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-4xl overflow-hidden my-8">
+            <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50/80">
+                <div class="flex items-center gap-2.5">
+                    <span id="modalCampaignCodeBadge" class="px-2.5 py-1 text-xs font-bold bg-blue-100 text-jira-blue rounded-md">CMP-NEW</span>
+                    <h3 id="campaignModalTitle" class="font-bold text-base text-jira-text">สร้าง Campaign ใหม่</h3>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" id="deleteCampaignBtn" onclick="deleteCurrentCampaign()" class="hidden p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="ลบ Campaign นี้">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="closeCampaignModal()" class="p-2 text-jira-subtext hover:bg-slate-200/70 rounded-lg transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <form id="campaignForm" onsubmit="saveCampaign(event)" class="p-6 space-y-5 max-h-[84vh] overflow-y-auto">
+                <input type="hidden" id="editCampaignId">
+
+                <!-- Basic Campaign Info -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">รอบเดือนรับโจทย์ (Intake Month) *</label>
+                        <input type="month" id="campIntakeMonth" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ชื่อ Campaign *</label>
+                        <input type="text" id="campName" required placeholder="เช่น แคมเปญกระตุ้นยอดใช้งาน Q4 / Year-End Bonus Campaign"
+                            class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-jira-blue/20 focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">สถานะ Campaign</label>
+                        <select id="campStatus" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="Active">🟢 Active</option>
+                            <option value="Draft">⚪ Draft</option>
+                            <option value="On Hold">🟡 On Hold</option>
+                            <option value="Completed">🔵 Completed</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Campaign Start / End Date & Owner -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-blue-50/40 p-3.5 rounded-xl border border-blue-100">
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">วันเริ่ม Campaign (Start Date) *</label>
+                        <input type="date" id="campStartDate" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">วันสิ้นสุด Campaign (End Date) *</label>
+                        <input type="date" id="campEndDate" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ผู้รับผิดชอบ / ผู้ขอ (MKT / Owner)</label>
+                        <input type="text" id="campOwner" placeholder="เช่น MKT Team A / ชื่อผู้รับผิดชอบ"
+                            class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">หมายเหตุภาพรวม Campaign</label>
+                    <textarea id="campNotes" rows="2" placeholder="บริบทแคมเปญ เงื่อนไขพิเศษ หรือจุดที่ต้องระวัง..."
+                        class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-jira-blue/20 focus:border-jira-blue"></textarea>
+                </div>
+
+                <!-- Criteria & Monthly Revision History Section -->
+                <div class="bg-purple-50/50 p-4 rounded-xl border border-purple-200/80 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs font-bold text-purple-900 uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="git-branch" class="w-4 h-4 text-purple-700"></i>
+                                <span>Criteria ปัจจุบัน & ประวัติการปรับเกณฑ์รายเดือน (Revision History)</span>
+                            </h4>
+                            <p class="text-[11px] text-purple-800/80 mt-0.5">
+                                เมื่อขึ้นเดือนใหม่แล้วมีการแก้ Criteria จะบันทึกเพิ่มเป็นเวอร์ชันใหม่ (v1, v2...) เก็บประวัติไว้ดูย้อนหลังโดยไม่ทับของเดิม
+                            </p>
+                        </div>
+                        <span id="modalRevisionCountBadge" class="text-xs font-bold bg-purple-100 text-purple-800 px-2.5 py-0.5 rounded-full">0 Revisions</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-purple-900 mb-1">เดือนที่ปรับ Criteria</label>
+                            <input type="month" id="campCriteriaMonth" class="w-full text-xs bg-white border border-purple-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-purple-600">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-[11px] font-bold text-purple-900 mb-1">เหตุผล / สรุปสิ่งที่ปรับในรอบนี้</label>
+                            <input type="text" id="campCriteriaNote" placeholder="เช่น ปรับเกณฑ์ยอดใช้จ่ายขั้นต่ำ หรือขยายกลุ่มเป้าหมายเพิ่มในเดือนถัดไป"
+                                class="w-full text-xs bg-white border border-purple-200 rounded-lg px-3 py-1.5 focus:outline-none focus:border-purple-600">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-bold text-purple-900 mb-1">เงื่อนไข / Criteria ของรอบนี้ *</label>
+                        <textarea id="campCurrentCriteria" rows="3" placeholder="ระบุเงื่อนไขคัดกรองกลุ่มเป้าหมาย กติกาแคมเปญ หรือเกณฑ์การคำนวณ..."
+                            class="w-full text-xs sm:text-sm bg-white border border-purple-200 rounded-lg px-3.5 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <button type="button" onclick="recordManualCriteriaRevision()" class="text-xs font-semibold bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                            <span>บันทึกเป็น Revision ใหม่ทันที</span>
+                        </button>
+                        <span class="text-[11px] text-purple-800">หมายเหตุ: หากแก้ไข Criteria แล้วกดบันทึก Campaign ระบบจะเพิ่ม Revision ให้อัตโนมัติเมื่อข้อความเปลี่ยน</span>
+                    </div>
+
+                    <!-- Revision Timeline inside Modal -->
+                    <div id="modalCriteriaHistoryList" class="space-y-2 max-h-44 overflow-y-auto pt-1"></div>
+                </div>
+
+                <!-- 11 Deliverable / Action Types + Editable Labels for #10 and #11 + Per-Item Detail -->
+                <div class="bg-slate-50/90 p-4 rounded-xl border border-slate-200/90 space-y-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-xs font-bold text-jira-text uppercase tracking-wider flex items-center gap-1.5">
+                                <i data-lucide="check-square" class="w-4 h-4 text-jira-blue"></i>
+                                <span>รายการส่งออก / งานที่ Request (เลือกได้ 1–11 อย่าง พร้อมใส่ Detail เฉพาะข้อ)</span>
+                            </h4>
+                            <p class="text-[11px] text-jira-subtext mt-0.5">
+                                ติ๊กเลือกได้หลายรายการตามที่ MKT ขอ และกรอก Detail / เงื่อนไข / วันส่งมอบ แยกในแต่ละข้อที่เลือก
+                            </p>
+                        </div>
+                        <span id="modalSelectedDeliverablesCount" class="text-xs font-bold bg-blue-100 text-jira-blue px-2.5 py-0.5 rounded-full">เลือกแล้ว 0/11</span>
+                    </div>
+
+                    <!-- Customizable Labels for Slot #10 and Slot #11 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-amber-50/70 p-3 rounded-xl border border-amber-200/80">
+                        <div>
+                            <label class="block text-[11px] font-bold text-amber-900 mb-1">ตั้งชื่อรายการที่ 10 (แก้ไขได้ตลอด)</label>
+                            <input type="text" id="customSlot10Label" oninput="syncCustomSlotLabelsPreview()" placeholder="Item 10 (ว่าง/ตั้งชื่อเพิ่ม)"
+                                class="w-full text-xs bg-white border border-amber-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-jira-blue">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-amber-900 mb-1">ตั้งชื่อรายการที่ 11 (แก้ไขได้ตลอด)</label>
+                            <input type="text" id="customSlot11Label" oninput="syncCustomSlotLabelsPreview()" placeholder="Item 11 (ว่าง/ตั้งชื่อเพิ่ม)"
+                                class="w-full text-xs bg-white border border-amber-300 rounded-lg px-3 py-1.5 focus:outline-none focus:border-jira-blue">
+                        </div>
+                    </div>
+
+                    <!-- 11 Deliverable Slots Grid -->
+                    <div id="deliverablesEditorGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+                </div>
+
+                <div class="pt-3 border-t border-jira-border flex justify-end gap-2.5">
+                    <button type="button" onclick="closeCampaignModal()" class="px-4 py-2 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg transition-colors">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-jira-blue hover:bg-jira-blueHover text-white rounded-lg shadow-xs transition-colors">
+                        บันทึก Campaign
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- MODAL 3: GOOGLE SHEET SYNC & AUTO-SYNC SETTINGS MODAL -->
     <div id="syncModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-lg overflow-hidden">
@@ -868,6 +1106,23 @@
         const AUTO_SYNC_KEY = 'personal_jira_auto_sync_v1';
         const TODAY_STR = '2026-12-10'; // Thursday, Dec 10, 2026
 
+        const DEFAULT_CUSTOM_SLOT_10 = 'Item 10 (ว่าง/ตั้งชื่อเพิ่ม)';
+        const DEFAULT_CUSTOM_SLOT_11 = 'Item 11 (ว่าง/ตั้งชื่อเพิ่ม)';
+
+        const BASE_DELIVERABLE_SLOTS = [
+            { slot: 1,  key: 'sms',          defaultLabel: 'SMS',          icon: 'message-square' },
+            { slot: 2,  key: 'lead_call',    defaultLabel: 'Lead Call',    icon: 'phone-call' },
+            { slot: 3,  key: 'account_plan', defaultLabel: 'Account Plan', icon: 'briefcase' },
+            { slot: 4,  key: 'pm_card',      defaultLabel: 'PM Card',      icon: 'credit-card' },
+            { slot: 5,  key: 'pm_push',      defaultLabel: 'PM-Push',      icon: 'bell-ring' },
+            { slot: 6,  key: 'data',         defaultLabel: 'Data',         icon: 'database' },
+            { slot: 7,  key: 'tracking',     defaultLabel: 'Tracking',     icon: 'activity' },
+            { slot: 8,  key: 'fulfillment',  defaultLabel: 'Fulfillment',  icon: 'package-check' },
+            { slot: 9,  key: 'hashfile',     defaultLabel: 'Hashfile',     icon: 'file-lock-2' },
+            { slot: 10, key: 'custom_10',    defaultLabel: DEFAULT_CUSTOM_SLOT_10, icon: 'sparkles', isCustom: true },
+            { slot: 11, key: 'custom_11',    defaultLabel: DEFAULT_CUSTOM_SLOT_11, icon: 'sparkles', isCustom: true }
+        ];
+
         const DEFAULT_THAILAND_2026_HOLIDAYS = [
             { date: '2026-01-01', name: 'วันขึ้นปีใหม่' },
             { date: '2026-01-02', name: 'วันหยุดพิเศษปีใหม่' },
@@ -907,7 +1162,84 @@
             showUnscheduledDrawer: false,
             wipLimit: 3,
             nextIssueNumber: 111,
+            nextCampaignNumber: 103,
+            customDeliverableLabels: {
+                10: DEFAULT_CUSTOM_SLOT_10,
+                11: DEFAULT_CUSTOM_SLOT_11
+            },
             holidays: JSON.parse(JSON.stringify(DEFAULT_THAILAND_2026_HOLIDAYS)),
+            campaigns: [
+                {
+                    id: 'CMP-101',
+                    intakeMonth: '2026-12',
+                    name: 'แคมเปญกระตุ้นยอดใช้งาน & เปิดรับสิทธิ์ปลายปี',
+                    status: 'Active',
+                    owner: 'MKT Growth Team',
+                    startDate: '2026-12-01',
+                    endDate: '2027-01-31',
+                    notes: 'แคมเปญต่อเนื่อง 2 เดือน มีการปรับเกณฑ์กลุ่มเป้าหมายเมื่อเข้าสู่เดือนถัดไป',
+                    currentCriteria: 'กลุ่มลูกค้า Active ในช่วง 90 วันล่าสุด และมียอดใช้จ่ายสะสมตามเกณฑ์รอบเดือนธันวาคม',
+                    criteriaHistory: [
+                        {
+                            version: 'v1',
+                            month: '2026-12',
+                            note: 'เกณฑ์เริ่มต้นรอบรับโจทย์เดือนธันวาคม',
+                            criteria: 'กลุ่มลูกค้า Active ในช่วง 90 วันล่าสุด และมียอดใช้จ่ายสะสมตามเกณฑ์รอบเดือนธันวาคม',
+                            updatedAt: '2026-12-01T10:00:00.000Z'
+                        }
+                    ],
+                    deliverables: {
+                        sms: { enabled: true, detail: 'ส่งข้อความแจ้งเตือนสิทธิ์รอบแรกก่อนปิดยอดรายสัปดาห์', dueDate: '2026-12-11', status: 'In Progress' },
+                        lead_call: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        account_plan: { enabled: true, detail: 'สรุปรายชื่อบัญชีสำคัญให้ทีมดูแลรายกลุ่ม', dueDate: '2026-12-14', status: 'To Do' },
+                        pm_card: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        pm_push: { enabled: true, detail: 'ยิง Push Notification เตือนตาม Segment ที่กำหนด', dueDate: '2026-12-12', status: 'To Do' },
+                        data: { enabled: true, detail: 'ดึงไฟล์รายชื่อกลุ่มเป้าหมาย + ฟิลด์สถานะล่าสุด', dueDate: '2026-12-10', status: 'Done' },
+                        tracking: { enabled: true, detail: 'ติดตาม Conversion และยอดตอบรับรายวัน', dueDate: '2026-12-31', status: 'In Progress' },
+                        fulfillment: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        hashfile: { enabled: true, detail: 'เข้ารหัสไฟล์ Hash (SHA-256) ส่งให้พาร์ทเนอร์/ช่องทาง', dueDate: '2026-12-11', status: 'To Do' },
+                        custom_10: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        custom_11: { enabled: false, detail: '', dueDate: '', status: 'To Do' }
+                    },
+                    createdAt: new Date('2026-12-01T10:00:00').getTime(),
+                    updatedAt: new Date('2026-12-10T12:00:00').getTime()
+                },
+                {
+                    id: 'CMP-102',
+                    intakeMonth: '2026-12',
+                    name: 'แคมเปญติดตามลูกค้าค้างดำเนินการ (Follow-Up Wave)',
+                    status: 'Active',
+                    owner: 'MKT Retention Team',
+                    startDate: '2026-12-05',
+                    endDate: '2026-12-28',
+                    notes: 'เน้น Lead Call และ Tracking ผลต่อเนื่องทุกสัปดาห์',
+                    currentCriteria: 'รายชื่อที่เริ่มสมัคร/ลงทะเบียนแล้วแต่ยังไม่เสร็จสิ้นขั้นตอนภายใน 7 วัน',
+                    criteriaHistory: [
+                        {
+                            version: 'v1',
+                            month: '2026-12',
+                            note: 'เปิดแคมเปญรอบเดือนธันวาคม',
+                            criteria: 'รายชื่อที่เริ่มสมัคร/ลงทะเบียนแล้วแต่ยังไม่เสร็จสิ้นขั้นตอนภายใน 7 วัน',
+                            updatedAt: '2026-12-05T09:00:00.000Z'
+                        }
+                    ],
+                    deliverables: {
+                        sms: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        lead_call: { enabled: true, detail: 'ส่งลิสต์โทรติดตามให้ทีมโทรออก แยกตามลำดับความสำคัญ', dueDate: '2026-12-10', status: 'In Progress' },
+                        account_plan: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        pm_card: { enabled: true, detail: 'เตรียมข้อมูลการ์ดโปรโมตบนหน้าแอป/พอร์ทัล', dueDate: '2026-12-15', status: 'To Do' },
+                        pm_push: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        data: { enabled: true, detail: 'อัปเดตฐานข้อมูลรายวันเวลา 08:30 น.', dueDate: '2026-12-10', status: 'Done' },
+                        tracking: { enabled: true, detail: 'รายงานผลโทรและอัตราปิดสำเร็จรายสัปดาห์', dueDate: '2026-12-28', status: 'To Do' },
+                        fulfillment: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        hashfile: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        custom_10: { enabled: false, detail: '', dueDate: '', status: 'To Do' },
+                        custom_11: { enabled: false, detail: '', dueDate: '', status: 'To Do' }
+                    },
+                    createdAt: new Date('2026-12-05T09:00:00').getTime(),
+                    updatedAt: new Date('2026-12-10T09:30:00').getTime()
+                }
+            ],
             epics: [
                 { id: 'EPIC-1', track: 'Work', name: 'Personal Automation & AI', description: 'สร้างระบบอัตโนมัติและเครื่องมือ AI ช่วยลดงานซ้ำซ้อน', color: 'purple' },
                 { id: 'EPIC-2', track: 'Work', name: 'Data Analytics Portfolio', description: 'โปรเจกต์วิเคราะห์ข้อมูลและ Dashboard', color: 'blue' },
@@ -1145,11 +1477,81 @@
 
         let appState = loadLocalState();
         let tempSubtasks = [];
+        let tempCampaignDeliverables = {};
+        let tempCampaignCriteriaHistory = [];
         let modalTrack = 'Work';
         let selectedEpicColor = 'purple';
         let syncDebounceTimer = null;
         let isSyncingToSheet = false;
         let pendingSyncAfterCurrent = false;
+
+        function normalizeStateShape(rawObj) {
+            const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            const merged = {
+                ...base,
+                ...(rawObj || {}),
+                customDeliverableLabels: {
+                    10: (rawObj && rawObj.customDeliverableLabels && rawObj.customDeliverableLabels[10]) || DEFAULT_CUSTOM_SLOT_10,
+                    11: (rawObj && rawObj.customDeliverableLabels && rawObj.customDeliverableLabels[11]) || DEFAULT_CUSTOM_SLOT_11
+                },
+                holidays: Array.isArray(rawObj && rawObj.holidays) ? rawObj.holidays : base.holidays,
+                campaigns: Array.isArray(rawObj && rawObj.campaigns) ? rawObj.campaigns.map(normalizeCampaignItem) : base.campaigns,
+                epics: Array.isArray(rawObj && rawObj.epics) ? rawObj.epics : base.epics,
+                issues: Array.isArray(rawObj && rawObj.issues) ? rawObj.issues : base.issues
+            };
+            return merged;
+        }
+
+        function normalizeCampaignItem(camp) {
+            const deliverables = {};
+            BASE_DELIVERABLE_SLOTS.forEach(slotDef => {
+                const existing = (camp && camp.deliverables && camp.deliverables[slotDef.key]) || {};
+                deliverables[slotDef.key] = {
+                    enabled: Boolean(existing.enabled),
+                    detail: existing.detail || '',
+                    dueDate: existing.dueDate || '',
+                    status: existing.status || 'To Do'
+                };
+            });
+
+            const history = Array.isArray(camp && camp.criteriaHistory) ? [...camp.criteriaHistory] : [];
+            const currentCriteria = (camp && camp.currentCriteria) || (history.length > 0 ? history[history.length - 1].criteria : '');
+            if (history.length === 0 && currentCriteria) {
+                history.push({
+                    version: 'v1',
+                    month: (camp && camp.intakeMonth) || TODAY_STR.slice(0, 7),
+                    note: 'บันทึกเกณฑ์เริ่มต้น',
+                    criteria: currentCriteria,
+                    updatedAt: new Date((camp && camp.createdAt) || Date.now()).toISOString()
+                });
+            }
+
+            return {
+                id: (camp && camp.id) || ('CMP-' + Date.now()),
+                intakeMonth: (camp && camp.intakeMonth) || ((camp && camp.startDate) ? camp.startDate.slice(0, 7) : TODAY_STR.slice(0, 7)),
+                name: (camp && camp.name) || 'Untitled Campaign',
+                status: (camp && camp.status) || 'Active',
+                owner: (camp && camp.owner) || '',
+                startDate: (camp && camp.startDate) || TODAY_STR,
+                endDate: (camp && camp.endDate) || TODAY_STR,
+                notes: (camp && camp.notes) || '',
+                currentCriteria,
+                criteriaHistory: history,
+                deliverables,
+                createdAt: (camp && camp.createdAt) || Date.now(),
+                updatedAt: (camp && camp.updatedAt) || Date.now()
+            };
+        }
+
+        function getDeliverableLabel(slotDef) {
+            if (slotDef.slot === 10) {
+                return (appState.customDeliverableLabels && appState.customDeliverableLabels[10]) || DEFAULT_CUSTOM_SLOT_10;
+            }
+            if (slotDef.slot === 11) {
+                return (appState.customDeliverableLabels && appState.customDeliverableLabels[11]) || DEFAULT_CUSTOM_SLOT_11;
+            }
+            return slotDef.defaultLabel;
+        }
 
         // =========================================================================
         // 2. LOCAL STORAGE AUTO-SAVE & GOOGLE SHEET SYNC ENGINE
@@ -1159,14 +1561,13 @@
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    return {
-                        ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-                        ...parsed,
-                        holidays: Array.isArray(parsed.holidays) ? parsed.holidays : JSON.parse(JSON.stringify(DEFAULT_THAILAND_2026_HOLIDAYS)),
-                        epics: Array.isArray(parsed.epics) ? parsed.epics : JSON.parse(JSON.stringify(DEFAULT_STATE.epics)),
-                        issues: Array.isArray(parsed.issues) ? parsed.issues : JSON.parse(JSON.stringify(DEFAULT_STATE.issues))
-                    };
+                    return normalizeStateShape(parsed);
                 }
+            } catch (err) {
+                console.error('Failed to read localStorage:', err);
+            }
+            return normalizeStateShape(DEFAULT_STATE);
+        }
             } catch (err) {
                 console.error('Failed to read localStorage:', err);
             }
@@ -1307,13 +1708,7 @@
                     const localUpdated = Date.parse(appState.updatedAt || 0) || 0;
 
                     if (notifyUser || cloudUpdated >= localUpdated) {
-                        appState = {
-                            ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-                            ...json.data,
-                            holidays: Array.isArray(json.data.holidays) ? json.data.holidays : appState.holidays,
-                            epics: Array.isArray(json.data.epics) ? json.data.epics : appState.epics,
-                            issues: json.data.issues
-                        };
+                        appState = normalizeStateShape(json.data);
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
                         renderCurrentView();
                         updateSyncIndicator('Synced from Sheet', 'cloud');
@@ -1604,6 +1999,7 @@
             if (wipInput) wipInput.value = appState.wipLimit;
 
             if (appState.currentView === 'board') renderBoard();
+            else if (appState.currentView === 'campaigns') renderCampaignHub();
             else if (appState.currentView === 'calendar') renderCalendar();
             else if (appState.currentView === 'backlog') renderBacklog();
             else if (appState.currentView === 'epics') renderEpics();
@@ -1611,6 +2007,503 @@
             else if (appState.currentView === 'analytics') renderAnalytics();
 
             lucide.createIcons();
+        }
+
+        // =========================================================================
+        // 4.5 MKT CAMPAIGN HUB (INTAKE MONTH + 11 DELIVERABLES + CRITERIA HISTORY)
+        // =========================================================================
+        function populateCampaignMonthFilter() {
+            const selectEl = document.getElementById('campaignIntakeMonthFilter');
+            if (!selectEl) return;
+            const prevVal = selectEl.value;
+
+            const monthsSet = new Set([TODAY_STR.slice(0, 7)]);
+            (appState.campaigns || []).forEach(c => {
+                if (c.intakeMonth) monthsSet.add(c.intakeMonth);
+                if (c.startDate) monthsSet.add(c.startDate.slice(0, 7));
+                if (c.endDate) monthsSet.add(c.endDate.slice(0, 7));
+            });
+
+            const sortedMonths = Array.from(monthsSet).sort().reverse();
+            selectEl.innerHTML = '<option value="ALL">ทุกรอบเดือน (All Months)</option>' +
+                sortedMonths.map(m => `<option value="${m}">รอบเดือน ${m}</option>`).join('');
+
+            if ([...selectEl.options].some(o => o.value === prevVal)) {
+                selectEl.value = prevVal;
+            }
+        }
+
+        function renderCampaignHub() {
+            populateCampaignMonthFilter();
+            const monthFilter = document.getElementById('campaignIntakeMonthFilter')?.value || 'ALL';
+            const statusFilter = document.getElementById('campaignStatusFilter')?.value || 'ALL';
+
+            const campaigns = (appState.campaigns || []).filter(c => {
+                const matchMonth = monthFilter === 'ALL' || c.intakeMonth === monthFilter;
+                const matchStatus = statusFilter === 'ALL' || c.status === statusFilter;
+                return matchMonth && matchStatus;
+            });
+
+            const allCamps = appState.campaigns || [];
+            const activeCount = allCamps.filter(c => c.status === 'Active').length;
+            let totalSelectedItems = 0;
+            let totalDoneItems = 0;
+            let totalRevisions = 0;
+
+            allCamps.forEach(c => {
+                const norm = normalizeCampaignItem(c);
+                totalRevisions += (norm.criteriaHistory || []).length;
+                BASE_DELIVERABLE_SLOTS.forEach(slotDef => {
+                    const d = norm.deliverables[slotDef.key];
+                    if (d && d.enabled) {
+                        totalSelectedItems++;
+                        if (d.status === 'Done') totalDoneItems++;
+                    }
+                });
+            });
+
+            document.getElementById('campaignTotalBadge').textContent = `${campaigns.length} Campaigns`;
+            document.getElementById('camp-stat-active').textContent = `${activeCount}`;
+            document.getElementById('camp-stat-active-sub').textContent = `จากทั้งหมด ${allCamps.length} Campaigns`;
+            document.getElementById('camp-stat-items').textContent = `${totalSelectedItems} รายการ`;
+            document.getElementById('camp-stat-items-sub').textContent = `เสร็จสิ้นแล้ว ${totalDoneItems} รายการ`;
+            document.getElementById('camp-stat-revisions').textContent = `${totalRevisions} เวอร์ชัน`;
+
+            const lbl10 = getDeliverableLabel(BASE_DELIVERABLE_SLOTS[9]);
+            const lbl11 = getDeliverableLabel(BASE_DELIVERABLE_SLOTS[10]);
+            document.getElementById('camp-stat-custom-labels').innerHTML = `
+                <div>#10: <span class="font-bold text-jira-blue">${escapeHTML(lbl10)}</span></div>
+                <div>#11: <span class="font-bold text-jira-blue">${escapeHTML(lbl11)}</span></div>
+            `;
+
+            const container = document.getElementById('campaignsListContainer');
+            if (campaigns.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white p-10 rounded-xl border border-dashed border-slate-300 text-center space-y-2">
+                        <p class="text-sm font-semibold text-jira-text">ไม่พบ Campaign ตามตัวกรองที่เลือก</p>
+                        <p class="text-xs text-jira-muted">กดปุ่ม "สร้าง Campaign ใหม่" เพื่อบันทึกรับโจทย์รายเดือนจาก MKT</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = campaigns.map(rawCamp => {
+                const camp = normalizeCampaignItem(rawCamp);
+                const selectedSlots = BASE_DELIVERABLE_SLOTS.filter(s => camp.deliverables[s.key] && camp.deliverables[s.key].enabled);
+                const doneSlotsCount = selectedSlots.filter(s => camp.deliverables[s.key].status === 'Done').length;
+                const revCount = (camp.criteriaHistory || []).length;
+
+                return `
+                    <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
+                        <!-- Campaign Header -->
+                        <div class="px-5 py-4 bg-slate-50/80 border-b border-jira-border flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs font-bold bg-blue-100 text-jira-blue px-2 py-0.5 rounded">${camp.id}</span>
+                                    <span class="text-xs font-bold bg-slate-200 text-jira-subtext px-2 py-0.5 rounded">รอบรับโจทย์: ${camp.intakeMonth}</span>
+                                    ${getCampaignStatusBadgeHTML(camp.status)}
+                                    <span class="text-xs font-semibold text-jira-subtext">📅 ${camp.startDate || '-'} → ${camp.endDate || '-'}</span>
+                                    ${camp.owner ? `<span class="text-xs text-jira-muted">• ผู้รับผิดชอบ/MKT: <strong>${escapeHTML(camp.owner)}</strong></span>` : ''}
+                                </div>
+                                <h3 class="text-base font-bold text-jira-text">${escapeHTML(camp.name)}</h3>
+                                ${camp.notes ? `<p class="text-xs text-jira-subtext">${escapeHTML(camp.notes)}</p>` : ''}
+                            </div>
+
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="text-xs font-semibold bg-white border border-jira-border px-2.5 py-1.5 rounded-lg text-jira-subtext">
+                                    Deliverables: <strong class="text-jira-text">${doneSlotsCount}/${selectedSlots.length}</strong>
+                                </span>
+                                <button type="button" onclick="openCampaignModal('${camp.id}')" class="bg-white hover:bg-slate-100 text-jira-text border border-jira-border text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition-colors">
+                                    <i data-lucide="pencil" class="w-3.5 h-3.5 text-jira-blue"></i>
+                                    <span>แก้ไข / ปรับ Criteria</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Body: Left = Current Criteria + Revision History, Right = Active 1-11 Deliverables & Details -->
+                        <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                            <!-- Criteria & History -->
+                            <div class="lg:col-span-5 space-y-3">
+                                <div class="p-3.5 rounded-xl bg-purple-50/60 border border-purple-200/80 space-y-1.5">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[11px] font-bold uppercase tracking-wider text-purple-900">Criteria ปัจจุบัน</span>
+                                        <span class="text-[11px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">
+                                            ${revCount > 0 ? camp.criteriaHistory[revCount - 1].version : 'v1'} (${revCount} รอบ)
+                                        </span>
+                                    </div>
+                                    <p class="text-xs sm:text-sm text-jira-text whitespace-pre-line leading-relaxed">
+                                        ${escapeHTML(camp.currentCriteria || 'ยังไม่ได้ระบุ Criteria')}
+                                    </p>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div class="text-[11px] font-bold uppercase tracking-wider text-jira-subtext">
+                                        ประวัติการปรับ Criteria รายเดือน (${revCount})
+                                    </div>
+                                    <div class="space-y-2 max-h-52 overflow-y-auto pr-1">
+                                        ${[...(camp.criteriaHistory || [])].reverse().map(rev => `
+                                            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs space-y-1">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="font-bold text-purple-800">${escapeHTML(rev.version)} • รอบ ${escapeHTML(rev.month || '-')}</span>
+                                                    <span class="text-[10px] text-jira-muted">${rev.updatedAt ? formatDate(Date.parse(rev.updatedAt)) : ''}</span>
+                                                </div>
+                                                ${rev.note ? `<div class="text-[11px] font-semibold text-jira-subtext">หมายเหตุ: ${escapeHTML(rev.note)}</div>` : ''}
+                                                <div class="text-jira-text whitespace-pre-line">${escapeHTML(rev.criteria)}</div>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Selected Deliverables (1-11) & Per-Item Details -->
+                            <div class="lg:col-span-7 space-y-2.5">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-jira-subtext">
+                                        รายการที่ขอใน Campaign นี้ (${selectedSlots.length} / 11 อย่าง)
+                                    </span>
+                                </div>
+
+                                ${selectedSlots.length === 0
+                                    ? `<div class="p-6 border border-dashed border-slate-200 rounded-xl text-center text-xs text-jira-muted">ยังไม่ได้เลือกรายการ 1–11 สำหรับ Campaign นี้</div>`
+                                    : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        ${selectedSlots.map(slotDef => {
+                                            const itemData = camp.deliverables[slotDef.key];
+                                            const labelText = getDeliverableLabel(slotDef);
+                                            const isDone = itemData.status === 'Done';
+                                            return `
+                                                <div class="p-3 rounded-xl border ${isDone ? 'border-emerald-200 bg-emerald-50/30' : 'border-jira-border bg-white'} space-y-1.5 flex flex-col justify-between">
+                                                    <div>
+                                                        <div class="flex items-center justify-between gap-1.5 mb-1">
+                                                            <span class="text-xs font-bold text-jira-text flex items-center gap-1.5">
+                                                                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-jira-subtext">#${slotDef.slot}</span>
+                                                                <span>${escapeHTML(labelText)}</span>
+                                                            </span>
+                                                            <button type="button" onclick="cycleDeliverableStatus('${camp.id}', '${slotDef.key}')" title="คลิกเพื่อเปลี่ยนสถานะ"
+                                                                class="text-[10px] font-bold px-2 py-0.5 rounded cursor-pointer transition-colors ${isDone ? 'bg-emerald-100 text-emerald-800' : (itemData.status === 'In Progress' ? 'bg-blue-100 text-jira-blue' : 'bg-slate-100 text-jira-subtext')}">
+                                                                ${escapeHTML(itemData.status || 'To Do')}
+                                                            </button>
+                                                        </div>
+                                                        <p class="text-xs text-jira-subtext whitespace-pre-line leading-relaxed">
+                                                            ${escapeHTML(itemData.detail || 'ยังไม่ได้ใส่ Detail เพิ่มเติม')}
+                                                        </p>
+                                                    </div>
+                                                    ${itemData.dueDate ? `<div class="text-[10px] font-semibold text-jira-muted pt-1 border-t border-slate-100">กำหนดส่ง/ทำ: ${itemData.dueDate}</div>` : ''}
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>`
+                                }
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getCampaignStatusBadgeHTML(status) {
+            const map = {
+                'Active':    'bg-emerald-100 text-emerald-800',
+                'Draft':     'bg-slate-200 text-slate-700',
+                'On Hold':   'bg-amber-100 text-amber-800',
+                'Completed': 'bg-blue-100 text-jira-blue'
+            };
+            return `<span class="text-[11px] font-bold px-2 py-0.5 rounded ${map[status] || map['Active']}">${escapeHTML(status)}</span>`;
+        }
+
+        function cycleDeliverableStatus(campaignId, slotKey) {
+            const camp = appState.campaigns.find(c => c.id === campaignId);
+            if (!camp || !camp.deliverables || !camp.deliverables[slotKey]) return;
+            const order = ['To Do', 'In Progress', 'Done'];
+            const current = camp.deliverables[slotKey].status || 'To Do';
+            const next = order[(order.indexOf(current) + 1) % order.length];
+            camp.deliverables[slotKey].status = next;
+            camp.updatedAt = new Date().toISOString();
+            commitStateChange();
+            renderCampaignHub();
+            showToast(`เปลี่ยนสถานะ ${slotKey} เป็น ${next}`);
+        }
+
+        function openCampaignModal(campaignId = null) {
+            const modal = document.getElementById('campaignModal');
+            const deleteBtn = document.getElementById('deleteCampaignBtn');
+
+            document.getElementById('customSlot10Label').value = (appState.customDeliverableLabels && appState.customDeliverableLabels[10]) || DEFAULT_CUSTOM_SLOT_10;
+            document.getElementById('customSlot11Label').value = (appState.customDeliverableLabels && appState.customDeliverableLabels[11]) || DEFAULT_CUSTOM_SLOT_11;
+
+            if (campaignId) {
+                const raw = appState.campaigns.find(c => c.id === campaignId);
+                if (!raw) return;
+                const camp = normalizeCampaignItem(raw);
+
+                document.getElementById('editCampaignId').value = camp.id;
+                document.getElementById('modalCampaignCodeBadge').textContent = camp.id;
+                document.getElementById('campaignModalTitle').textContent = 'แก้ไข Campaign & ปรับ Criteria';
+                document.getElementById('campIntakeMonth').value = camp.intakeMonth || TODAY_STR.slice(0, 7);
+                document.getElementById('campName').value = camp.name || '';
+                document.getElementById('campStatus').value = camp.status || 'Active';
+                document.getElementById('campStartDate').value = camp.startDate || '';
+                document.getElementById('campEndDate').value = camp.endDate || '';
+                document.getElementById('campOwner').value = camp.owner || '';
+                document.getElementById('campNotes').value = camp.notes || '';
+                document.getElementById('campCurrentCriteria').value = camp.currentCriteria || '';
+                document.getElementById('campCriteriaMonth').value = TODAY_STR.slice(0, 7);
+                document.getElementById('campCriteriaNote').value = '';
+
+                tempCampaignDeliverables = JSON.parse(JSON.stringify(camp.deliverables));
+                tempCampaignCriteriaHistory = JSON.parse(JSON.stringify(camp.criteriaHistory));
+                deleteBtn.classList.remove('hidden');
+            } else {
+                const nextNum = appState.nextCampaignNumber || 103;
+                document.getElementById('editCampaignId').value = '';
+                document.getElementById('modalCampaignCodeBadge').textContent = `CMP-${nextNum}`;
+                document.getElementById('campaignModalTitle').textContent = 'สร้าง Campaign ใหม่';
+                document.getElementById('campaignForm').reset();
+
+                document.getElementById('customSlot10Label').value = (appState.customDeliverableLabels && appState.customDeliverableLabels[10]) || DEFAULT_CUSTOM_SLOT_10;
+                document.getElementById('customSlot11Label').value = (appState.customDeliverableLabels && appState.customDeliverableLabels[11]) || DEFAULT_CUSTOM_SLOT_11;
+                document.getElementById('campIntakeMonth').value = TODAY_STR.slice(0, 7);
+                document.getElementById('campStatus').value = 'Active';
+                document.getElementById('campStartDate').value = TODAY_STR;
+                document.getElementById('campEndDate').value = '2026-12-31';
+                document.getElementById('campCriteriaMonth').value = TODAY_STR.slice(0, 7);
+                document.getElementById('campCriteriaNote').value = '';
+                document.getElementById('campCurrentCriteria').value = '';
+
+                const emptyCamp = normalizeCampaignItem({});
+                tempCampaignDeliverables = emptyCamp.deliverables;
+                tempCampaignCriteriaHistory = [];
+                deleteBtn.classList.add('hidden');
+            }
+
+            renderDeliverablesEditorGrid();
+            renderModalCriteriaHistory();
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeCampaignModal() {
+            document.getElementById('campaignModal').classList.add('hidden');
+        }
+
+        function syncCustomSlotLabelsPreview() {
+            const l10 = document.getElementById('customSlot10Label').value.trim() || DEFAULT_CUSTOM_SLOT_10;
+            const l11 = document.getElementById('customSlot11Label').value.trim() || DEFAULT_CUSTOM_SLOT_11;
+            const s10 = document.getElementById('slot-label-title-10');
+            const s11 = document.getElementById('slot-label-title-11');
+            if (s10) s10.textContent = l10;
+            if (s11) s11.textContent = l11;
+        }
+
+        function renderDeliverablesEditorGrid() {
+            const grid = document.getElementById('deliverablesEditorGrid');
+            const l10 = document.getElementById('customSlot10Label')?.value.trim() || DEFAULT_CUSTOM_SLOT_10;
+            const l11 = document.getElementById('customSlot11Label')?.value.trim() || DEFAULT_CUSTOM_SLOT_11;
+
+            let enabledCount = 0;
+            grid.innerHTML = BASE_DELIVERABLE_SLOTS.map(slotDef => {
+                const item = tempCampaignDeliverables[slotDef.key] || { enabled: false, detail: '', dueDate: '', status: 'To Do' };
+                if (item.enabled) enabledCount++;
+
+                const titleText = slotDef.slot === 10 ? l10 : (slotDef.slot === 11 ? l11 : slotDef.defaultLabel);
+                const titleIdAttr = slotDef.slot === 10 || slotDef.slot === 11 ? `id="slot-label-title-${slotDef.slot}"` : '';
+
+                return `
+                    <div class="p-3 rounded-xl border transition-all ${item.enabled ? 'bg-white border-jira-blue/70 shadow-2xs' : 'bg-white/70 border-slate-200'}">
+                        <label class="flex items-center justify-between gap-2 cursor-pointer select-none">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <input type="checkbox" ${item.enabled ? 'checked' : ''} onchange="toggleDeliverableSlot('${slotDef.key}', this.checked)"
+                                    class="rounded text-jira-blue focus:ring-jira-blue w-4 h-4">
+                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-jira-subtext shrink-0">#${slotDef.slot}</span>
+                                <span ${titleIdAttr} class="text-xs font-bold text-jira-text truncate">${escapeHTML(titleText)}</span>
+                            </div>
+                            ${item.enabled ? `<span class="text-[10px] font-bold text-jira-blue bg-blue-50 px-1.5 py-0.5 rounded shrink-0">เลือกแล้ว</span>` : ''}
+                        </label>
+
+                        ${item.enabled ? `
+                            <div class="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-jira-subtext uppercase mb-0.5">Detail รายการ ${escapeHTML(titleText)}</label>
+                                    <textarea rows="2" oninput="updateDeliverableField('${slotDef.key}', 'detail', this.value)"
+                                        placeholder="ระบุรายละเอียด เงื่อนไขไฟล์ รูปแบบข้อมูล หรือสิ่งที่ต้องทำ..."
+                                        class="w-full text-xs bg-slate-50 border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:bg-white focus:border-jira-blue">${escapeHTML(item.detail || '')}</textarea>
+                                </div>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-jira-subtext mb-0.5">กำหนดส่ง/ทำ</label>
+                                        <input type="date" value="${item.dueDate || ''}" onchange="updateDeliverableField('${slotDef.key}', 'dueDate', this.value)"
+                                            class="w-full text-[11px] bg-slate-50 border border-jira-border rounded-lg px-2 py-1 focus:outline-none focus:bg-white focus:border-jira-blue">
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] font-bold text-jira-subtext mb-0.5">สถานะรายการ</label>
+                                        <select onchange="updateDeliverableField('${slotDef.key}', 'status', this.value)"
+                                            class="w-full text-[11px] bg-slate-50 border border-jira-border rounded-lg px-2 py-1 focus:outline-none focus:bg-white focus:border-jira-blue">
+                                            <option value="To Do" ${item.status === 'To Do' ? 'selected' : ''}>To Do</option>
+                                            <option value="In Progress" ${item.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                                            <option value="Done" ${item.status === 'Done' ? 'selected' : ''}>Done</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const counterBadge = document.getElementById('modalSelectedDeliverablesCount');
+            if (counterBadge) counterBadge.textContent = `เลือกแล้ว ${enabledCount}/11`;
+        }
+
+        function toggleDeliverableSlot(slotKey, isChecked) {
+            if (!tempCampaignDeliverables[slotKey]) {
+                tempCampaignDeliverables[slotKey] = { enabled: false, detail: '', dueDate: '', status: 'To Do' };
+            }
+            tempCampaignDeliverables[slotKey].enabled = Boolean(isChecked);
+            renderDeliverablesEditorGrid();
+        }
+
+        function updateDeliverableField(slotKey, field, value) {
+            if (!tempCampaignDeliverables[slotKey]) {
+                tempCampaignDeliverables[slotKey] = { enabled: true, detail: '', dueDate: '', status: 'To Do' };
+            }
+            tempCampaignDeliverables[slotKey][field] = value;
+        }
+
+        function renderModalCriteriaHistory() {
+            const listEl = document.getElementById('modalCriteriaHistoryList');
+            const badgeEl = document.getElementById('modalRevisionCountBadge');
+            const list = tempCampaignCriteriaHistory || [];
+            if (badgeEl) badgeEl.textContent = `${list.length} Revisions`;
+
+            if (list.length === 0) {
+                listEl.innerHTML = `<div class="text-[11px] text-purple-800/70 italic">ยังไม่มีประวัติ Revision — จะถูกสร้างเป็น v1 เมื่อบันทึก Campaign</div>`;
+                return;
+            }
+
+            listEl.innerHTML = [...list].reverse().map(rev => `
+                <div class="p-2.5 rounded-lg bg-white border border-purple-200/80 text-xs space-y-0.5">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-purple-900">${escapeHTML(rev.version)} • เดือน ${escapeHTML(rev.month || '-')}</span>
+                        <span class="text-[10px] text-jira-muted">${rev.updatedAt ? formatDate(Date.parse(rev.updatedAt)) : ''}</span>
+                    </div>
+                    ${rev.note ? `<div class="text-[11px] font-semibold text-jira-subtext">บันทึกการแก้: ${escapeHTML(rev.note)}</div>` : ''}
+                    <div class="text-jira-text whitespace-pre-line">${escapeHTML(rev.criteria)}</div>
+                </div>
+            `).join('');
+        }
+
+        function appendCriteriaRevisionIfNeeded(criteriaText, monthStr, noteStr, forceAdd = false) {
+            const trimmed = (criteriaText || '').trim();
+            if (!trimmed) return;
+
+            const latest = tempCampaignCriteriaHistory.length > 0
+                ? tempCampaignCriteriaHistory[tempCampaignCriteriaHistory.length - 1]
+                : null;
+
+            const isChanged = !latest || latest.criteria.trim() !== trimmed || latest.month !== monthStr;
+            if (!forceAdd && !isChanged) return;
+
+            const nextVerNum = tempCampaignCriteriaHistory.length + 1;
+            tempCampaignCriteriaHistory.push({
+                version: `v${nextVerNum}`,
+                month: monthStr || TODAY_STR.slice(0, 7),
+                note: (noteStr || '').trim() || (nextVerNum === 1 ? 'เกณฑ์เริ่มต้น' : 'ปรับ Criteria รายเดือน'),
+                criteria: trimmed,
+                updatedAt: new Date().toISOString()
+            });
+            document.getElementById('campCriteriaNote').value = '';
+        }
+
+        function recordManualCriteriaRevision() {
+            const criteriaVal = document.getElementById('campCurrentCriteria').value;
+            const monthVal = document.getElementById('campCriteriaMonth').value || TODAY_STR.slice(0, 7);
+            const noteVal = document.getElementById('campCriteriaNote').value;
+
+            if (!criteriaVal.trim()) {
+                showToast('กรุณากรอกเงื่อนไข Criteria ก่อนบันทึก Revision', 'warning');
+                return;
+            }
+            appendCriteriaRevisionIfNeeded(criteriaVal, monthVal, noteVal, true);
+            renderModalCriteriaHistory();
+            showToast(`เพิ่ม Revision เป็น v${tempCampaignCriteriaHistory.length} แล้ว`);
+        }
+
+        function saveCampaign(e) {
+            e.preventDefault();
+
+            const editId = document.getElementById('editCampaignId').value;
+            const intakeMonth = document.getElementById('campIntakeMonth').value || TODAY_STR.slice(0, 7);
+            const name = document.getElementById('campName').value.trim();
+            const status = document.getElementById('campStatus').value;
+            const startDate = document.getElementById('campStartDate').value;
+            const endDate = document.getElementById('campEndDate').value;
+            const owner = document.getElementById('campOwner').value.trim();
+            const notes = document.getElementById('campNotes').value.trim();
+            const currentCriteria = document.getElementById('campCurrentCriteria').value.trim();
+            const criteriaMonth = document.getElementById('campCriteriaMonth').value || intakeMonth;
+            const criteriaNote = document.getElementById('campCriteriaNote').value.trim();
+
+            const lbl10 = document.getElementById('customSlot10Label').value.trim() || DEFAULT_CUSTOM_SLOT_10;
+            const lbl11 = document.getElementById('customSlot11Label').value.trim() || DEFAULT_CUSTOM_SLOT_11;
+            appState.customDeliverableLabels = { 10: lbl10, 11: lbl11 };
+
+            appendCriteriaRevisionIfNeeded(currentCriteria, criteriaMonth, criteriaNote, false);
+
+            const cleanDeliverables = normalizeCampaignItem({ deliverables: tempCampaignDeliverables }).deliverables;
+            const nowIso = new Date().toISOString();
+
+            if (editId) {
+                const idx = appState.campaigns.findIndex(c => c.id === editId);
+                if (idx !== -1) {
+                    appState.campaigns[idx] = {
+                        ...appState.campaigns[idx],
+                        intakeMonth,
+                        name,
+                        status,
+                        startDate,
+                        endDate,
+                        owner,
+                        notes,
+                        currentCriteria,
+                        criteriaHistory: JSON.parse(JSON.stringify(tempCampaignCriteriaHistory)),
+                        deliverables: cleanDeliverables,
+                        updatedAt: nowIso
+                    };
+                    showToast(`อัปเดต ${editId} เรียบร้อย`);
+                }
+            } else {
+                const newCode = `CMP-${appState.nextCampaignNumber || 103}`;
+                appState.nextCampaignNumber = (appState.nextCampaignNumber || 103) + 1;
+                appState.campaigns.unshift({
+                    id: newCode,
+                    intakeMonth,
+                    name,
+                    status,
+                    startDate,
+                    endDate,
+                    owner,
+                    notes,
+                    currentCriteria,
+                    criteriaHistory: JSON.parse(JSON.stringify(tempCampaignCriteriaHistory)),
+                    deliverables: cleanDeliverables,
+                    createdAt: Date.now(),
+                    updatedAt: nowIso
+                });
+                showToast(`สร้าง ${newCode} สำเร็จ`);
+            }
+
+            commitStateChange();
+            closeCampaignModal();
+            renderCurrentView();
+        }
+
+        function deleteCurrentCampaign() {
+            const editId = document.getElementById('editCampaignId').value;
+            if (!editId) return;
+            appState.campaigns = (appState.campaigns || []).filter(c => c.id !== editId);
+            commitStateChange();
+            closeCampaignModal();
+            renderCurrentView();
+            showToast(`ลบ ${editId} แล้ว`);
         }
 
         // =========================================================================
@@ -2510,6 +3403,37 @@
                         </div>
                     </div>
                 `).join('');
+
+            const monthCampaigns = (appState.campaigns || []).filter(c => {
+                const camp = normalizeCampaignItem(c);
+                return camp.intakeMonth === selectedMonth ||
+                    (camp.startDate && camp.startDate.slice(0, 7) === selectedMonth) ||
+                    (camp.endDate && camp.endDate.slice(0, 7) === selectedMonth);
+            });
+            document.getElementById('monthly-camp-count').textContent = `${monthCampaigns.length} Campaigns`;
+            document.getElementById('monthly-camp-list').innerHTML = monthCampaigns.length === 0
+                ? `<div class="p-6 text-center text-xs text-jira-muted">ไม่มี Campaign ในเดือน ${selectedMonth}</div>`
+                : monthCampaigns.map(rawCamp => {
+                    const camp = normalizeCampaignItem(rawCamp);
+                    const activeDelivs = BASE_DELIVERABLE_SLOTS
+                        .filter(s => camp.deliverables[s.key] && camp.deliverables[s.key].enabled)
+                        .map(s => getDeliverableLabel(s));
+                    return `
+                        <div onclick="switchView('campaigns')" class="px-5 py-3 hover:bg-slate-50 flex flex-wrap items-center justify-between gap-2 cursor-pointer">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold text-jira-blue">${camp.id}</span>
+                                    <span class="text-xs font-semibold text-jira-muted">รอบ ${camp.intakeMonth} (${camp.startDate} → ${camp.endDate})</span>
+                                    ${getCampaignStatusBadgeHTML(camp.status)}
+                                </div>
+                                <div class="text-sm font-semibold text-jira-text mt-0.5 truncate">${escapeHTML(camp.name)}</div>
+                                <div class="text-xs text-jira-subtext mt-0.5 truncate">
+                                    รายการที่ขอ (${activeDelivs.length}): ${activeDelivs.length ? escapeHTML(activeDelivs.join(', ')) : 'ไม่มี'} • Criteria ${(camp.criteriaHistory || []).length} รอบ
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
         }
 
         // =========================================================================
@@ -2844,12 +3768,7 @@
                 try {
                     const imported = JSON.parse(e.target.result);
                     if (imported && Array.isArray(imported.issues)) {
-                        appState = {
-                            ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
-                            ...imported,
-                            holidays: Array.isArray(imported.holidays) ? imported.holidays : JSON.parse(JSON.stringify(DEFAULT_THAILAND_2026_HOLIDAYS)),
-                            epics: Array.isArray(imported.epics) ? imported.epics : JSON.parse(JSON.stringify(DEFAULT_STATE.epics))
-                        };
+                        appState = normalizeStateShape(imported);
                         commitStateChange();
                         renderCurrentView();
                         showToast('นำเข้าข้อมูล JSON สำเร็จ');
@@ -2871,7 +3790,7 @@
                 'รีเซ็ตเป็นข้อมูลตัวอย่าง?',
                 'ข้อมูลปัจจุบันของคุณจะถูกแทนที่ด้วยข้อมูลตัวอย่างเริ่มต้น',
                 () => {
-                    appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                    appState = normalizeStateShape(DEFAULT_STATE);
                     commitStateChange();
                     renderCurrentView();
                     showToast('รีเซ็ตข้อมูลตัวอย่างแล้ว');
