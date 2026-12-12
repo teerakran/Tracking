@@ -668,9 +668,9 @@ body.ws-hide-products [data-ws-module="product"] {
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <span>Calendar</span>
                     </button>
-                    <button type="button" onclick="switchView('gantt')" id="m-tab-gantt" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
-                        <i data-lucide="gantt-chart" class="w-3.5 h-3.5"></i>
-                    <span>Timeline</span>
+                    <button type="button" onclick="switchView('gantt')" id="tab-gantt" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
+                        <i data-lucide="gantt-chart" class="w-4 h-4"></i>
+                        <span>Timeline</span>
                     </button>
                     <button type="button" onclick="switchView('calc')" id="tab-calc" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
                         <i data-lucide="calculator" class="w-4 h-4"></i>
@@ -815,9 +815,8 @@ body.ws-hide-products [data-ws-module="product"] {
                     <button type="button" onclick="switchView('calendar')" id="m-tab-calendar" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
                     </button>
-                    <button id="m-tab-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
-                    <i data-lucide="gantt-chart" class="w-4 h-4"></i>
-                    <span>Timeline</span>
+                    <button type="button" onclick="switchView('gantt')" id="m-tab-gantt" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="gantt-chart" class="w-3.5 h-3.5"></i> Timeline
                     </button>
                     <button type="button" onclick="switchView('calc')" id="m-tab-calc" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Calc
@@ -9375,13 +9374,11 @@ function saveWorkspaceSettings() {
         
         ThemeManager.init();
     </script>
-</body>
-
 <footer class="mt-10 border-t border-slate-300 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/70 py-4 px-4 text-xs text-slate-600 dark:text-slate-300">
   <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
     <div class="font-medium text-slate-700 dark:text-slate-200">© 2026 Work &amp; Requirement Hub. All rights reserved.</div>
     <div>Internal Workspace</div>
   </div>
 </footer>
-    
+</body>
 </html>
