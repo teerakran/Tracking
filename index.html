@@ -36,7 +36,32 @@
             }
         };
     </script>
-    
+    <script>
+        (function () {
+          const STORAGE_KEY = 'ws_theme_mode'; // 'light' | 'dark' | 'system'
+          const ACCENT_KEY = 'ws_accent_color'; // เช่น '#2563eb'
+          const root = document.documentElement;
+        
+          let mode = 'system';
+          try {
+            mode = localStorage.getItem(STORAGE_KEY) || 'system';
+          } catch (e) {}
+        
+          const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const resolved = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;
+        
+          root.setAttribute('data-theme-mode', mode);
+          root.setAttribute('data-theme', resolved);
+          root.style.colorScheme = resolved;
+        
+          try {
+            const savedAccent = localStorage.getItem(ACCENT_KEY);
+            if (savedAccent) {
+              root.style.setProperty('--accent', savedAccent);
+            }
+          } catch (e) {}
+        })();
+    </script>
     <style>
         ::-webkit-scrollbar {
             width: 6px;
@@ -188,7 +213,63 @@
         body.ws-hide-products [data-ws-module="product"] {
             display: none !important;
         }
-        
+        :root {
+                  /* สี CI หลัก (ปรับทับด้วย JS ได้) */
+                  --accent: #2563eb;
+                  --accent-hover: #1d4ed8;
+                  --accent-contrast: #ffffff;
+                
+                  /* Light Theme (ค่าเริ่มต้น) */
+                  --bg-app: #f8fafc;
+                  --bg-surface: #ffffff;
+                  --bg-surface-subtle: #f1f5f9;
+                  --bg-hover: #e2e8f0;
+                  --text-primary: #0f172a;
+                  --text-secondary: #475569;
+                  --text-muted: #64748b;
+                  --border-subtle: #e2e8f0;
+                  --border-strong: #cbd5e1;
+                  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+                }
+                
+        :root[data-theme="dark"] {
+                  --accent-hover: #3b82f6;
+                
+                  /* Dark Theme */
+                  --bg-app: #0b1120;
+                  --bg-surface: #111827;
+                  --bg-surface-subtle: #1e293b;
+                  --bg-hover: #273549;
+                  --text-primary: #f8fafc;
+                  --text-secondary: #cbd5e1;
+                  --text-muted: #94a3b8;
+                  --border-subtle: #1e293b;
+                  --border-strong: #334155;
+                  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.45);
+                }
+                
+                /* ตัวอย่างการนำไปใช้ */
+                body {
+                  background: var(--bg-app);
+                  color: var(--text-primary);
+                  margin: 0;
+                }
+                
+                .card, .panel, .modal-box {
+                  background: var(--bg-surface);
+                  border: 1px solid var(--border-subtle);
+                  box-shadow: var(--shadow-card);
+                }
+                
+                .btn-primary {
+                  background: var(--accent);
+                  color: var(--accent-contrast);
+                  border: 1px solid transparent;
+                }
+                
+                .btn-primary:hover {
+                  background: var(--accent-hover);
+                }
         
     </style>
 </head>
@@ -8591,6 +8672,81 @@ function getCampaignStatusBadgeHTML(status) {
                 pullStateFromGoogleSheet(false);
             }
         });
+          const ThemeManager = (() => {
+          const STORAGE_KEY = 'ws_theme_mode';
+          const ACCENT_KEY = 'ws_accent_color';
+          const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+          let currentMode = 'system';
+        
+          function resolveTheme(mode) {
+            if (mode === 'dark' || mode === 'light') return mode;
+            return mediaQuery.matches ? 'dark' : 'light';
+          }
+        
+          function applyTheme(mode, { persist = true } = {}) {
+            currentMode = ['light', 'dark', 'system'].includes(mode) ? mode : 'system';
+            const resolved = resolveTheme(currentMode);
+            const root = document.documentElement;
+        
+            root.setAttribute('data-theme-mode', currentMode);
+            root.setAttribute('data-theme', resolved);
+            root.style.colorScheme = resolved;
+        
+            if (persist) {
+              try {
+                localStorage.setItem(STORAGE_KEY, currentMode);
+              } catch (e) {}
+            }
+        
+            // ถ้ามีปุ่ม segmented / select ในหน้า Settings ให้ซิงก์ค่าตามด้วย
+            const picker = document.querySelector('[data-theme-picker]');
+            if (picker && picker.value !== currentMode) {
+              picker.value = currentMode;
+            }
+        
+            return resolved;
+          }
+        
+          function setAccentColor(hexColor, { persist = true } = {}) {
+            if (!/^#[0-9a-fA-F]{6}$/.test(hexColor)) return;
+            document.documentElement.style.setProperty('--accent', hexColor);
+            if (persist) {
+              try {
+                localStorage.setItem(ACCENT_KEY, hexColor);
+              } catch (e) {}
+            }
+          }
+        
+          function init() {
+            let savedMode = 'system';
+            try {
+              savedMode = localStorage.getItem(STORAGE_KEY) || 'system';
+            } catch (e) {}
+            applyTheme(savedMode, { persist: false });
+        
+            // เมื่อโหมดเป็น 'system' แล้วผู้ใช้เปลี่ยนธีมบน OS/Browser ให้สลับตามทันที
+            const onSystemChange = () => {
+              if (currentMode === 'system') {
+                applyTheme('system', { persist: false });
+              }
+            };
+        
+            if (mediaQuery.addEventListener) {
+              mediaQuery.addEventListener('change', onSystemChange);
+            } else if (mediaQuery.addListener) {
+              mediaQuery.addListener(onSystemChange);
+            }
+          }
+        
+          return {
+            init,
+            setMode: (mode) => applyTheme(mode, { persist: true }),
+            getMode: () => currentMode,
+            setAccentColor
+          };
+        })();
+        
+        ThemeManager.init();
     </script>
 </body>
 </html>
