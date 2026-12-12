@@ -97,6 +97,41 @@
             z-index: 25 !important;
             box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
         }
+        /* Gantt / Timeline Chart */
+        .gantt-scroller {
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .gantt-sticky-left {
+            position: sticky;
+            left: 0;
+            z-index: 20;
+            box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+        }
+        .gantt-corner-cell {
+            position: sticky;
+            left: 0;
+            top: 0;
+            z-index: 40;
+            box-shadow: 2px 2px 6px -2px rgba(15, 23, 42, 0.1);
+        }
+        .gantt-bar {
+            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+        }
+        .gantt-bar:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.18);
+            filter: brightness(0.97);
+            z-index: 25 !important;
+        }
+        .gantt-diamond {
+            width: 12px;
+            height: 12px;
+            transform: rotate(45deg);
+            border-radius: 2px;
+        }
+        
+        
     </style>
 </head>
 <body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
@@ -133,6 +168,10 @@
                     <button type="button" onclick="switchView('calendar')" id="tab-calendar" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <span>Calendar</span>
+                    </button>
+                    <button id="nav-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                    <i data-lucide="gantt-chart" class="w-4 h-4"></i>
+                    <span>Timeline</span>
                     </button>
                     <button type="button" onclick="switchView('calc')" id="tab-calc" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
                         <i data-lucide="calculator" class="w-4 h-4"></i>
@@ -270,6 +309,10 @@
                     </button>
                     <button type="button" onclick="switchView('calendar')" id="m-tab-calendar" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
+                    </button>
+                    <button id="nav-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                    <i data-lucide="gantt-chart" class="w-4 h-4"></i>
+                    <span>Timeline</span>
                     </button>
                     <button type="button" onclick="switchView('calc')" id="m-tab-calc" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="calculator" class="w-3.5 h-3.5"></i> Calc
@@ -613,6 +656,126 @@
 
                 <!-- Calendar Grid -->
                 <div id="calendarMainContainer" class="w-full bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden"></div>
+            </section>
+
+            <!-- ==================== VIEW: GANTT / TIMELINE ==================== -->
+            <section id="view-gantt" class="app-view hidden space-y-4">
+                <!-- Header & Zoom Controls -->
+                <div class="bg-white rounded-xl border border-jira-border p-4 shadow-2xs space-y-3">
+                    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-lg font-bold text-jira-text">Timeline & Gantt Chart</h2>
+                                <span id="ganttRangeBadge" class="text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 rounded-full"></span>
+                            </div>
+                            <p class="text-xs text-jira-subtext mt-0.5">ดูภาพรวมเส้นเวลาแบบซ้อนชั้น: Campaign → รายการ 1–11 → Tasks ย่อย → Meetings พร้อมไฮไลต์วันหยุดและงานชนกัน</p>
+                        </div>
+    
+                        <div class="flex flex-wrap items-center gap-2">
+                            <!-- Zoom Scale -->
+                            <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-jira-border text-xs font-semibold">
+                                <button type="button" id="gantt-zoom-day" onclick="setGanttZoom('day')" class="gantt-zoom-btn px-2.5 py-1 rounded-md transition-colors">ละเอียด (วัน)</button>
+                                <button type="button" id="gantt-zoom-compact" onclick="setGanttZoom('compact')" class="gantt-zoom-btn px-2.5 py-1 rounded-md transition-colors">กลาง</button>
+                                <button type="button" id="gantt-zoom-week" onclick="setGanttZoom('week')" class="gantt-zoom-btn px-2.5 py-1 rounded-md transition-colors">ภาพรวม</button>
+                            </div>
+    
+                            <!-- Date Navigation -->
+                            <div class="inline-flex items-center bg-white border border-jira-border rounded-lg overflow-hidden text-xs font-semibold">
+                                <button type="button" onclick="shiftGanttRange(-14)" class="px-2.5 py-1.5 hover:bg-slate-100 text-jira-subtext" title="เลื่อนย้อนหลัง 2 สัปดาห์">◀</button>
+                                <button type="button" onclick="focusGanttToday()" class="px-3 py-1.5 hover:bg-blue-50 text-jira-blue border-x border-jira-border">วันนี้</button>
+                                <button type="button" onclick="shiftGanttRange(14)" class="px-2.5 py-1.5 hover:bg-slate-100 text-jira-subtext" title="เลื่อนไปข้างหน้า 2 สัปดาห์">▶</button>
+                            </div>
+    
+                            <button type="button" onclick="autoFitGanttRange()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-jira-text px-2.5 py-1.5 rounded-lg flex items-center gap-1" title="ปรับช่วงเวลาให้ครอบคลุมงานทั้งหมด">
+                                <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                                <span>พอดีงาน</span>
+                            </button>
+                        </div>
+                    </div>
+    
+                    <!-- Filters & Layer Toggles -->
+                    <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="ganttSearchInput" oninput="renderGanttChart()"
+                                placeholder="ค้นหา Campaign, งาน, รายการ 1–11..."
+                                class="text-xs bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 w-52 sm:w-60 focus:outline-none focus:bg-white focus:border-jira-blue">
+    
+                            <select id="ganttStatusFilter" onchange="renderGanttChart()" class="text-xs bg-slate-50 border border-jira-border rounded-lg px-2.5 py-1.5">
+                                <option value="ALL">ทุกสถานะ Campaign</option>
+                                <option value="ACTIVE_ONLY">เฉพาะ Active / Extended</option>
+                                <option value="Planning">Planning</option>
+                                <option value="Completed">Completed</option>
+                                <option value="OVERDUE_ONLY">⚠️ เฉพาะที่มีงานเลยกำหนด</option>
+                            </select>
+    
+                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                                <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-purple-900 border border-purple-200 cursor-pointer select-none">
+                                    <input type="checkbox" id="ganttShowDeliverables" checked onchange="renderGanttChart()" class="rounded text-purple-600">
+                                    <span>รายการ 1–11</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 cursor-pointer select-none">
+                                    <input type="checkbox" id="ganttShowTasks" checked onchange="renderGanttChart()" class="rounded text-jira-blue">
+                                    <span>Tasks ย่อย</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 cursor-pointer select-none">
+                                    <input type="checkbox" id="ganttShowMeetings" checked onchange="renderGanttChart()" class="rounded text-amber-600">
+                                    <span>Meetings</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 text-emerald-900 border border-emerald-200 cursor-pointer select-none">
+                                    <input type="checkbox" id="ganttShowStandalone" checked onchange="renderGanttChart()" class="rounded text-emerald-600">
+                                    <span>งานไม่ผูกแคมเปญ</span>
+                                </label>
+                            </div>
+                        </div>
+    
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="expandAllGantt()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-jira-border hover:bg-slate-100 text-jira-subtext">กางทั้งหมด</button>
+                            <button type="button" onclick="collapseAllGantt()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-jira-border hover:bg-slate-100 text-jira-subtext">พับทั้งหมด</button>
+                        </div>
+                    </div>
+                </div>
+    
+                <!-- KPI Summary Strip -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">Campaigns บนเส้นเวลา</div>
+                        <div id="gantt-kpi-camps" class="text-xl font-bold text-purple-700 mt-0.5">0</div>
+                        <div id="gantt-kpi-camps-sub" class="text-[11px] text-jira-muted">ความคืบหน้าเฉลี่ย 0%</div>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">งานย่อย (Tasks)</div>
+                        <div id="gantt-kpi-tasks" class="text-xl font-bold text-jira-blue mt-0.5">0</div>
+                        <div id="gantt-kpi-tasks-sub" class="text-[11px] text-jira-muted">เสร็จแล้ว 0 รายการ</div>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs">
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">เลยกำหนด (Overdue)</div>
+                        <div id="gantt-kpi-overdue" class="text-xl font-bold text-rose-600 mt-0.5">0</div>
+                        <div class="text-[11px] text-jira-muted">งานที่ยังไม่เสร็จและเลย Due Date</div>
+                    </div>
+                    <div id="ganttPeakCard" onclick="scrollGanttToPeakDay()" class="bg-white p-3.5 rounded-xl border border-amber-200/80 shadow-2xs cursor-pointer hover:bg-amber-50/40 transition-colors">
+                        <div class="text-[11px] font-bold text-amber-800 uppercase">🔥 วันที่งานชนกันสูงสุด</div>
+                        <div id="gantt-kpi-peak" class="text-xl font-bold text-amber-900 mt-0.5">-</div>
+                        <div id="gantt-kpi-peak-sub" class="text-[11px] text-jira-muted">คลิกเพื่อเลื่อนไปดูวันนั้น</div>
+                    </div>
+                </div>
+    
+                <!-- Legend Bar -->
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 bg-white rounded-xl border border-jira-border text-[11px] text-jira-subtext">
+                    <span class="font-bold text-jira-text">คำอธิบายสี:</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-2.5 rounded bg-purple-600 inline-block"></span> Campaign (แถบเข้ม = % เสร็จ)</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rotate-45 bg-amber-500 inline-block"></span> รายการ 1–11 (Milestone)</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-2.5 rounded bg-jira-blue inline-block"></span> Work Task</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-2.5 rounded bg-emerald-500 inline-block"></span> Life / Done</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-2.5 rounded bg-rose-500 inline-block"></span> Overdue</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-4 h-2.5 rounded bg-amber-200 border border-amber-500 inline-block"></span> Meeting</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-0.5 h-3.5 bg-rose-500 inline-block"></span> เส้นวันนี้</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-2.5 rounded bg-rose-100 border border-rose-200 inline-block"></span> วันหยุด</span>
+                </div>
+    
+                <!-- Main Gantt Grid Container -->
+                <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
+                    <div id="ganttChartContainer" class="gantt-scroller overflow-x-auto max-h-[680px] overflow-y-auto relative"></div>
+                </div>
             </section>
 
             <!-- =============================================================== -->
@@ -3176,6 +3339,7 @@
             else if (appState.currentView === 'meetings') renderMeetingsHub();
             else if (appState.currentView === 'board') renderBoard();
             else if (appState.currentView === 'calendar') renderCalendar();
+            else if (appState.currentView === 'gantt') renderGanttChart();
             else if (appState.currentView === 'calc') {
                 renderHolidays();
                 runStandaloneBackwardCalc();
