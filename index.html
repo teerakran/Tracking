@@ -6,6 +6,11 @@
     <title>Personal Jira Tracker — MKT Campaign Hub & Meetings</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: ['selector', '[data-theme="dark"]']
+      };
+    </script>
     <!-- Google Fonts: Inter & Noto Sans Thai -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -62,236 +67,279 @@
           } catch (e) {}
         })();
     </script>
-    <style>
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #CBD5E1;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #94A3B8;
-        }
-        .dragging {
-            opacity: 0.55;
-            transform: rotate(1deg);
-        }
-        .drag-over {
-            background-color: #E9F2FF !important;
-            border: 2px dashed #0C66E4 !important;
-        }
-        .kanban-col {
-            min-height: calc(100vh - 280px);
-        }
-        /* Calendar Fixed Column Ratio & 24-Hour Timeline */
-        .cal-grid-month {
-            display: grid;
-            grid-template-columns: repeat(7, minmax(0, 1fr));
-        }
-        .cal-grid-week {
-            display: grid;
-            grid-template-columns: 64px repeat(7, minmax(0, 1fr));
-        }
-        .cal-grid-day {
-            display: grid;
-            grid-template-columns: 64px minmax(0, 1fr);
-        }
-        .cal-clamp-2 {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-        .cal-busy-stripe {
-            background-image: repeating-linear-gradient(
-                -45deg,
-                rgba(100, 116, 139, 0.08),
-                rgba(100, 116, 139, 0.08) 6px,
-                transparent 6px,
-                transparent 12px
-            );
-        }
-        .cal-event-block {
-            transition: box-shadow 0.15s ease, transform 0.15s ease, z-index 0.1s;
-        }
-        .cal-event-block:hover {
-            z-index: 25 !important;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
-        }
-        /* Gantt / Timeline Chart */
-        .gantt-scroller {
-            scrollbar-width: thin;
-            scrollbar-color: #cbd5e1 transparent;
-        }
-        .gantt-sticky-left {
-            position: sticky;
-            left: 0;
-            z-index: 20;
-            box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
-        }
-        .gantt-corner-cell {
-            position: sticky;
-            left: 0;
-            top: 0;
-            z-index: 40;
-            box-shadow: 2px 2px 6px -2px rgba(15, 23, 42, 0.1);
-        }
-        .gantt-bar {
-            transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
-        }
-        .gantt-bar:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.18);
-            filter: brightness(0.97);
-            z-index: 25 !important;
-        }
-        .gantt-diamond {
-            width: 12px;
-            height: 12px;
-            transform: rotate(45deg);
-            border-radius: 2px;
-        }
-        /* ==================== STABLE LAYOUT (DESKTOP 100% + MOBILE) ==================== */
-        html {
-            font-size: 15px; /* ย่อลงเบาๆ ระดับเดียว (93.75%) ไม่ให้เพี้ยนกับค่า px */
-            -webkit-text-size-adjust: 100%;
-        }
+<style>
+  :root {
+    /* สี CI หลัก (ปรับทับด้วย JS ได้) */
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-contrast: #ffffff;
 
-        body {
-            overflow-x: clip;
-        }
+    /* Light Theme (ค่าเริ่มต้น) */
+    --bg-app: #f8fafc;
+    --bg-surface: #ffffff;
+    --bg-surface-subtle: #f1f5f9;
+    --bg-hover: #e2e8f0;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --border-subtle: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
+    --scrollbar-thumb: #cbd5e1;
+    --scrollbar-thumb-hover: #94a3b8;
+  }
 
-        /* กัน Flex/Grid ลูกดันกล่องแม่จนเด้งหรือล้น */
-        main section,
-        main .grid > *,
-        main .flex > * {
-            min-width: 0;
-        }
+  :root[data-theme="dark"] {
+    --accent-hover: #3b82f6;
 
-        /* แถบแท็บเมนูบนมือถือ: เลื่อนซ้าย-ขวาได้ลื่นๆ แทนการเด้งตกบรรทัด */
-        .ws-scroll-x {
-            overflow-x: auto;
-            flex-wrap: nowrap !important;
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-        }
-        .ws-scroll-x::-webkit-scrollbar {
-            display: none;
-        }
+    /* Dark Theme */
+    --bg-app: #0b1120;
+    --bg-surface: #111827;
+    --bg-surface-subtle: #1e293b;
+    --bg-hover: #273549;
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --border-subtle: #1e293b;
+    --border-strong: #334155;
+    --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.45);
+    --scrollbar-thumb: #334155;
+    --scrollbar-thumb-hover: #475569;
+  }
 
-        /* ตาราง Gantt & Board เลื่อนลื่นทั้งคอมและมือถือ */
-        #ganttChartContainer {
-            max-height: calc(100dvh - 220px);
-            -webkit-overflow-scrolling: touch;
-        }
+  /* ==================== STABLE LAYOUT (DESKTOP 100% + MOBILE) ==================== */
+  html {
+    font-size: 15px;
+    -webkit-text-size-adjust: 100%;
+  }
 
-        /* Modal พอดีจอมือถือและจอเตี้ย ปุ่มไม่ตกขอบ */
-        .fixed.inset-0 > div {
-            max-height: 92dvh;
-        }
+  body {
+    margin: 0;
+    background: var(--bg-app);
+    color: var(--text-primary);
+    overflow-x: clip;
+  }
 
-        /* ปรับระยะขอบและขนาดการ์ดเฉพาะหน้าจอมือถือ */
-        @media (max-width: 640px) {
-            html {
-                font-size: 14px;
-            }
-            #ganttChartContainer {
-                max-height: calc(100dvh - 260px);
-            }
-            main {
-                padding-left: 0.75rem !important;
-                padding-right: 0.75rem !important;
-            }
-        }
+  main section,
+  main .grid > *,
+  main .flex > * {
+    min-width: 0;
+  }
 
-        /* โหมดซ่อน Product เมื่อเปลี่ยนเป็น Workspace ทั่วไป */
-        body.ws-hide-products [data-ws-module="product"] {
-            display: none !important;
-        }
-        :root {
-                  /* สี CI หลัก (ปรับทับด้วย JS ได้) */
-                  --accent: #2563eb;
-                  --accent-hover: #1d4ed8;
-                  --accent-contrast: #ffffff;
-                
-                  /* Light Theme (ค่าเริ่มต้น) */
-                  --bg-app: #f8fafc;
-                  --bg-surface: #ffffff;
-                  --bg-surface-subtle: #f1f5f9;
-                  --bg-hover: #e2e8f0;
-                  --text-primary: #0f172a;
-                  --text-secondary: #475569;
-                  --text-muted: #64748b;
-                  --border-subtle: #e2e8f0;
-                  --border-strong: #cbd5e1;
-                  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06);
-                }
-                
-        :root[data-theme="dark"] {
-                  --accent-hover: #3b82f6;
-                
-                  /* Dark Theme */
-                  --bg-app: #0b1120;
-                  --bg-surface: #111827;
-                  --bg-surface-subtle: #1e293b;
-                  --bg-hover: #273549;
-                  --text-primary: #f8fafc;
-                  --text-secondary: #cbd5e1;
-                  --text-muted: #94a3b8;
-                  --border-subtle: #1e293b;
-                  --border-strong: #334155;
-                  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.45);
-                }
-                
-                /* ตัวอย่างการนำไปใช้ */
-                body {
-                  background: var(--bg-app);
-                  color: var(--text-primary);
-                  margin: 0;
-                }
-                
-                .card, .panel, .modal-box {
-                  background: var(--bg-surface);
-                  border: 1px solid var(--border-subtle);
-                  box-shadow: var(--shadow-card);
-                }
-                
-                .btn-primary {
-                  background: var(--accent);
-                  color: var(--accent-contrast);
-                  border: 1px solid transparent;
-                }
-                
-                .btn-primary:hover {
-                  background: var(--accent-hover);
-                }
-        /* คอนเทนเนอร์แถบนำทาง + ตัวกรองด้านบน */
-        .top-nav-row,
-        .filter-bar {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 6px;
-          max-width: 100%;
-          overflow-x: visible;
-        }
-        
-        /* ป้องกันปุ่ม/แท็บในแถบโดนบีบจนตัวอักษรขาดกลางคำ และลดระยะให้กระชับขึ้น */
-        .top-nav-row button,
-        .top-nav-row a,
-        .filter-bar button {
-          flex-shrink: 0;
-          white-space: nowrap;
-          padding: 6px 10px;
-          font-size: 13px;
-          gap: 6px;
-        }
-    </style>
+  .card,
+  .panel,
+  .modal-box {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border: 1px solid transparent;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  /* แถบนำทาง + ตัวกรองด้านบน (ขึ้นบรรทัดใหม่ได้ตามที่เลือกไว้) */
+  .top-nav-row,
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    overflow-x: visible;
+  }
+
+  .top-nav-row button,
+  .top-nav-row a,
+  .filter-bar button {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 6px 10px;
+    font-size: 13px;
+    gap: 6px;
+  }
+
+  /* ใช้คลาสนี้เฉพาะแถบที่ต้องการบังคับเลื่อนแนวนอนจริงๆ */
+  .ws-scroll-x {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .ws-scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+
+  /* Drag & Kanban */
+  .dragging {
+    opacity: 0.55;
+    transform: rotate(1deg);
+  }
+  .drag-over {
+    background-color: color-mix(in srgb, var(--accent) 12%, transparent) !important;
+    border: 2px dashed var(--accent) !important;
+  }
+  .kanban-col {
+    min-height: calc(100vh - 280px);
+  }
+
+  /* Calendar Fixed Column Ratio & 24-Hour Timeline */
+  .cal-grid-month {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .cal-grid-week {
+    display: grid;
+    grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+  }
+  .cal-grid-day {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .cal-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .cal-busy-stripe {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgba(100, 116, 139, 0.08),
+      rgba(100, 116, 139, 0.08) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+  }
+  .cal-event-block {
+    transition: box-shadow 0.15s ease, transform 0.15s ease, z-index 0.1s;
+  }
+  .cal-event-block:hover {
+    z-index: 25 !important;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  }
+
+  /* Gantt / Timeline Chart */
+  .gantt-scroller {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  .gantt-sticky-left {
+    position: sticky;
+    left: 0;
+    z-index: 20;
+    box-shadow: 2px 0 6px -2px rgba(15, 23, 42, 0.08);
+  }
+  .gantt-corner-cell {
+    position: sticky;
+    left: 0;
+    top: 0;
+    z-index: 40;
+    box-shadow: 2px 2px 6px -2px rgba(15, 23, 42, 0.1);
+  }
+  .gantt-bar {
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+  }
+  .gantt-bar:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.18);
+    filter: brightness(0.97);
+    z-index: 25 !important;
+  }
+  .gantt-diamond {
+    width: 12px;
+    height: 12px;
+    transform: rotate(45deg);
+    border-radius: 2px;
+  }
+
+  #ganttChartContainer {
+    max-height: calc(100dvh - 220px);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .fixed.inset-0 > div {
+    max-height: 92dvh;
+  }
+
+  @media (max-width: 640px) {
+    html {
+      font-size: 14px;
+    }
+    #ganttChartContainer {
+      max-height: calc(100dvh - 260px);
+    }
+    main {
+      padding-left: 0.75rem !important;
+      padding-right: 0.75rem !important;
+    }
+  }
+
+  /* โหมดซ่อน Product เมื่อเปลี่ยนเป็น Workspace ทั่วไป */
+  body.ws-hide-products [data-ws-module="product"] {
+    display: none !important;
+  }
+
+  /* ==================== DARK MODE OVERRIDES FOR TAILWIND / LEGACY CLASSES ==================== */
+  :root[data-theme="dark"],
+  :root[data-theme="dark"] body {
+    background-color: var(--bg-app) !important;
+    color: var(--text-primary) !important;
+  }
+
+  :root[data-theme="dark"] .bg-white,
+  :root[data-theme="dark"] .bg-slate-50,
+  :root[data-theme="dark"] .bg-gray-50,
+  :root[data-theme="dark"] .card,
+  :root[data-theme="dark"] .panel,
+  :root[data-theme="dark"] .modal-box {
+    background-color: var(--bg-surface) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-subtle) !important;
+  }
+
+  :root[data-theme="dark"] .bg-slate-100,
+  :root[data-theme="dark"] .bg-gray-100 {
+    background-color: var(--bg-surface-subtle) !important;
+    color: var(--text-secondary) !important;
+  }
+
+  :root[data-theme="dark"] .text-slate-900,
+  :root[data-theme="dark"] .text-gray-900,
+  :root[data-theme="dark"] .text-black {
+    color: var(--text-primary) !important;
+  }
+
+  :root[data-theme="dark"] .text-slate-600,
+  :root[data-theme="dark"] .text-slate-500,
+  :root[data-theme="dark"] .text-gray-600,
+  :root[data-theme="dark"] .text-gray-500 {
+    color: var(--text-muted) !important;
+  }
+</style>
 </head>
 <body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
 
@@ -378,6 +426,11 @@
                                 <i data-lucide="cloud" class="w-4 h-4 text-jira-blue"></i>
                                 <span>เปิดแถบตั้งค่า Sync URL</span>
                             </button>
+                            <select data-theme-picker onchange="ThemeManager.setMode(this.value)">
+                              <option value="system">ตามเครื่อง (System)</option>
+                              <option value="light">Light</option>
+                              <option value="dark">Dark</option>
+                            </select>
                             <button type="button" onclick="closeDataMenu(); manualPullFromSheet();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
                                 <i data-lucide="refresh-cw" class="w-4 h-4 text-sky-600"></i>
                                 <span>Pull from Sheet</span>
@@ -397,6 +450,7 @@
                                 <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-600"></i>
                                 <span>จัดการโครงสร้าง Product 3 ชั้น</span>
                             </button>
+                            
 
                             <div class="my-1 border-t border-slate-100"></div>
                             <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">JSON Backup</div>
