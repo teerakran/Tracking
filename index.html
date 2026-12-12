@@ -7659,17 +7659,21 @@ function getCampaignStatusBadgeHTML(status) {
                 `;
             };
 
-            const rowsHTML = [];
-
-            model.campaignGroups.forEach(group => {
-                const { campaign: camp, progressPct, overdueCnt, deliverables, directTasks, meetings } = group;
-                const isCampCollapsed = Boolean(ganttState.collapsed[camp.id]);
-                const childTotal = deliverables.length + directTasks.length + meetings.length;
-                const rect = calcGanttBarRect(group.barStart, group.barEnd, totalDays, dayW);
-
-                const campTip = `🚀 [${camp.id}] ${camp.name}\nสถานะ: ${camp.status} • ความคืบหน้า: ${progressPct}%\nระยะเวลา: ${group.barStart || '-'} → ${group.barEnd || '-'}${camp.owner ? `\nOwner: ${camp.owner}` : ''}`;
-
-                let campBarHTML = '';
+                const rowsHTML = [];
+                
+                if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
+                    ganttState.collapsed = {};
+                }
+                
+                model.campaignGroups.forEach(group => {
+                    const { campaign: camp, progressPct, overdueCnt, deliverables, directTasks, meetings } = group;
+                    const isCampCollapsed = Boolean(ganttState.collapsed[camp && camp.id]);
+                    const childTotal = deliverables.length + directTasks.length + meetings.length;
+                    const rect = calcGanttBarRect(group.barStart, group.barEnd, totalDays, dayW);
+                
+                    const campTip = `🚀 [${camp.id}] ${camp.name}\nสถานะ: ${camp.status} • ความคืบหน้า: ${progressPct}%\nระยะเวลา: ${group.barStart || '-'} → ${group.barEnd || '-'}${camp.owner ? `\nOwner: ${camp.owner}` : ''}`;
+                
+                    let campBarHTML = '';
                 if (rect.visible) {
                     campBarHTML = `
                         <div onclick="openCampaignModal('${escapeHTML(camp.id)}')" title="${escapeHTML(campTip)}"
