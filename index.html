@@ -7659,6 +7659,35 @@ function getCampaignStatusBadgeHTML(status) {
                 `;
             };
 
+            function calcGanttBarRect(startYMD, endYMD, totalDays, dayW) {
+                const safeTotalDays = Math.max(1, Number(totalDays) || 14);
+                const safeDayW = Math.max(4, Number(dayW) || 36);
+                const rangeStart = (typeof ganttState !== 'undefined' && ganttState && ganttState.startDate)
+                    ? ganttState.startDate
+                    : (typeof ganttRangeStart !== 'undefined' ? ganttRangeStart : '');
+            
+                if (!startYMD && !endYMD) {
+                    return { left: 0, width: 0, visible: false };
+                }
+            
+                const s = startYMD || endYMD;
+                const e = endYMD || startYMD;
+                const rawStartOffset = rangeStart && typeof diffDaysYMD === 'function' ? diffDaysYMD(rangeStart, s) : 0;
+                const spanDays = typeof diffDaysYMD === 'function' ? Math.max(1, diffDaysYMD(s, e) + 1) : 1;
+            
+                const startIdx = Math.max(0, Math.min(safeTotalDays - 1, rawStartOffset));
+                const endIdx = Math.max(startIdx, Math.min(safeTotalDays - 1, rawStartOffset + spanDays - 1));
+                const visibleSpan = endIdx - startIdx + 1;
+            
+                return {
+                    left: startIdx * safeDayW,
+                    width: Math.max(safeDayW * 0.6, visibleSpan * safeDayW),
+                    visible: rawStartOffset + spanDays > 0 && rawStartOffset < safeTotalDays
+                };
+            }
+            window.calcGanttBarRect = calcGanttBarRect;
+
+        
                 const rowsHTML = [];
                 
                 if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
