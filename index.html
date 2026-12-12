@@ -587,6 +587,45 @@
   background-color: var(--accent-soft) !important;
   color: var(--accent-text) !important;
 }  
+:root {
+  --accent-color: #0C66E4;
+  --accent-hover: #0055CC;
+  --accent-soft: #E9F2FF;
+  --accent-text: #0C66E4;
+}
+
+:root[data-theme="dark"] {
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-text: #7dd3fc;
+}
+
+.bg-jira-blue {
+  background-color: var(--accent-color) !important;
+}
+
+.bg-jira-blueHover:hover,
+.hover\:bg-jira-blueHover:hover {
+  background-color: var(--accent-hover) !important;
+}
+
+.text-jira-blue {
+  color: var(--accent-text) !important;
+}
+
+.border-jira-blue {
+  border-color: var(--accent-color) !important;
+}
+
+.bg-jira-blueLight,
+.bg-blue-50 {
+  background-color: var(--accent-soft) !important;
+}
+
+body.ws-hide-products [data-ws-module="product"] {
+  display: none !important;
+}
+
+        
     </style>
 </head>
 
@@ -849,27 +888,27 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="font-bold text-base sm:text-lg text-jira-text flex items-center gap-2">
                                 <i data-lucide="megaphone" class="w-5 h-5 text-jira-blue"></i>
-                                <span>MKT Campaign Hub & Monthly Requirement Intake</span>
+                                <span id="wsCampaignHubTitle">Campaign &amp; Requirement Hub</span>
                             </h2>
-                            <span id="campaignTotalBadge" class="text-xs font-bold bg-blue-50 text-jira-blue px-2.5 py-0.5 rounded-full border border-blue-200">0 Campaigns</span>
+                            <span id="campaignTotalBadge" class="text-xs font-bold bg-blue-50 text-jira-blue px-2.5 py-0.5 rounded-full border border-blue-200">0 Items</span>
                         </div>
-                        <p class="text-xs text-jira-subtext mt-1">
-                            จัดการแคมเปญรายเดือน • Product Offer 3 ชั้น (Cascading Multi-select เลือกข้ามขาได้) • Base Lead Criteria + Strategy • รายการ Request 1–11 พร้อม Detail & Criteria รายช่องทาง และประวัติแก้เกณฑ์รายเดือน
+                        <p id="wsCampaignHubDesc" class="text-xs text-jira-subtext mt-1">
+                            จัดการรายการหลักรายเดือน • กำหนดหมวดงานย่อยได้ตามสายงาน • รายละเอียด เกณฑ์ และประวัติการปรับแก้รายเดือน
                         </p>
                     </div>
-
+                
                     <div class="flex flex-wrap items-center gap-2">
-                        <button type="button" onclick="openProductCatalogModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold px-3 py-2 rounded-lg border border-emerald-200 flex items-center gap-1.5 transition-colors">
+                        <button type="button" data-ws-module="product" onclick="openProductCatalogModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold px-3 py-2 rounded-lg border border-emerald-200 flex items-center gap-1.5 transition-colors">
                             <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-700"></i>
-                            <span>จัดการ Product 3 ชั้น</span>
+                            <span id="wsProductTreeBtnLabel">จัดการโครงสร้างกลุ่ม</span>
                         </button>
                         <button type="button" onclick="openDeliverableCatalogModal()" class="bg-slate-100 hover:bg-slate-200 text-jira-text text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 flex items-center gap-1.5 transition-colors">
                             <i data-lucide="list-checks" class="w-4 h-4 text-purple-600"></i>
-                            <span>ตั้งชื่อ 1–11 & Strategy</span>
+                            <span id="wsCatalogBtnLabel">ตั้งชื่อหมวดงานย่อย</span>
                         </button>
                         <button type="button" onclick="openCampaignModal()" class="bg-jira-blue hover:bg-jira-blueHover text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg shadow-xs flex items-center gap-1.5 transition-colors">
                             <i data-lucide="plus" class="w-4 h-4"></i>
-                            <span>สร้าง Campaign ใหม่</span>
+                            <span id="wsCreateCampaignBtnLabel">สร้างรายการใหม่</span>
                         </button>
                     </div>
                 </div>
@@ -8713,8 +8752,8 @@ function getCampaignStatusBadgeHTML(status) {
         const WORKSPACE_ACCENT_KEY = 'ws_accent_theme_v1';
 
         function darkenHex(hex, percent = 15) {
-          const clean = hex.replace('#', '');
-          if (clean.length !== 6) return '#0747a6';
+          const clean = String(hex || '').replace('#', '');
+          if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '#0055CC';
           const num = parseInt(clean, 16);
           const amt = Math.round(2.55 * percent);
           const r = Math.max(0, (num >> 16) - amt);
@@ -8724,6 +8763,7 @@ function getCampaignStatusBadgeHTML(status) {
         }
         
         function setWorkspaceAccent(accentHex, hoverHex = null, softHex = null) {
+          if (!/^#[0-9a-fA-F]{6}$/.test(accentHex || '')) return;
           const root = document.documentElement;
           const resolvedHover = hoverHex || darkenHex(accentHex, 15);
           const resolvedSoft = softHex || `${accentHex}1f`;
@@ -8731,31 +8771,60 @@ function getCampaignStatusBadgeHTML(status) {
           root.style.setProperty('--accent-color', accentHex);
           root.style.setProperty('--accent-hover', resolvedHover);
           root.style.setProperty('--accent-soft', resolvedSoft);
+          root.style.setProperty('--accent', accentHex);
         
           const picker = document.getElementById('wsCustomAccentPicker');
-          if (picker && /^#[0-9a-fA-F]{6}$/.test(accentHex)) {
+          if (picker && picker.value.toLowerCase() !== accentHex.toLowerCase()) {
             picker.value = accentHex;
           }
         
-          localStorage.setItem(
-            WORKSPACE_ACCENT_KEY,
-            JSON.stringify({ accent: accentHex, hover: resolvedHover, soft: resolvedSoft })
-          );
+          try {
+            localStorage.setItem(
+              WORKSPACE_ACCENT_KEY,
+              JSON.stringify({ accent: accentHex, hover: resolvedHover, soft: resolvedSoft })
+            );
+            localStorage.setItem('ws_accent_color', accentHex);
+          } catch (e) {}
         }
         
         function loadWorkspaceAccent() {
           try {
             const saved = JSON.parse(localStorage.getItem(WORKSPACE_ACCENT_KEY) || 'null');
-            if (saved?.accent) {
+            if (saved && saved.accent) {
               setWorkspaceAccent(saved.accent, saved.hover, saved.soft);
             }
-          } catch (e) {
-            console.warn('Cannot load accent theme:', e);
-          }
+          } catch (e) {}
         }
         
-        // เรียกตอนโหลดหน้าเว็บ
+        function applyWorkspaceModuleAndLabels() {
+          const settings = typeof getWorkspaceSettings === 'function' ? getWorkspaceSettings() : null;
+          const enableProducts = settings ? Boolean(settings.enableProducts) : true;
+          document.body.classList.toggle('ws-hide-products', !enableProducts);
+        
+          const campLabel = (settings && settings.labels && settings.labels.campaign) || 'Campaign';
+          const delivLabel = (settings && settings.labels && settings.labels.deliverable) || 'Deliverables';
+          const prodLabel = (settings && settings.labels && settings.labels.product) || 'Product';
+          const activeItemsCount = typeof getDeliverableCatalog === 'function' ? getDeliverableCatalog().length : 0;
+        
+          const titleEl = document.getElementById('wsCampaignHubTitle');
+          const descEl = document.getElementById('wsCampaignHubDesc');
+          const prodBtnEl = document.getElementById('wsProductTreeBtnLabel');
+          const catBtnEl = document.getElementById('wsCatalogBtnLabel');
+          const createBtnEl = document.getElementById('wsCreateCampaignBtnLabel');
+        
+          if (titleEl) titleEl.textContent = `${campLabel} Hub & Requirement Intake`;
+          if (descEl) {
+            descEl.textContent = enableProducts
+              ? `จัดการ ${campLabel} รายเดือน • ${prodLabel} Offer 3 ชั้น • เกณฑ์หลัก & กลยุทธ์ • ${delivLabel} (${activeItemsCount} หมวดที่ตั้งค่าไว้) และประวัติแก้เกณฑ์รายเดือน`
+              : `จัดการ ${campLabel} รายเดือน • เกณฑ์หลัก & กลยุทธ์ • ${delivLabel} (${activeItemsCount} หมวดที่ตั้งค่าไว้) และประวัติแก้เกณฑ์รายเดือน`;
+          }
+          if (prodBtnEl) prodBtnEl.textContent = `จัดการโครงสร้าง ${prodLabel}`;
+          if (catBtnEl) catBtnEl.textContent = `ตั้งชื่อ ${delivLabel} & Strategy`;
+          if (createBtnEl) createBtnEl.textContent = `สร้าง ${campLabel} ใหม่`;
+        }
+        
         loadWorkspaceAccent();
+        window.addEventListener('DOMContentLoaded', applyWorkspaceModuleAndLabels);
 
         function applyWorkspacePreset(presetKey) {
             const preset = WORKSPACE_PRESETS[presetKey];
