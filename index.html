@@ -10127,6 +10127,259 @@ function saveWorkspaceSettings() {
         
         ThemeManager.init();
     </script>
+    <!-- ==================== NOTION-STYLE TIMELINE & FULL-WIDTH PATCH ==================== -->
+<style id="notionTimelineFullWidthPatchCSS">
+    /* 1. ปลดล็อกพื้นที่ให้เต็มจอ 100% */
+    main {
+        max-width: none !important;
+        width: 100% !important;
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+
+    /* 2. แถบ Nav และ Kanban Board เลื่อนซ้าย-ขวาได้ลื่นทุกขนาดจอ */
+    .ws-scroll-x {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+    }
+    #view-board > .grid,
+    #kanbanBoardContainer {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        overflow-x: auto !important;
+        align-items: flex-start !important;
+        gap: 1rem !important;
+        width: 100% !important;
+        padding-bottom: 0.75rem;
+        -webkit-overflow-scrolling: touch;
+    }
+    #view-board > .grid > div,
+    #kanbanBoardContainer > div {
+        flex: 1 0 280px !important;
+        min-width: 280px !important;
+    }
+
+    /* 3. Gantt Chart เต็มความสูงจอ + เลื่อนซ้าย-ขวาลื่นแบบ Notion */
+    #ganttChartContainer {
+        width: 100% !important;
+        max-height: calc(100dvh - 210px) !important;
+        overflow-x: auto !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scroll-behavior: smooth;
+    }
+    #ganttChartContainer > div {
+        min-width: 100% !important;
+    }
+    #ganttChartContainer .gantt-sticky-left,
+    #ganttChartContainer .gantt-corner-cell {
+        position: sticky !important;
+        left: 0 !important;
+        z-index: 25 !important;
+    }
+    #ganttChartContainer .gantt-corner-cell {
+        z-index: 35 !important;
+    }
+
+    @media (max-width: 640px) {
+        #view-board > .grid > div,
+        #kanbanBoardContainer > div {
+            flex: 0 0 84vw !important;
+            min-width: 84vw !important;
+        }
+    }
+</style>
+
+<script id="notionTimelineFullWidthPatchJS">
+(function () {
+    // ตัวกันคลิกเบิ้ลจาก onclick + document click listener ของเดิม
+    const _lastActionTs = {};
+    function isDuplicateTrigger(key, windowMs = 90) {
+        const now = Date.now();
+        if (_lastActionTs[key] && (now - _lastActionTs[key]) < windowMs) return true;
+        _lastActionTs[key] = now;
+        return false;
+    }
+
+    // 1. ล็อกความกว้างต่อวันสไตล์ Notion (ไม่หดเมื่อสลับ Range)
+    window.getGanttDayWidth = function () {
+        const z = typeof normalizeGanttZoom === 'function' ? normalizeGanttZoom(ganttState.zoom) : (ganttState.zoom || 'day');
+        if (z === 'compact') return 24;
+        if (z === 'week') return 14;
+        return 40; // แบบ Notion 40px/วัน
+    };
+
+    function getNotionSpanByZoom(zoom) {
+        const z = typeof normalizeGanttZoom === 'function' ? normalizeGanttZoom(zoom) : zoom;
+        if (z === 'week') return 180;    // 6 เดือน
+        if (z === 'compact') return 120; // 4 เดือน
+        return 90;                       // 3 เดือน (เลื่อนซ้าย-ขวาได้ยาวๆ)
+    }
+
+    // 2. แก้ calcGanttBarRect ให้ส่งค่าครบทั้ง left/width และ leftPx/widthPx + clipped
+    window.calcGanttBarRect = function (startYMD, endYMD, totalDays, dayW) {
+        if (typeof ensureGanttRangeInitialized === 'function') ensureGanttRangeInitialized(false);
+        const safeTotal = Math.max(1, Number(totalDays) || 90);
+        const safeW = Math.max(8, Number(dayW) || window.getGanttDayWidth());
+        const rangeStart = (window.ganttState && ganttState.startDate) || getLocalTodayYMD();
+
+        if (!startYMD && !endYMD) {
+            return { left: 0, width: 0, leftPx: 0, widthPx: 0, clippedLeft: false, clippedRight: false, visible: false };
+        }
+        const s = startYMD || endYMD;
+        const e = endYMD || startYMD;
+        const startOffset = diffDaysYMD(rangeStart, s);
+        const spanDays = Math.max(1, diffDaysYMD(s, e) + 1);
+        const endOffset = startOffset + spanDays - 1;
+
+        const visible = (endOffset >= 0) && (startOffset < safeTotal);
+        if (!visible) {
+            return { left: 0, width: 0, leftPx: 0, widthPx: 0, clippedLeft: false, clippedRight: false, visible: false };
+        }
+
+        const clippedLeft = startOffset < 0;
+        const clippedRight = endOffset >= safeTotal;
+        const clampedStart = Math.max(0, Math.min(safeTotal - 1, startOffset));
+        const clampedEnd = Math.max(clampedStart, Math.min(safeTotal - 1, endOffset));
+        const visibleDays = clampedEnd - clampedStart + 1;
+
+        const leftPx = Math.round(clampedStart * safeW);
+        const widthPx = Math.max(Math.min(safeW, 24), Math.round(visibleDays * safeW));
+
+        return { left: leftPx, width: widthPx, leftPx, widthPx, clippedLeft, clippedRight, visible: true };
+    };
+
+    // 3. แก้ scrollGanttToDate ให้เจอ #ganttChartContainer จริง และเลื่อนไปจอดตรงเส้นแดง
+    window.scrollGanttToDate = function (targetYMD) {
+        const container = document.getElementById('ganttChartContainer');
+        if (!container || !window.ganttState || !ganttState.startDate) return;
+        const dayW = window.getGanttDayWidth();
+        const ymd = targetYMD || getLocalTodayYMD();
+        const offsetDays = diffDaysYMD(ganttState.startDate, ymd);
+        const leftW = window.innerWidth < 640 ? 168 : (window.innerWidth < 1400 ? 250 : 290);
+        const visibleTimelineW = Math.max(200, container.clientWidth - leftW);
+        const targetLeft = Math.max(0, Math.round(offsetDays * dayW - visibleTimelineW * 0.25));
+        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    };
+
+    // 4. ตั้งช่วงเริ่มต้นให้ยาวแบบ Notion (มีวันก่อนหน้าและวันข้างหน้าให้ Scroll อิสระ)
+    window.ensureGanttRangeInitialized = function (forceResetToToday = false) {
+        const today = getLocalTodayYMD();
+        const z = normalizeGanttZoom(ganttState.zoom);
+        const span = getNotionSpanByZoom(z);
+
+        if (forceResetToToday || !ganttState.startDate || !ganttState.endDate) {
+            const start = addDaysYMD(today, -Math.floor(span * 0.2));
+            const end = addDaysYMD(start, span - 1);
+            syncGanttRangeVars(start, end);
+            return;
+        }
+        const currentSpan = diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1;
+        if (currentSpan < 14 || currentSpan > 240) {
+            const start = addDaysYMD(today, -Math.floor(span * 0.2));
+            const end = addDaysYMD(start, span - 1);
+            syncGanttRangeVars(start, end);
+        } else {
+            syncGanttRangeVars(ganttState.startDate, ganttState.endDate);
+        }
+    };
+
+    // 5. แก้ปุ่มเปลี่ยน Zoom ไม่ให้ค้างและไม่ให้คอลัมน์หด
+    window.setGanttZoomMode = function (mode) {
+        const z = normalizeGanttZoom(mode);
+        if (isDuplicateTrigger('zoom_' + z)) return;
+
+        ganttState.zoom = z;
+        const today = getLocalTodayYMD();
+        const span = getNotionSpanByZoom(z);
+        const start = addDaysYMD(today, -Math.floor(span * 0.2));
+        syncGanttRangeVars(start, addDaysYMD(start, span - 1));
+
+        if (typeof renderGanttChart === 'function') renderGanttChart();
+        if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
+        setTimeout(() => window.scrollGanttToDate(today), 30);
+    };
+    window.setGanttZoom = window.setGanttZoomMode;
+
+    // 6. แก้ปุ่ม "วันนี้" ให้เลื่อน Scroll ไปจอดตรงวันนี้ทันที
+    window.jumpGanttToToday = function () {
+        if (isDuplicateTrigger('today')) return;
+        const today = getLocalTodayYMD();
+        const z = normalizeGanttZoom(ganttState.zoom);
+        const span = getNotionSpanByZoom(z);
+        const start = addDaysYMD(today, -Math.floor(span * 0.2));
+        syncGanttRangeVars(start, addDaysYMD(start, span - 1));
+
+        if (typeof renderGanttChart === 'function') renderGanttChart();
+        if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
+        setTimeout(() => window.scrollGanttToDate(today), 30);
+    };
+    window.focusGanttToday = window.jumpGanttToToday;
+
+    // 7. แก้ปุ่ม ◀ ▶ ไม่ให้รันเบิ้ล 2 รอบ
+    window.shiftGanttRange = function (deltaDays) {
+        if (isDuplicateTrigger('shift')) return;
+        window.ensureGanttRangeInitialized(false);
+        const days = Number(deltaDays) || 0;
+        syncGanttRangeVars(addDaysYMD(ganttState.startDate, days), addDaysYMD(ganttState.endDate, days));
+        if (typeof renderGanttChart === 'function') renderGanttChart();
+    };
+
+    // 8. แก้ปุ่ม "พอดีงาน" ให้ดึงจาก appState จริง เลือก Zoom เหมาะสม และไม่ค้าง
+    window.autoFitGanttRange = function () {
+        if (isDuplicateTrigger('autofit')) return;
+        const today = getLocalTodayYMD();
+        const dates = [];
+
+        const collectDates = (obj) => {
+            if (!obj || typeof obj !== 'object') return;
+            ['startDate', 'endDate', 'dueDate', 'start', 'end', 'due', 'barStart', 'barEnd', 'date'].forEach(k => {
+                if (typeof obj[k] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(obj[k])) {
+                    dates.push(obj[k].slice(0, 10));
+                }
+            });
+        };
+
+        if (typeof appState !== 'undefined' && appState) {
+            (appState.tasks || []).forEach(collectDates);
+            (appState.campaigns || []).forEach(collectDates);
+            (appState.meetings || []).forEach(collectDates);
+        }
+
+        if (dates.length > 0) {
+            dates.sort();
+            const firstTaskDate = dates[0];
+            const minD = addDaysYMD(firstTaskDate, -5);
+            const maxD = addDaysYMD(dates[dates.length - 1], 10);
+            const rawSpan = diffDaysYMD(minD, maxD) + 1;
+            const span = Math.max(45, Math.min(200, rawSpan));
+
+            // เลือก Zoom ที่เหมาะสมอัตโนมัติ (สลับกลับได้เสมอ)
+            ganttState.zoom = rawSpan > 75 ? 'week' : (rawSpan > 35 ? 'compact' : 'day');
+            syncGanttRangeVars(minD, addDaysYMD(minD, span - 1));
+
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+            if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
+            setTimeout(() => window.scrollGanttToDate(firstTaskDate), 40);
+        } else {
+            window.jumpGanttToToday();
+        }
+    };
+
+    // 9. รีเรนเดอร์และเลื่อนไปวันปัจจุบันตอนเปิดแท็บ Timeline ครั้งแรก
+    window.addEventListener('DOMContentLoaded', () => {
+        setTimeout(() => {
+            window.ensureGanttRangeInitialized(true);
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+            if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
+            window.scrollGanttToDate(getLocalTodayYMD());
+        }, 120);
+    });
+})();
+</script>
+<!-- ==================== END PATCH ==================== -->                    
 </body>
 
 <footer class="mt-10 border-t border-slate-300 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/70 py-4 px-4 text-xs text-slate-600 dark:text-slate-300">
