@@ -2875,11 +2875,17 @@ body.ws-hide-products [data-ws-module="product"] {
         }
 
         function getDeliverableCatalogFromRaw(raw) {
-            const list = Array.isArray(raw) ? raw : DEFAULT_DELIVERABLE_CATALOG;
-            return DEFAULT_DELIVERABLE_CATALOG.map(base => {
-                const found = list.find(item => item && (item.slot === base.slot || item.key === base.key));
-                return { slot: base.slot, key: base.key, label: (found && found.label) ? found.label : base.label };
-            });
+            if (Array.isArray(raw) && raw.length > 0) {
+                return raw
+                    .map((item, idx) => item && typeof item === 'object' ? {
+                        slot: Number(item.slot) || (idx + 1),
+                        key: String(item.key || `slot_${idx + 1}`).trim(),
+                        label: String(item.label || '').trim()
+                    } : null)
+                    .filter(item => item && item.label)
+                    .map((item, idx) => ({ ...item, slot: idx + 1 }));
+            }
+            return DEFAULT_DELIVERABLE_CATALOG.map((base, idx) => ({ ...base, slot: idx + 1 }));
         }
 
         function getStrategyCatalogFromRaw(raw) {
@@ -2892,9 +2898,16 @@ body.ws-hide-products [data-ws-module="product"] {
 
         function normalizeCampaign(camp) {
             const deliverables = {};
-            DEFAULT_DELIVERABLE_CATALOG.forEach(slotDef => {
-                const ex = (camp && camp.deliverables && camp.deliverables[slotDef.key]) || {};
-                deliverables[slotDef.key] = {
+            const keysSet = new Set(DEFAULT_DELIVERABLE_CATALOG.map(d => d.key));
+            if (typeof getDeliverableCatalog === 'function') {
+                getDeliverableCatalog().forEach(d => { if (d && d.key) keysSet.add(d.key); });
+            }
+            if (camp && camp.deliverables && typeof camp.deliverables === 'object') {
+                Object.keys(camp.deliverables).forEach(k => { if (k) keysSet.add(k); });
+            }
+            keysSet.forEach(key => {
+                const ex = (camp && camp.deliverables && camp.deliverables[key]) || {};
+                deliverables[key] = {
                     enabled: Boolean(ex.enabled),
                     detail: ex.detail || '',
                     additionalCriteria: ex.additionalCriteria || '',
@@ -4849,8 +4862,15 @@ function getCampaignStatusBadgeHTML(status) {
         }
 
         function resetCatalogDefaults() {
-            appState.deliverableCatalog = JSON.parse(JSON.stringify(DEFAULT_DELIVERABLE_CATALOG));
+            const defaults = JSON.parse(JSON.stringify(DEFAULT_DELIVERABLE_CATALOG));
+            appState.deliverableCatalog = defaults;
             appState.strategyCatalog = JSON.parse(JSON.stringify(DEFAULT_STRATEGY_CATALOG));
+            if (appState.workspaceSettings && typeof appState.workspaceSettings === 'object') {
+                appState.workspaceSettings.catalog = defaults.map((d, idx) => ({ slot: idx + 1, key: d.key, label: d.label }));
+                try { if (typeof WS_SETTINGS_LS_KEY !== 'undefined') localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(appState.workspaceSettings)); } catch (_) {}
+            }
+            if (typeof applyWorkspaceSettingsToUI === 'function') applyWorkspaceSettingsToUI();
+            if (typeof commitStateChange === 'function') commitStateChange();
             openDeliverableCatalogModal();
             showToast('คืนค่าชื่อเริ่มต้นแล้ว');
         }
@@ -8566,11 +8586,17 @@ function getCampaignStatusBadgeHTML(status) {
         const __ORIG_GET_DELIVERABLE_CATALOG = (typeof getDeliverableCatalog === 'function')
             ? getDeliverableCatalog
             : () => [];
-        const __NATIVE_DELIVERABLE_CATALOG = __ORIG_GET_DELIVERABLE_CATALOG().map((d, idx) => ({
-            slot: d.slot || (idx + 1),
-            key: d.key || `slot_${idx + 1}`,
-            label: d.label || `รายการ ${idx + 1}`
-        }));
+        const __NATIVE_DELIVERABLE_CATALOG = (typeof DEFAULT_DELIVERABLE_CATALOG !== 'undefined' && Array.isArray(DEFAULT_DELIVERABLE_CATALOG))
+            ? DEFAULT_DELIVERABLE_CATALOG.map((d, idx) => ({
+                slot: d.slot || (idx + 1),
+                key: d.key || `slot_${idx + 1}`,
+                label: d.label || `รายการ ${idx + 1}`
+            }))
+            : __ORIG_GET_DELIVERABLE_CATALOG().map((d, idx) => ({
+                slot: d.slot || (idx + 1),
+                key: d.key || `slot_${idx + 1}`,
+                label: d.label || `รายการ ${idx + 1}`
+            }));
 
         const WORKSPACE_PRESETS = {
             marketing: {
@@ -9068,6 +9094,7 @@ function saveWorkspaceSettings() {
         function applyWorkspaceSettingsToUI() {
             const ws = getWorkspaceSettings();
             tagProductModulesForToggle();
+            if (typeof applyWorkspaceModuleAndLabels === 'function') applyWorkspaceModuleAndLabels();
             document.body.classList.toggle('ws-hide-products', !ws.enableProducts);
 
             // อัปเดตคำเรียกบนหัวหน้าต่าง Template & Brief Anchor
