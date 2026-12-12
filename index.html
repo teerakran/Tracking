@@ -939,7 +939,7 @@ body.ws-hide-products [data-ws-module="product"] {
                         </select>
 
                         <select id="campaignDeliverableFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
-                            <option value="ALL">ทุกประเภทรายการ (1–11)</option>
+                            <option value="ALL">ทุกประเภทรายการ</option>
                         </select>
                     </div>
 
@@ -956,7 +956,7 @@ body.ws-hide-products [data-ws-module="product"] {
                         <div id="camp-stat-active-sub" class="text-xs text-jira-muted mt-0.5">จากทั้งหมด 0 Campaigns</div>
                     </div>
                     <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
-                        <div class="text-[11px] font-bold text-jira-subtext uppercase">REQUESTED DELIVERABLES (1–11)</div>
+                        <div class="text-[11px] font-bold text-jira-subtext uppercase">REQUESTED DELIVERABLES</div>
                         <div id="camp-stat-items" class="text-2xl font-bold text-jira-text mt-1">0 รายการ</div>
                         <div id="camp-stat-items-sub" class="text-xs text-jira-muted mt-0.5">ส่งออก/เสร็จสิ้นแล้ว 0 รายการ</div>
                     </div>
@@ -1398,7 +1398,7 @@ body.ws-hide-products [data-ws-module="product"] {
                         </div>
                     </div>
                     <div class="bg-white p-4 rounded-xl border border-jira-border shadow-2xs">
-                        <div class="text-xs font-medium text-jira-subtext">DELIVERABLES DONE (1–11)</div>
+                        <div class="text-xs font-medium text-jira-subtext">DELIVERABLES DONE</div>
                         <div class="mt-2 flex items-baseline gap-2">
                             <span id="stat-deliv-done" class="text-2xl font-bold text-emerald-700">0/0</span>
                             <span class="text-xs text-jira-muted">ส่งออก/เสร็จสิ้น</span>
@@ -1423,7 +1423,7 @@ body.ws-hide-products [data-ws-module="product"] {
                 <!-- Breakdown Charts -->
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                     <div class="bg-white p-5 rounded-xl border border-jira-border shadow-2xs">
-                        <h3 class="font-bold text-sm text-jira-text mb-4">สัดส่วนรายการ Deliverables (1–11) ในเดือนที่เลือก</h3>
+                        <h3 class="font-bold text-sm text-jira-text mb-4">สัดส่วนรายการ Deliverables ในเดือนที่เลือก</h3>
                         <div id="chart-deliverables" class="space-y-3"></div>
                     </div>
                     <div class="bg-white p-5 rounded-xl border border-jira-border shadow-2xs">
@@ -4130,7 +4130,7 @@ body.ws-hide-products [data-ws-module="product"] {
             const catalog = getDeliverableCatalog();
             if (delivSelect) {
                 const prev = delivSelect.value;
-                delivSelect.innerHTML = '<option value="ALL">ทุกประเภทรายการ (1–11)</option>' +
+                delivSelect.innerHTML = '<option value="ALL">ทุกประเภทรายการ</option>' +
                     catalog.map(c => `<option value="${c.key}">#${c.slot} ${escapeHTML(c.label)}</option>`).join('');
                 if ([...delivSelect.options].some(o => o.value === prev)) delivSelect.value = prev;
             }
