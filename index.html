@@ -876,7 +876,7 @@ body.ws-hide-products [data-ws-module="product"] {
         </div>
 
         <!-- Main Content Area -->
-        <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5">
+       <main class="flex-1 w-full max-w-none mx-auto px-3 sm:px-5 py-4">
 
             <!-- =============================================================== -->
             <!-- VIEW 1: CAMPAIGN HUB                                            -->
@@ -9826,14 +9826,41 @@ function saveWorkspaceSettings() {
                     [id*="kpi"], [id*="Badge"], .font-mono {
                         font-variant-numeric: tabular-nums;
                     }
-
+                    
                     /* กันปุ่มใน Header ตัดคำประหลาดและไม่เด้งขึ้นลง */
                     header button, nav button {
                         white-space: nowrap;
                         flex-shrink: 0;
                     }
-
-                    /* มือถือ (< 640px): ปรับ Gantt ให้เห็นแท่งเวลาจริง และ Kanban เลื่อนซ้ายขวาได้ */
+                    
+                    /* แถบ Nav และพื้นที่ที่ต้องเลื่อนซ้าย-ขวา */
+                    .ws-scroll-x {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        overflow-x: auto !important;
+                        -webkit-overflow-scrolling: touch;
+                    }
+                    
+                    /* Kanban Board: ใช้พื้นที่เต็มจอเมื่อจอกว้าง และเลื่อนซ้าย-ขวาได้ทันทีเมื่อจอแคบ */
+                    #view-board > .grid,
+                    #kanbanBoardContainer {
+                        display: flex !important;
+                        flex-wrap: nowrap !important;
+                        overflow-x: auto !important;
+                        align-items: flex-start !important;
+                        gap: 1rem !important;
+                        width: 100% !important;
+                        padding-bottom: 0.75rem;
+                        -webkit-overflow-scrolling: touch;
+                    }
+                    
+                    #view-board > .grid > div,
+                    #kanbanBoardContainer > div {
+                        flex: 1 0 280px !important;
+                        min-width: 280px !important;
+                    }
+                    
+                    /* มือถือ (< 640px): ปรับ Gantt คอลัมน์ซ้ายให้แคบลง และ Kanban เลื่อนทีละการ์ด */
                     @media (max-width: 640px) {
                         header {
                             padding-left: 0.75rem !important;
@@ -9845,20 +9872,15 @@ function saveWorkspaceSettings() {
                             min-width: 168px !important;
                             max-width: 168px !important;
                         }
-                        #view-board .grid,
+                        #view-board > .grid,
                         #kanbanBoardContainer {
-                            display: flex !important;
-                            flex-wrap: nowrap !important;
-                            overflow-x: auto !important;
                             gap: 0.75rem !important;
                             scroll-snap-type: x proximity;
-                            padding-bottom: 0.5rem;
-                            -webkit-overflow-scrolling: touch;
                         }
-                        #view-board .grid > div,
+                        #view-board > .grid > div,
                         #kanbanBoardContainer > div {
+                            flex: 0 0 84vw !important;
                             min-width: 84vw !important;
-                            flex-shrink: 0 !important;
                             scroll-snap-align: start;
                         }
                     }
