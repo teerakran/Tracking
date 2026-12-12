@@ -2281,7 +2281,13 @@ body.ws-hide-products [data-ws-module="product"] {
         ];
         const SYNC_URL_KEY = 'personal_jira_sheet_url_v1';
         const AUTO_SYNC_KEY = 'personal_jira_auto_sync_v1';
-        const TODAY_STR = '2026-12-10';
+        const TODAY_STR = (() => {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        })();
 
         const DEFAULT_PRODUCT_TREE = [
             {
@@ -7488,15 +7494,15 @@ function getCampaignStatusBadgeHTML(status) {
         
         function normalizeGanttZoom(mode) {
             const val = String(mode || '').toLowerCase().trim();
-            if (val === 'week' || val === 'กลาง' || val.includes('กลาง')) return 'week';
-            if (val === 'month' || val === 'overview' || val === 'ภาพรวม' || val.includes('ภาพรวม')) return 'month';
+            if (val === 'compact' || val === 'medium' || val === 'กลาง' || val.includes('กลาง')) return 'compact';
+            if (val === 'week' || val === 'month' || val === 'overview' || val === 'ภาพรวม' || val.includes('ภาพรวม')) return 'week';
             return 'day';
         }
         
         function getGanttDayWidth() {
             const z = normalizeGanttZoom(ganttState.zoom);
-            if (z === 'week') return 22;
-            if (z === 'month') return 12;
+            if (z === 'compact') return 22;
+            if (z === 'week') return 12;
             return 44;
         }
         window.getGanttDayWidth = getGanttDayWidth;
@@ -7511,7 +7517,7 @@ function getCampaignStatusBadgeHTML(status) {
         function ensureGanttRangeInitialized(forceResetToToday = false) {
             const today = getLocalTodayYMD();
             const z = normalizeGanttZoom(ganttState.zoom);
-            const spanByZoom = z === 'month' ? 60 : (z === 'week' ? 28 : 18);
+            const spanByZoom = z === 'week' ? 60 : (z === 'compact' ? 28 : 18);
         
             if (forceResetToToday || !ganttState.startDate || !ganttState.endDate) {
                 const start = addDaysYMD(today, -3);
@@ -7544,7 +7550,7 @@ function getCampaignStatusBadgeHTML(status) {
         function jumpGanttToToday() {
             const today = getLocalTodayYMD();
             const z = normalizeGanttZoom(ganttState.zoom);
-            const spanByZoom = z === 'month' ? 60 : (z === 'week' ? 28 : 18);
+            const spanByZoom = z === 'week' ? 60 : (z === 'compact' ? 28 : 18);
             const start = addDaysYMD(today, -3);
             const end = addDaysYMD(start, spanByZoom - 1);
             syncGanttRangeVars(start, end);
@@ -7556,7 +7562,7 @@ function getCampaignStatusBadgeHTML(status) {
         function setGanttZoomMode(mode) {
             ganttState.zoom = normalizeGanttZoom(mode);
             const today = getLocalTodayYMD();
-            const spanByZoom = ganttState.zoom === 'month' ? 60 : (ganttState.zoom === 'week' ? 28 : 18);
+            const spanByZoom = ganttState.zoom === 'week' ? 60 : (ganttState.zoom === 'compact' ? 28 : 18);
             const anchor = (ganttState.startDate && diffDaysYMD(ganttState.startDate, today) >= 0 && diffDaysYMD(today, ganttState.endDate || '') >= 0)
                 ? ganttState.startDate
                 : addDaysYMD(today, -3);
@@ -7568,14 +7574,15 @@ function getCampaignStatusBadgeHTML(status) {
         
         function updateGanttZoomButtonsUI() {
             const activeZoom = normalizeGanttZoom(ganttState.zoom);
-            document.querySelectorAll('button, [role="button"]').forEach(btn => {
+            document.querySelectorAll('.gantt-zoom-btn').forEach(btn => {
+                const idMode = btn.id ? btn.id.replace('gantt-zoom-', '') : '';
                 const txt = (btn.textContent || '').trim();
-                const dataZoom = btn.getAttribute('data-zoom') || btn.dataset.zoom || '';
-                let btnMode = null;
-                if (dataZoom) btnMode = normalizeGanttZoom(dataZoom);
-                else if (txt.includes('ละเอียด') || txt === 'วัน') btnMode = 'day';
-                else if (txt === 'กลาง' || txt.includes('กลาง')) btnMode = 'week';
-                else if (txt.includes('ภาพรวม')) btnMode = 'month';
+                let btnMode = idMode ? normalizeGanttZoom(idMode) : null;
+                if (!btnMode) {
+                    if (txt.includes('ละเอียด') || txt === 'วัน') btnMode = 'day';
+                    else if (txt === 'กลาง' || txt.includes('กลาง')) btnMode = 'compact';
+                    else if (txt.includes('ภาพรวม')) btnMode = 'week';
+                }
         
                 if (btnMode) {
                     const isActive = btnMode === activeZoom;
@@ -7737,12 +7744,12 @@ function getCampaignStatusBadgeHTML(status) {
                 }
                 if (txt === 'กลาง' || btn.dataset.zoom === 'week') {
                     e.preventDefault();
-                    setGanttZoomMode('week');
+                    setGanttZoomMode('compact');
                     return;
                 }
                 if (txt.includes('ภาพรวม') || btn.dataset.zoom === 'month') {
                     e.preventDefault();
-                    setGanttZoomMode('month');
+                    setGanttZoomMode('week');
                     return;
                 }
         
@@ -7766,13 +7773,13 @@ function getCampaignStatusBadgeHTML(status) {
                 }
                 if (txt === '◀' || txt === '‹' || aria.includes('ก่อนหน้า') || title.includes('ก่อนหน้า')) {
                     e.preventDefault();
-                    const step = normalizeGanttZoom(ganttState.zoom) === 'month' ? -14 : -7;
+                    const step = normalizeGanttZoom(ganttState.zoom) === 'week' ? -14 : -7;
                     shiftGanttRange(step);
                     return;
                 }
                 if (txt === '▶' || txt === '›' || aria.includes('ถัดไป') || title.includes('ถัดไป')) {
                     e.preventDefault();
-                    const step = normalizeGanttZoom(ganttState.zoom) === 'month' ? 14 : 7;
+                    const step = normalizeGanttZoom(ganttState.zoom) === 'week' ? 14 : 7;
                     shiftGanttRange(step);
                     return;
                 }
