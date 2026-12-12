@@ -646,7 +646,7 @@ body.ws-hide-products [data-ws-module="product"] {
                     </div>
                     <div class="flex items-center gap-2">
                         <h1 class="font-bold text-base sm:text-lg tracking-tight text-jira-text">Personal Tracker</h1>
-                        <span class="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-jira-blue rounded border border-blue-200">MKT & Life</span>
+                        <span class="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-jira-blue rounded border border-blue-200">Work & Life</span>
                     </div>
                 </div>
 
@@ -736,7 +736,7 @@ body.ws-hide-products [data-ws-module="product"] {
                             <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">MKT Config</div>
                             <button type="button" onclick="closeDataMenu(); openDeliverableCatalogModal();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
                                 <i data-lucide="list-checks" class="w-4 h-4 text-purple-600"></i>
-                                <span>ตั้งชื่อรายการ 1–11 & Strategy</span>
+                                <span>ตั้งชื่อรายการ & Strategy</span>
                             </button>
                             <button type="button" onclick="closeDataMenu(); openProductCatalogModal();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
                                 <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-600"></i>
@@ -4307,7 +4307,7 @@ body.ws-hide-products [data-ws-module="product"] {
                             <div class="lg:col-span-7 space-y-2.5">
                                 <div class="flex items-center justify-between">
                                     <span class="text-[11px] font-bold uppercase text-jira-subtext">
-                                        รายการ Request ใน Campaign (${selectedSlots.length} / 11 อย่าง)
+                                        รายการ ${escapeHTML(getWorkspaceSettings().labels.deliverable || 'Deliverables')} ใน ${escapeHTML(getWorkspaceSettings().labels.campaign || 'Campaign')} (${selectedSlots.length} / ${getDeliverableCatalog().length} อย่าง)
                                     </span>
                                     <span class="text-[11px] text-jira-muted">คลิกป้ายสถานะเพื่อเปลี่ยนสถานะ</span>
                                 </div>
