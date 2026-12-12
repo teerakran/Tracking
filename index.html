@@ -7517,7 +7517,25 @@ function getCampaignStatusBadgeHTML(status) {
                 return 36;
             }
             window.getGanttDayWidth = getGanttDayWidth;
-    
+
+            function ensureGanttRangeInitialized() {
+                if (typeof ganttState === 'undefined' || !ganttState) return;
+                const toYMD = (dt) => {
+                    const y = dt.getFullYear();
+                    const m = String(dt.getMonth() + 1).padStart(2, '0');
+                    const d = String(dt.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${d}`;
+                };
+                if (!ganttState.startDate || !ganttState.endDate) {
+                    const anchor = ganttState.anchorDate ? new Date(ganttState.anchorDate) : new Date();
+                    const base = Number.isNaN(anchor.getTime()) ? new Date() : anchor;
+                    const start = new Date(base.getFullYear(), base.getMonth(), base.getDate() - 3);
+                    const end = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 10);
+                    ganttState.startDate = ganttState.startDate || toYMD(start);
+                    ganttState.endDate = ganttState.endDate || toYMD(end);
+                }
+            }
+        
             const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
             const dayW = getGanttDayWidth();
             const leftW = window.innerWidth < 1400 ? 250 : 290;
