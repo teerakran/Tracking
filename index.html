@@ -685,7 +685,10 @@
                                 <button type="button" onclick="focusGanttToday()" class="px-3 py-1.5 hover:bg-blue-50 text-jira-blue border-x border-jira-border">วันนี้</button>
                                 <button type="button" onclick="shiftGanttRange(14)" class="px-2.5 py-1.5 hover:bg-slate-100 text-jira-subtext" title="เลื่อนไปข้างหน้า 2 สัปดาห์">▶</button>
                             </div>
-    
+                            <button type="button" onclick="openTemplateManagerModal()" class="text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1" title="ตั้งค่าแม่แบบ Sub-task ประจำของรายการ 1–11">
+                                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                                <span>Template 1–11</span>
+                            </button>
                             <button type="button" onclick="autoFitGanttRange()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-jira-text px-2.5 py-1.5 rounded-lg flex items-center gap-1" title="ปรับช่วงเวลาให้ครอบคลุมงานทั้งหมด">
                                 <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                                 <span>พอดีงาน</span>
@@ -1243,6 +1246,12 @@
                             <option value="">-- ไม่ผูก Campaign --</option>
                         </select>
                     </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext mb-1">ผูกกับรายการย่อย (Deliverable #1–#11)</label>
+                        <select id="fieldDeliverableKey" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
+                            <option value="">-- ไม่ระบุ (แสดงใต้ Campaign ตรงๆ) --</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div>
@@ -1474,7 +1483,97 @@
     </div>
 
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+    <!-- ==================== MODAL: MASTER SUB-TASK TEMPLATE MANAGER ==================== -->
+    <div id="templateManagerModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-jira-border w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-jira-border bg-slate-50 flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-base text-jira-text">⚙️ ตั้งค่า Template ขั้นตอนย่อย (รายการ 1–11)</h3>
+                    <p class="text-[11px] text-jira-subtext">ตั้งขั้นตอนมาตรฐานไว้ครั้งเดียว — เวลาใช้จริงในแต่ละแคมเปญสามารถติ๊กเลือก/ปรับแก้ได้อิสระ</p>
+                </div>
+                <button type="button" onclick="closeTemplateManagerModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-jira-subtext flex items-center justify-center text-lg">×</button>
+            </div>
 
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-end gap-2.5">
+                    <div class="flex-1">
+                        <label class="block text-xs font-bold text-jira-subtext mb-1">เลือกรายการ Deliverable (#1–#11)</label>
+                        <select id="tplManagerDeliverableSelect" onchange="renderTemplateManagerRows()" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white font-semibold"></select>
+                    </div>
+                    <button type="button" onclick="addTemplateManagerStep()" class="text-xs font-semibold bg-jira-blue hover:bg-jira-blueHover text-white px-3.5 py-2.5 rounded-lg whitespace-nowrap">+ เพิ่มขั้นตอน</button>
+                </div>
+
+                <div class="text-[11px] text-jira-muted bg-blue-50/70 border border-blue-200/70 rounded-lg px-3 py-2">
+                    เรียงจาก <b>ขั้นแรก (บน) → ขั้นสุดท้าย/วันส่ง (ล่าง)</b> ระบบจะคำนวณวันย้อนหลังต่อกันอัตโนมัติตามลำดับนี้
+                </div>
+
+                <div id="tplManagerStepsContainer" class="space-y-2"></div>
+            </div>
+
+            <div class="px-5 py-3 border-t border-jira-border bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+                <button type="button" onclick="resetCurrentDeliverableTemplate()" class="text-xs font-semibold text-jira-subtext hover:text-rose-600 px-2 py-1.5">คืนค่ามาตรฐานของรายการนี้</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeTemplateManagerModal()" class="text-xs font-semibold px-3.5 py-2 rounded-lg border border-jira-border bg-white hover:bg-slate-100">ปิด</button>
+                    <button type="button" onclick="saveTemplateManagerChanges()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-jira-blue hover:bg-jira-blueHover text-white">บันทึก Template</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: FLEXIBLE PER-CAMPAIGN SUB-TASK GENERATOR ==================== -->
+    <div id="subtaskGenModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-jira-border w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-jira-border bg-indigo-50/70 flex items-center justify-between">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="genCampBadge" class="text-[11px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded"></span>
+                        <span id="genDelivBadge" class="text-[11px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded"></span>
+                    </div>
+                    <h3 id="genModalTitle" class="font-bold text-sm sm:text-base text-jira-text truncate mt-1">⚡ ปรับและสร้าง Sub-tasks</h3>
+                </div>
+                <button type="button" onclick="closeSubtaskGenModal()" class="w-8 h-8 rounded-lg hover:bg-indigo-100 text-jira-subtext flex items-center justify-center text-lg">×</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-jira-border">
+                    <div>
+                        <label class="block text-[11px] font-bold text-jira-subtext mb-1">วันกำหนดส่งของรายการนี้ (Due Date)</label>
+                        <input type="date" id="genDueDateInput" onchange="recalcSubtaskGenPreview()" class="w-full text-xs sm:text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white">
+                    </div>
+                    <div class="flex flex-col justify-center gap-1.5 pt-1">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-jira-text cursor-pointer select-none">
+                            <input type="checkbox" id="genSkipMeetingsCheckbox" checked onchange="recalcSubtaskGenPreview()" class="rounded text-jira-blue">
+                            <span>ข้ามวันหยุดไทย + หักเวลา Meeting</span>
+                        </label>
+                        <div id="genExistingWarn" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded px-2 py-1"></div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-jira-text">ติ๊กเลือกเฉพาะขั้นตอนที่ใช้ในแคมเปญนี้ (แก้ชื่อ/วันได้อิสระ)</div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="toggleAllGenSteps(true)" class="text-[11px] font-semibold text-jira-blue hover:underline">เลือกทั้งหมด</button>
+                        <span class="text-slate-300">|</span>
+                        <button type="button" onclick="toggleAllGenSteps(false)" class="text-[11px] font-semibold text-jira-subtext hover:underline">ล้างติ๊ก</button>
+                        <button type="button" onclick="addCustomGenStep()" class="ml-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-jira-text px-2.5 py-1 rounded-lg">+ เพิ่มข้อพิเศษ</button>
+                    </div>
+                </div>
+
+                <div id="genStepsListContainer" class="space-y-2"></div>
+
+                <div id="genScheduleSummary" class="text-xs bg-indigo-50/70 border border-indigo-200 text-indigo-950 rounded-xl px-3.5 py-2.5 font-medium"></div>
+            </div>
+
+            <div class="px-5 py-3 border-t border-jira-border bg-slate-50 flex items-center justify-between gap-2">
+                <button type="button" onclick="openTemplateManagerFromGen()" class="text-xs font-semibold text-indigo-700 hover:underline">⚙️ แก้ Master Template</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeSubtaskGenModal()" class="text-xs font-semibold px-3.5 py-2 rounded-lg border border-jira-border bg-white hover:bg-slate-100">ยกเลิก</button>
+                    <button type="button" id="genConfirmBtn" onclick="confirmGenerateSubtasks()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-jira-blue hover:bg-jira-blueHover text-white">⚡ สร้าง Sub-tasks</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
     <script>
         // =========================================================================
         // 1. STORAGE KEYS & 3-LEVEL PRODUCT TREE DEFAULTS
@@ -5624,7 +5723,1203 @@ function getCampaignStatusBadgeHTML(status) {
         function formatYMD(d) {
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         }
+        // =========================================================================
+        // 13. FLEXIBLE DELIVERABLE SUB-TASK TEMPLATES & STAIRCASE SCHEDULER (2A)
+        // =========================================================================
+        const DELIVERABLE_TPL_LS_KEY = 'personal_jira_mkt_deliverable_templates_v1';
 
+        const DEFAULT_DELIVERABLE_STEPS = [
+            { title: 'รับบรีฟ / สรุป Criteria & Condition', days: 1, enabledByDefault: true },
+            { title: 'จัดทำ / Extract ข้อมูล / เตรียมชิ้นงาน', days: 2, enabledByDefault: true },
+            { title: 'QC & Confirm กับเจ้าของงาน', days: 1, enabledByDefault: true },
+            { title: 'ส่งมอบ / Go-live', days: 1, enabledByDefault: true }
+        ];
+
+        function cloneSteps(steps) {
+            return (steps || []).map(s => ({
+                title: String(s.title || '').trim(),
+                days: Math.max(1, parseInt(s.days, 10) || 1),
+                enabledByDefault: s.enabledByDefault !== false
+            })).filter(s => s.title);
+        }
+
+        function getDeliverableTemplatesMap() {
+            if (!appState.deliverableTemplates || typeof appState.deliverableTemplates !== 'object') {
+                try {
+                    const saved = JSON.parse(localStorage.getItem(DELIVERABLE_TPL_LS_KEY) || '{}');
+                    appState.deliverableTemplates = (saved && typeof saved === 'object') ? saved : {};
+                } catch (e) {
+                    appState.deliverableTemplates = {};
+                }
+            }
+            return appState.deliverableTemplates;
+        }
+
+        function getTemplateStepsForDeliverable(delivKey) {
+            const map = getDeliverableTemplatesMap();
+            if (Array.isArray(map[delivKey]) && map[delivKey].length > 0) {
+                return cloneSteps(map[delivKey]);
+            }
+            return cloneSteps(DEFAULT_DELIVERABLE_STEPS);
+        }
+
+        function persistDeliverableTemplates() {
+            const map = getDeliverableTemplatesMap();
+            try {
+                localStorage.setItem(DELIVERABLE_TPL_LS_KEY, JSON.stringify(map));
+            } catch (e) {}
+            commitStateChange();
+        }
+
+        // ห่อ normalizeStateShape เดิมเพื่อไม่ให้ deliverableTemplates หายเวลา Pull/Import
+        if (typeof normalizeStateShape === 'function' && !normalizeStateShape.__tplWrapped) {
+            const _origNormalizeStateShape = normalizeStateShape;
+            normalizeStateShape = function(raw) {
+                const res = _origNormalizeStateShape(raw);
+                if (raw && raw.deliverableTemplates && typeof raw.deliverableTemplates === 'object') {
+                    res.deliverableTemplates = raw.deliverableTemplates;
+                    try { localStorage.setItem(DELIVERABLE_TPL_LS_KEY, JSON.stringify(raw.deliverableTemplates)); } catch (e) {}
+                } else {
+                    try {
+                        const localTpls = JSON.parse(localStorage.getItem(DELIVERABLE_TPL_LS_KEY) || '{}');
+                        res.deliverableTemplates = (localTpls && typeof localTpls === 'object') ? localTpls : {};
+                    } catch (e) {
+                        res.deliverableTemplates = {};
+                    }
+                }
+                return res;
+            };
+            normalizeStateShape.__tplWrapped = true;
+        }
+
+        // ---------- 13.1 Master Template Manager Modal ----------
+        let tplEditorStepsDraft = [];
+        let tplEditorCurrentKey = '';
+
+        function openTemplateManagerModal(initialKey = '') {
+            const sel = document.getElementById('tplManagerDeliverableSelect');
+            if (!sel) return;
+            const catalog = getDeliverableCatalog();
+            sel.innerHTML = catalog.map(d => `<option value="${escapeHTML(d.key)}">#${d.slot} ${escapeHTML(d.label)}</option>`).join('');
+            if (initialKey && catalog.some(d => d.key === initialKey)) {
+                sel.value = initialKey;
+            }
+            renderTemplateManagerRows();
+            document.getElementById('templateManagerModal').classList.remove('hidden');
+        }
+
+        function closeTemplateManagerModal() {
+            document.getElementById('templateManagerModal')?.classList.add('hidden');
+        }
+
+        function renderTemplateManagerRows() {
+            const sel = document.getElementById('tplManagerDeliverableSelect');
+            if (!sel) return;
+            tplEditorCurrentKey = sel.value;
+            tplEditorStepsDraft = getTemplateStepsForDeliverable(tplEditorCurrentKey);
+            drawTemplateManagerRows();
+        }
+
+        function drawTemplateManagerRows() {
+            const container = document.getElementById('tplManagerStepsContainer');
+            if (!container) return;
+            if (tplEditorStepsDraft.length === 0) {
+                container.innerHTML = `<div class="text-xs text-jira-muted text-center py-6 border border-dashed border-slate-300 rounded-xl">ยังไม่มีขั้นตอน กด "+ เพิ่มขั้นตอน" ด้านบน</div>`;
+                return;
+            }
+            container.innerHTML = tplEditorStepsDraft.map((s, idx) => `
+                <div class="flex items-center gap-2 bg-slate-50 border border-jira-border rounded-xl p-2">
+                    <span class="w-6 h-6 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                    <input type="text" value="${escapeHTML(s.title)}"
+                        oninput="tplEditorStepsDraft[${idx}].title = this.value"
+                        placeholder="ชื่อขั้นตอนย่อย..."
+                        class="flex-1 text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-jira-blue">
+                    <div class="flex items-center gap-1 shrink-0">
+                        <input type="number" min="1" max="30" value="${s.days}"
+                            oninput="tplEditorStepsDraft[${idx}].days = Math.max(1, parseInt(this.value, 10) || 1)"
+                            class="w-14 text-xs sm:text-sm text-center bg-white border border-jira-border rounded-lg py-1.5 font-semibold">
+                        <span class="text-[11px] text-jira-subtext">วัน</span>
+                    </div>
+                    <div class="flex items-center gap-0.5 shrink-0">
+                        <button type="button" onclick="moveTemplateStep(${idx}, -1)" class="w-6 h-6 rounded hover:bg-slate-200 text-xs text-jira-subtext" title="เลื่อนขึ้น">↑</button>
+                        <button type="button" onclick="moveTemplateStep(${idx}, 1)" class="w-6 h-6 rounded hover:bg-slate-200 text-xs text-jira-subtext" title="เลื่อนลง">↓</button>
+                        <button type="button" onclick="removeTemplateStep(${idx})" class="w-6 h-6 rounded hover:bg-rose-100 text-xs text-rose-600" title="ลบ">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addTemplateManagerStep() {
+            tplEditorStepsDraft.push({ title: 'ขั้นตอนใหม่', days: 1, enabledByDefault: true });
+            drawTemplateManagerRows();
+        }
+
+        function moveTemplateStep(idx, dir) {
+            const target = idx + dir;
+            if (target < 0 || target >= tplEditorStepsDraft.length) return;
+            const tmp = tplEditorStepsDraft[idx];
+            tplEditorStepsDraft[idx] = tplEditorStepsDraft[target];
+            tplEditorStepsDraft[target] = tmp;
+            drawTemplateManagerRows();
+        }
+
+        function removeTemplateStep(idx) {
+            tplEditorStepsDraft.splice(idx, 1);
+            drawTemplateManagerRows();
+        }
+
+        function resetCurrentDeliverableTemplate() {
+            if (!tplEditorCurrentKey) return;
+            tplEditorStepsDraft = cloneSteps(DEFAULT_DELIVERABLE_STEPS);
+            drawTemplateManagerRows();
+            showToast('คืนค่ามาตรฐานชั่วคราวแล้ว กด "บันทึก Template" เพื่อยืนยัน');
+        }
+
+        function saveTemplateManagerChanges() {
+            if (!tplEditorCurrentKey) return;
+            const cleaned = cloneSteps(tplEditorStepsDraft);
+            if (cleaned.length === 0) {
+                showToast('กรุณามีอย่างน้อย 1 ขั้นตอน', 'warning');
+                return;
+            }
+            const map = getDeliverableTemplatesMap();
+            map[tplEditorCurrentKey] = cleaned;
+            persistDeliverableTemplates();
+            showToast('บันทึก Master Template เรียบร้อยแล้ว');
+
+            // ถ้าเปิดมาจากหน้า Generator ให้รีเฟรชรายการฝั่ง Generator ด้วย
+            if (!document.getElementById('subtaskGenModal')?.classList.contains('hidden') && genModalState.delivKey === tplEditorCurrentKey) {
+                genModalState.steps = cleaned.map(s => ({ ...s, enabled: true }));
+                recalcSubtaskGenPreview();
+            }
+        }
+
+        // ---------- 13.2 Backward Staircase Scheduler ----------
+        function parseHHMMToHours(hhmm) {
+            const p = String(hhmm || '').split(':').map(Number);
+            if (p.length < 2 || isNaN(p[0]) || isNaN(p[1])) return 0;
+            return p[0] + p[1] / 60;
+        }
+
+        function getDayWorkCapacity(ymd, holidaySet, meetingHoursMap, skipMeetings) {
+            const d = parseYMD(ymd);
+            const dow = d.getDay();
+            if (dow === 0 || dow === 6) return 0;
+            if (holidaySet.has(ymd)) return 0;
+            if (skipMeetings) {
+                const mtgHrs = meetingHoursMap[ymd] || 0;
+                if (mtgHrs >= 6.5) return 0;      // ประชุมเต็มวัน -> ข้ามวัน
+                if (mtgHrs >= 3.5) return 0.5;    // ประชุมครึ่งวัน -> เหลือแรงงาน 0.5 วัน
+            }
+            return 1;
+        }
+
+        function stepBackToWorkingDay(ymd, holidaySet, meetingHoursMap, skipMeetings) {
+            let cur = ymd;
+            for (let guard = 0; guard < 90; guard++) {
+                if (getDayWorkCapacity(cur, holidaySet, meetingHoursMap, skipMeetings) > 0) return cur;
+                cur = addDaysYMD(cur, -1);
+            }
+            return ymd;
+        }
+
+        function calcStaircaseSchedule(dueDateYMD, steps, skipMeetings = true) {
+            const holidaySet = new Set((appState.holidays || []).map(h => h.date).filter(Boolean));
+            const meetingHoursMap = {};
+            if (skipMeetings) {
+                (appState.meetings || []).forEach(m => {
+                    if (!m.date) return;
+                    const dur = Math.max(0.5, parseHHMMToHours(m.endTime) - parseHHMMToHours(m.startTime));
+                    meetingHoursMap[m.date] = (meetingHoursMap[m.date] || 0) + dur;
+                });
+            }
+
+            const result = steps.map(s => ({ ...s, startDate: '', endDate: '' }));
+            if (!dueDateYMD) return result;
+
+            let cursor = stepBackToWorkingDay(dueDateYMD, holidaySet, meetingHoursMap, skipMeetings);
+
+            // ไล่คำนวณย้อนหลังจากขั้นสุดท้าย -> ขั้นแรก เฉพาะข้อที่ติ๊กเลือก
+            for (let i = result.length - 1; i >= 0; i--) {
+                if (!result[i].enabled) continue;
+                const needDays = Math.max(1, parseInt(result[i].days, 10) || 1);
+                const endYMD = cursor;
+                let accCap = 0;
+                let startYMD = cursor;
+
+                for (let guard = 0; guard < 180; guard++) {
+                    const cap = getDayWorkCapacity(cursor, holidaySet, meetingHoursMap, skipMeetings);
+                    if (cap > 0) {
+                        accCap += cap;
+                        startYMD = cursor;
+                        if (accCap >= needDays - 0.001) break;
+                    }
+                    cursor = addDaysYMD(cursor, -1);
+                }
+
+                result[i].startDate = startYMD;
+                result[i].endDate = endYMD;
+
+                // ขยับ cursor ไปวันทำงานก่อนหน้า startYMD สำหรับขั้นตอนก่อนหน้า
+                cursor = stepBackToWorkingDay(addDaysYMD(startYMD, -1), holidaySet, meetingHoursMap, skipMeetings);
+            }
+
+            return result;
+        }
+
+        // ---------- 13.3 Flexible Per-Campaign Generator Modal ----------
+        const genModalState = {
+            campId: '',
+            delivKey: '',
+            delivSlot: '',
+            delivLabel: '',
+            steps: []
+        };
+
+        function openSubtaskGenModal(campId, delivKey) {
+            const camp = (appState.campaigns || []).find(c => c.id === campId);
+            const slotDef = getDeliverableCatalog().find(d => d.key === delivKey);
+            if (!camp || !slotDef) return;
+
+            const delivObj = camp.deliverables?.[delivKey] || {};
+            genModalState.campId = campId;
+            genModalState.delivKey = delivKey;
+            genModalState.delivSlot = slotDef.slot;
+            genModalState.delivLabel = slotDef.label;
+
+            const tplSteps = getTemplateStepsForDeliverable(delivKey);
+            genModalState.steps = tplSteps.map(s => ({
+                title: s.title,
+                days: s.days,
+                enabled: s.enabledByDefault !== false
+            }));
+
+            document.getElementById('genCampBadge').textContent = `${camp.id} • ${camp.name}`;
+            document.getElementById('genDelivBadge').textContent = `#${slotDef.slot} ${slotDef.label}`;
+            document.getElementById('genModalTitle').textContent = `⚡ ปรับขั้นตอนสำหรับแคมเปญนี้ก่อนสร้าง Sub-tasks`;
+
+            const defaultDue = delivObj.dueDate || camp.endDate || TODAY_STR;
+            document.getElementById('genDueDateInput').value = defaultDue;
+
+            // เตือนถ้ามี Sub-task เดิมอยู่แล้ว
+            const existingCount = (appState.issues || []).filter(i => i.campaignId === campId && i.deliverableKey === delivKey).length;
+            const warnEl = document.getElementById('genExistingWarn');
+            if (existingCount > 0) {
+                warnEl.textContent = `ℹ️ รายการนี้มี Sub-task อยู่แล้ว ${existingCount} งาน (การสร้างใหม่จะเพิ่มต่อท้าย ไม่ลบของเดิม)`;
+                warnEl.classList.remove('hidden');
+            } else {
+                warnEl.classList.add('hidden');
+            }
+
+            recalcSubtaskGenPreview();
+            document.getElementById('subtaskGenModal').classList.remove('hidden');
+        }
+
+        function closeSubtaskGenModal() {
+            document.getElementById('subtaskGenModal')?.classList.add('hidden');
+        }
+
+        function openTemplateManagerFromGen() {
+            openTemplateManagerModal(genModalState.delivKey);
+        }
+
+        function toggleAllGenSteps(checked) {
+            genModalState.steps.forEach(s => { s.enabled = checked; });
+            recalcSubtaskGenPreview();
+        }
+
+        function addCustomGenStep() {
+            genModalState.steps.push({ title: 'ขั้นตอนเพิ่มเติมเฉพาะแคมเปญนี้', days: 1, enabled: true });
+            recalcSubtaskGenPreview();
+        }
+
+        function removeCustomGenStep(idx) {
+            genModalState.steps.splice(idx, 1);
+            recalcSubtaskGenPreview();
+        }
+
+        function onGenStepFieldChange(idx, field, val) {
+            if (!genModalState.steps[idx]) return;
+            if (field === 'enabled') genModalState.steps[idx].enabled = Boolean(val);
+            else if (field === 'days') genModalState.steps[idx].days = Math.max(1, parseInt(val, 10) || 1);
+            else if (field === 'title') {
+                genModalState.steps[idx].title = val;
+                return; // ไม่ต้อง re-render ทั้งหมดตอนพิมพ์ชื่อ กันเคอร์เซอร์หลุด
+            }
+            recalcSubtaskGenPreview();
+        }
+
+        function recalcSubtaskGenPreview() {
+            const dueDate = document.getElementById('genDueDateInput')?.value || '';
+            const skipMeetings = document.getElementById('genSkipMeetingsCheckbox')?.checked !== false;
+            const scheduled = calcStaircaseSchedule(dueDate, genModalState.steps, skipMeetings);
+            genModalState.steps = scheduled;
+
+            const container = document.getElementById('genStepsListContainer');
+            if (container) {
+                container.innerHTML = scheduled.map((s, idx) => `
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-xl border transition-colors ${s.enabled ? 'bg-white border-indigo-200 shadow-2xs' : 'bg-slate-50 border-slate-200 opacity-60'}">
+                        <input type="checkbox" ${s.enabled ? 'checked' : ''}
+                            onchange="onGenStepFieldChange(${idx}, 'enabled', this.checked)"
+                            class="w-4 h-4 rounded text-jira-blue shrink-0 cursor-pointer">
+                        <input type="text" value="${escapeHTML(s.title)}"
+                            oninput="onGenStepFieldChange(${idx}, 'title', this.value)"
+                            class="flex-1 min-w-[160px] text-xs sm:text-sm bg-transparent border-b border-transparent focus:border-jira-blue focus:outline-none py-0.5 font-medium ${s.enabled ? 'text-jira-text' : 'line-through text-jira-muted'}">
+                        <div class="flex items-center gap-1 shrink-0">
+                            <input type="number" min="1" max="30" value="${s.days}"
+                                onchange="onGenStepFieldChange(${idx}, 'days', this.value)"
+                                class="w-12 text-xs text-center border border-jira-border rounded-md py-1 bg-slate-50 font-semibold">
+                            <span class="text-[10px] text-jira-muted">วัน</span>
+                        </div>
+                        <div class="text-[11px] font-mono px-2 py-1 rounded-md shrink-0 ${s.enabled && s.startDate ? 'bg-blue-50 text-jira-blue font-bold' : 'bg-slate-100 text-jira-muted'}">
+                            ${s.enabled && s.startDate ? `${s.startDate.slice(5)} → ${s.endDate.slice(5)}` : 'ไม่ใช้งาน'}
+                        </div>
+                        <button type="button" onclick="removeCustomGenStep(${idx})" class="w-6 h-6 rounded hover:bg-rose-100 text-xs text-rose-500 shrink-0" title="ลบข้อนี้">✕</button>
+                    </div>
+                `).join('');
+            }
+
+            const activeSteps = scheduled.filter(s => s.enabled && s.title.trim());
+            const summaryEl = document.getElementById('genScheduleSummary');
+            const confirmBtn = document.getElementById('genConfirmBtn');
+
+            if (activeSteps.length === 0) {
+                summaryEl.innerHTML = '⚠️ กรุณาติ๊กเลือกอย่างน้อย 1 ขั้นตอน';
+                if (confirmBtn) confirmBtn.disabled = true;
+            } else if (!dueDate) {
+                summaryEl.innerHTML = '⚠️ กรุณาระบุวันกำหนดส่ง (Due Date) ด้านบนเพื่อคำนวณวันเริ่ม';
+                if (confirmBtn) confirmBtn.disabled = true;
+            } else {
+                const firstStart = activeSteps[0].startDate;
+                const lastEnd = activeSteps[activeSteps.length - 1].endDate;
+                const totalWorkDays = activeSteps.reduce((sum, s) => sum + (s.days || 1), 0);
+                const warnPast = firstStart < TODAY_STR ? ` <span class="text-rose-600 font-bold">(⚠️ วันเริ่มเลยวันนี้ไปแล้ว!)</span>` : '';
+                summaryEl.innerHTML = `📅 เลือก <b>${activeSteps.length} ขั้นตอน</b> (รวม ${totalWorkDays} วันทำงาน) • ต้องเริ่มทำตั้งแต่วันที่ <b>${firstStart}</b> → ส่ง <b>${lastEnd}</b>${warnPast}`;
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = `⚡ สร้าง ${activeSteps.length} Sub-tasks`;
+                }
+            }
+        }
+
+        function getNextIssueId() {
+            let maxNum = 0;
+            (appState.issues || []).forEach(i => {
+                const m = String(i.id || '').match(/(\d+)$/);
+                if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+            });
+            return `ME-${maxNum + 1}`;
+        }
+
+        function confirmGenerateSubtasks() {
+            const dueDate = document.getElementById('genDueDateInput')?.value || '';
+            const activeSteps = (genModalState.steps || []).filter(s => s.enabled && String(s.title || '').trim());
+            if (!dueDate || activeSteps.length === 0) return;
+
+            const camp = (appState.campaigns || []).find(c => c.id === genModalState.campId);
+            if (!camp) return;
+
+            // อัปเดต Due Date ของ Deliverable ให้ตรงกันและเปิดใช้งาน
+            if (!camp.deliverables) camp.deliverables = {};
+            if (!camp.deliverables[genModalState.delivKey]) {
+                camp.deliverables[genModalState.delivKey] = { enabled: true, status: 'Pending', dueDate: dueDate, detail: '' };
+            } else {
+                camp.deliverables[genModalState.delivKey].enabled = true;
+                camp.deliverables[genModalState.delivKey].dueDate = dueDate;
+            }
+
+            let createdCount = 0;
+            activeSteps.forEach(step => {
+                const newId = getNextIssueId();
+                appState.issues.push({
+                    id: newId,
+                    summary: `[#${genModalState.delivSlot}] ${step.title.trim()}`,
+                    description: `Sub-task ของ ${camp.id} (${camp.name}) • รายการ #${genModalState.delivSlot} ${genModalState.delivLabel}`,
+                    track: 'Work',
+                    type: 'Task',
+                    status: 'To Do',
+                    priority: 'Medium',
+                    campaignId: genModalState.campId,
+                    deliverableKey: genModalState.delivKey,
+                    startDate: step.startDate || dueDate,
+                    dueDate: step.endDate || dueDate,
+                    estDays: step.days || 1,
+                    createdAt: new Date().toISOString()
+                });
+                createdCount++;
+            });
+
+            // กางแถว Campaign & Deliverable บน Gantt ให้อัตโนมัติ
+            if (typeof ganttState !== 'undefined') {
+                ganttState.collapsed[genModalState.campId] = false;
+                ganttState.collapsed[`${genModalState.campId}::${genModalState.delivKey}`] = false;
+            }
+
+            commitStateChange();
+            closeSubtaskGenModal();
+            renderCurrentView();
+            showToast(`สร้าง ${createdCount} Sub-tasks พร้อมคำนวณวันย้อนหลังเรียบร้อย`);
+        }
+        // END TEMPLATE PART 2A
+        // =========================================================================
+        // 13B. TASK MODAL INTEGRATION & 3-LEVEL GANTT CHART UPGRADE (PART 2B)
+        // =========================================================================
+        let __activeEditIssueId = null;
+
+        function populateDeliverableKeyDropdown() {
+            const sel = document.getElementById('fieldDeliverableKey');
+            if (!sel || typeof getDeliverableCatalog !== 'function') return;
+            const currentVal = sel.value;
+            const catalog = getDeliverableCatalog();
+            sel.innerHTML = `<option value="">-- ไม่ระบุ (แสดงใต้ Campaign ตรงๆ) --</option>` +
+                catalog.map(d => `<option value="${escapeHTML(d.key)}">#${d.slot} ${escapeHTML(d.label)}</option>`).join('');
+            if (currentVal) sel.value = currentVal;
+        }
+
+        // เชื่อม populateSharedDropdowns เพื่อเติมตัวเลือก #1–#11 เสมอ
+        if (typeof populateSharedDropdowns === 'function' && !populateSharedDropdowns.__delivWrapped) {
+            const _origPopulateShared = populateSharedDropdowns;
+            populateSharedDropdowns = function() {
+                _origPopulateShared();
+                populateDeliverableKeyDropdown();
+            };
+            populateSharedDropdowns.__delivWrapped = true;
+        }
+
+        // ห่อ openIssueModal เพื่อดึงค่า deliverableKey เดิมมาแสดงตอนแก้ไข Task
+        if (typeof openIssueModal === 'function' && !openIssueModal.__delivWrapped) {
+            const _origOpenIssueModal = openIssueModal;
+            openIssueModal = function(issueId = null, ...rest) {
+                __activeEditIssueId = issueId || null;
+                populateDeliverableKeyDropdown();
+                const ret = _origOpenIssueModal.call(this, issueId, ...rest);
+                const delivSel = document.getElementById('fieldDeliverableKey');
+                if (delivSel) {
+                    const existing = issueId ? (appState.issues || []).find(i => i.id === issueId) : null;
+                    delivSel.value = existing?.deliverableKey || '';
+                }
+                return ret;
+            };
+            openIssueModal.__delivWrapped = true;
+        }
+
+        // เปิดสร้าง Sub-task เดี่ยวแบบผูก Campaign + รายการ #1–#11 ไว้ล่วงหน้า
+        function openNewSubtaskModal(campId, delivKey) {
+            const camp = (appState.campaigns || []).find(c => c.id === campId);
+            const delivObj = camp?.deliverables?.[delivKey] || {};
+            if (typeof openIssueModal === 'function') openIssueModal(null);
+
+            populateDeliverableKeyDropdown();
+            const campSel = document.getElementById('fieldCampaign');
+            const delivSel = document.getElementById('fieldDeliverableKey');
+            if (campSel && campId) campSel.value = campId;
+            if (delivSel && delivKey) delivSel.value = delivKey;
+
+            const dueEl = document.getElementById('fieldDueDate');
+            if (dueEl && !dueEl.value && (delivObj.dueDate || camp?.endDate)) {
+                dueEl.value = delivObj.dueDate || camp.endDate;
+            }
+        }
+
+        // ซิงก์สถานะรายการ #1–#11 อัตโนมัติตามความคืบหน้า Sub-tasks
+        function autoSyncDeliverablesFromSubtasks() {
+            const issues = appState.issues || [];
+            (appState.campaigns || []).forEach(camp => {
+                if (!camp.deliverables) return;
+                Object.keys(camp.deliverables).forEach(delivKey => {
+                    const d = camp.deliverables[delivKey];
+                    if (!d || !d.enabled) return;
+                    const subs = issues.filter(i => i.campaignId === camp.id && i.deliverableKey === delivKey);
+                    if (subs.length === 0) return;
+                    const doneCnt = subs.filter(s => s.status === 'Done').length;
+                    if (doneCnt === subs.length && d.status !== 'Sent/Done') {
+                        d.status = 'Sent/Done';
+                    } else if (doneCnt > 0 && doneCnt < subs.length && d.status === 'Pending') {
+                        d.status = 'In Progress';
+                    }
+                });
+            });
+        }
+
+        // ห่อ saveLocalState เพื่อให้ทุกการย้ายสถานะ (Kanban / Modal) ซิงก์สถานะ Deliverable อัตโนมัติ
+        if (typeof saveLocalState === 'function' && !saveLocalState.__delivSyncWrapped) {
+            const _origSaveLocalState = saveLocalState;
+            saveLocalState = function(...args) {
+                autoSyncDeliverablesFromSubtasks();
+                return _origSaveLocalState.apply(this, args);
+            };
+            saveLocalState.__delivSyncWrapped = true;
+        }
+
+        // จับตอนกด Save ฟอร์ม Task เพื่อบันทึก deliverableKey ลงใน Task
+        (function attachDeliverableFormSync() {
+            const delivSel = document.getElementById('fieldDeliverableKey');
+            const form = delivSel?.closest('form');
+            if (!form || form.__delivHooked) return;
+            form.__delivHooked = true;
+
+            let snapshot = null;
+            form.addEventListener('submit', () => {
+                const campVal = document.getElementById('fieldCampaign')?.value || '';
+                snapshot = {
+                    editId: __activeEditIssueId,
+                    campId: campVal,
+                    delivKey: campVal ? (delivSel.value || '') : '',
+                    prevIds: new Set((appState.issues || []).map(i => i.id))
+                };
+            }, true); // capture phase (ทำงานก่อน handler เดิม)
+
+            form.addEventListener('submit', () => {
+                if (!snapshot) return;
+                const snap = snapshot;
+                snapshot = null;
+                setTimeout(() => {
+                    let target = snap.editId
+                        ? (appState.issues || []).find(i => i.id === snap.editId)
+                        : (appState.issues || []).find(i => !snap.prevIds.has(i.id));
+                    if (!target && !snap.editId && (appState.issues || []).length > 0) {
+                        target = appState.issues[appState.issues.length - 1];
+                    }
+                    if (target) {
+                        target.deliverableKey = target.campaignId ? snap.delivKey : '';
+                        autoSyncDeliverablesFromSubtasks();
+                        commitStateChange();
+                        renderCurrentView();
+                    }
+                }, 0);
+            }, false); // bubble phase (ทำงานหลัง handler เดิมบันทึกข้อมูลเสร็จ)
+        })();
+
+        // =========================================================================
+        // 13C. UPGRADED 3-LEVEL GANTT CHART (CAMPAIGN -> DELIVERABLE 1-11 -> SUB-TASKS)
+        // =========================================================================
+        collapseAllGantt = function() {
+            const next = { __STANDALONE__: true };
+            const catalog = getDeliverableCatalog();
+            (appState.campaigns || []).forEach(c => {
+                next[c.id] = true;
+                catalog.forEach(slotDef => {
+                    next[`${c.id}::${slotDef.key}`] = true;
+                });
+            });
+            ganttState.collapsed = next;
+            renderGanttChart();
+        };
+
+        buildGanttModel = function() {
+            const search = (document.getElementById('ganttSearchInput')?.value || '').trim().toLowerCase();
+            const statusFilter = document.getElementById('ganttStatusFilter')?.value || 'ALL';
+            const showDeliverables = document.getElementById('ganttShowDeliverables')?.checked !== false;
+            const showTasks = document.getElementById('ganttShowTasks')?.checked !== false;
+            const showMeetings = document.getElementById('ganttShowMeetings')?.checked !== false;
+            const showStandalone = document.getElementById('ganttShowStandalone')?.checked !== false;
+            const trackFilter = appState.trackFilter || 'ALL';
+            const catalog = getDeliverableCatalog();
+
+            const allIssues = (appState.issues || []).filter(i => trackFilter === 'ALL' || (i.track || 'Work') === trackFilter);
+            const allMeetings = trackFilter === 'Life' ? [] : (appState.meetings || []).map(normalizeMeeting);
+            const allCampaigns = trackFilter === 'Life' ? [] : (appState.campaigns || []).map(normalizeCampaign);
+
+            const campMeetingsMap = {};
+            allMeetings.forEach(mtg => {
+                const impacted = computeMeetingImpactedCampaigns(mtg);
+                impacted.forEach(imp => {
+                    if (!campMeetingsMap[imp.campaign.id]) campMeetingsMap[imp.campaign.id] = [];
+                    campMeetingsMap[imp.campaign.id].push({ meeting: mtg, reasons: imp.reasons });
+                });
+            });
+
+            let minDate = null;
+            let maxDate = null;
+            const trackMinMax = (d) => {
+                if (!d || d.length < 10) return;
+                if (!minDate || d < minDate) minDate = d;
+                if (!maxDate || d > maxDate) maxDate = d;
+            };
+
+            const dailyLoad = {};
+            const addLoadRange = (sYMD, eYMD) => {
+                if (!sYMD && !eYMD) return;
+                const s = sYMD || eYMD;
+                const e = eYMD && eYMD >= s ? eYMD : s;
+                const span = Math.min(90, diffDaysYMD(s, e));
+                for (let k = 0; k <= span; k++) {
+                    const ymd = addDaysYMD(s, k);
+                    dailyLoad[ymd] = (dailyLoad[ymd] || 0) + 1;
+                }
+            };
+
+            let totalTasks = 0, doneTasks = 0, overdueCount = 0;
+            const campaignGroups = [];
+
+            allCampaigns.forEach(camp => {
+                const linkedTasks = allIssues.filter(i => i.campaignId === camp.id).map(i => {
+                    const s = i.startDate || i.dueDate || '';
+                    const e = (i.dueDate && s && i.dueDate >= s) ? i.dueDate : (i.dueDate || s);
+                    const isOverdue = i.status !== 'Done' && i.dueDate && i.dueDate < TODAY_STR;
+                    return { ...i, barStart: s, barEnd: e, isOverdue };
+                }).sort((a, b) => (a.barStart || '9999').localeCompare(b.barStart || '9999'));
+
+                // จัดกลุ่ม Sub-tasks เข้าใต้ Deliverable #1–#11
+                const assignedTaskIds = new Set();
+                const delivItems = [];
+
+                catalog.forEach(slotDef => {
+                    const d = camp.deliverables?.[slotDef.key];
+                    const subTasks = linkedTasks.filter(t => t.deliverableKey === slotDef.key);
+                    if ((d && d.enabled) || subTasks.length > 0) {
+                        subTasks.forEach(t => assignedTaskIds.add(t.id));
+                        const dueDate = d?.dueDate || '';
+                        const status = d?.status || 'Pending';
+
+                        // คำนวณช่วงเวลาครอบคลุม (Rollup Bar) ของ Deliverable จาก Sub-tasks + Due Date
+                        const dateCandidatesStart = subTasks.map(t => t.barStart).filter(Boolean);
+                        const dateCandidatesEnd = subTasks.map(t => t.barEnd).filter(Boolean);
+                        if (dueDate) {
+                            dateCandidatesEnd.push(dueDate);
+                            if (dateCandidatesStart.length === 0) dateCandidatesStart.push(dueDate);
+                        }
+                        const spanStart = dateCandidatesStart.length ? dateCandidatesStart.reduce((a, b) => a < b ? a : b) : '';
+                        const spanEnd = dateCandidatesEnd.length ? dateCandidatesEnd.reduce((a, b) => a > b ? a : b) : spanStart;
+
+                        const subDone = subTasks.filter(t => t.status === 'Done').length;
+                        const subOverdue = subTasks.filter(t => t.isOverdue).length;
+                        const isOverdue = (status !== 'Sent/Done' && dueDate && dueDate < TODAY_STR) || subOverdue > 0;
+                        const delivPct = status === 'Sent/Done'
+                            ? 100
+                            : (subTasks.length > 0 ? Math.round((subDone / subTasks.length) * 100) : 0);
+
+                        delivItems.push({
+                            slot: slotDef.slot,
+                            key: slotDef.key,
+                            label: slotDef.label,
+                            status,
+                            dueDate,
+                            detail: d?.detail || '',
+                            spanStart,
+                            spanEnd,
+                            delivPct,
+                            subDone,
+                            subOverdue,
+                            isOverdue,
+                            subTasks: showTasks ? subTasks : [],
+                            rawSubCount: subTasks.length
+                        });
+                    }
+                });
+
+                // Tasks ที่ผูกกับ Campaign แต่ไม่ได้ระบุ Deliverable #1–#11
+                const directTasks = linkedTasks.filter(t => !assignedTaskIds.has(t.id));
+
+                const linkedMeetings = (campMeetingsMap[camp.id] || [])
+                    .sort((a, b) => (a.meeting.date || '').localeCompare(b.meeting.date || ''));
+
+                // Progress & Overdue ของ Campaign
+                const delivWithoutSubs = delivItems.filter(d => d.rawSubCount === 0);
+                const totalUnits = linkedTasks.length + delivWithoutSubs.length;
+                const doneUnits = linkedTasks.filter(t => t.status === 'Done').length
+                    + delivWithoutSubs.filter(d => d.status === 'Sent/Done').length;
+                const progressPct = camp.status === 'Completed'
+                    ? 100
+                    : (totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0);
+
+                const campOverdueCnt = linkedTasks.filter(t => t.isOverdue).length
+                    + delivWithoutSubs.filter(d => d.isOverdue).length;
+
+                const matchStatus = statusFilter === 'ALL'
+                    || (statusFilter === 'ACTIVE_ONLY' && (camp.status === 'Active' || camp.status === 'Extended'))
+                    || (statusFilter === 'OVERDUE_ONLY' && campOverdueCnt > 0)
+                    || camp.status === statusFilter;
+
+                const hay = [
+                    camp.id, camp.name, camp.owner, ...(camp.products || []),
+                    ...delivItems.map(d => `#${d.slot} ${d.label} ${d.detail}`),
+                    ...linkedTasks.map(t => `${t.id} ${t.summary}`),
+                    ...linkedMeetings.map(m => `${m.meeting.id} ${m.meeting.title}`)
+                ].join(' ').toLowerCase();
+
+                if (!matchStatus || (search && !hay.includes(search))) return;
+
+                let cStart = camp.startDate || '';
+                let cEnd = camp.endDate || '';
+                linkedTasks.forEach(t => { if (t.barStart) trackMinMax(t.barStart); if (t.barEnd) trackMinMax(t.barEnd); });
+                delivItems.forEach(d => {
+                    if (d.spanStart) trackMinMax(d.spanStart);
+                    if (d.spanEnd) trackMinMax(d.spanEnd);
+                    if (d.dueDate) trackMinMax(d.dueDate);
+                });
+                linkedMeetings.forEach(m => { if (m.meeting.date) trackMinMax(m.meeting.date); });
+                if (cStart) trackMinMax(cStart);
+                if (cEnd) trackMinMax(cEnd);
+
+                linkedTasks.forEach(t => {
+                    totalTasks++;
+                    if (t.status === 'Done') doneTasks++;
+                    if (t.isOverdue) overdueCount++;
+                    if (t.status !== 'Done') addLoadRange(t.barStart, t.barEnd);
+                });
+                delivWithoutSubs.forEach(d => {
+                    if (d.isOverdue) overdueCount++;
+                    if (d.status !== 'Sent/Done' && d.dueDate) addLoadRange(d.dueDate, d.dueDate);
+                });
+                linkedMeetings.forEach(m => { if (m.meeting.date) addLoadRange(m.meeting.date, m.meeting.date); });
+
+                campaignGroups.push({
+                    campaign: camp,
+                    barStart: cStart,
+                    barEnd: (cEnd && cStart && cEnd >= cStart) ? cEnd : (cEnd || cStart),
+                    progressPct,
+                    overdueCnt: campOverdueCnt,
+                    deliverables: showDeliverables ? delivItems : [],
+                    directTasks: showTasks ? (showDeliverables ? directTasks : linkedTasks) : [],
+                    meetings: showMeetings ? linkedMeetings : []
+                });
+            });
+
+            let standaloneTasks = [];
+            if (showStandalone) {
+                standaloneTasks = allIssues.filter(i => !i.campaignId).map(i => {
+                    const s = i.startDate || i.dueDate || '';
+                    const e = (i.dueDate && s && i.dueDate >= s) ? i.dueDate : (i.dueDate || s);
+                    const isOverdue = i.status !== 'Done' && i.dueDate && i.dueDate < TODAY_STR;
+                    return { ...i, barStart: s, barEnd: e, isOverdue };
+                }).filter(t => {
+                    if (statusFilter === 'OVERDUE_ONLY' && !t.isOverdue) return false;
+                    if (search && !`${t.id} ${t.summary} ${t.track}`.toLowerCase().includes(search)) return false;
+                    return true;
+                }).sort((a, b) => (a.barStart || '9999').localeCompare(b.barStart || '9999'));
+
+                standaloneTasks.forEach(t => {
+                    totalTasks++;
+                    if (t.status === 'Done') doneTasks++;
+                    if (t.isOverdue) overdueCount++;
+                    if (t.barStart) trackMinMax(t.barStart);
+                    if (t.barEnd) trackMinMax(t.barEnd);
+                    if (t.status !== 'Done') addLoadRange(t.barStart, t.barEnd);
+                });
+            }
+
+            let peakDateYMD = '', peakCount = 0;
+            Object.entries(dailyLoad).forEach(([ymd, cnt]) => {
+                if (cnt > peakCount || (cnt === peakCount && ymd < peakDateYMD)) {
+                    peakCount = cnt;
+                    peakDateYMD = ymd;
+                }
+            });
+
+            const avgProgress = campaignGroups.length
+                ? Math.round(campaignGroups.reduce((s, g) => s + g.progressPct, 0) / campaignGroups.length)
+                : 0;
+
+            return {
+                campaignGroups,
+                standaloneTasks,
+                minDate,
+                maxDate,
+                kpis: { campCount: campaignGroups.length, avgProgress, totalTasks, doneTasks, overdueCount, peakDateYMD, peakCount }
+            };
+        };
+
+        renderGanttChart = function() {
+            const container = document.getElementById('ganttChartContainer');
+            if (!container) return;
+
+            ensureGanttRangeInitialized();
+
+            document.querySelectorAll('.gantt-zoom-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-jira-blue', 'shadow-2xs');
+                btn.classList.add('text-jira-subtext');
+            });
+            const activeZoomBtn = document.getElementById(`gantt-zoom-${ganttState.zoom}`);
+            if (activeZoomBtn) {
+                activeZoomBtn.classList.add('bg-white', 'text-jira-blue', 'shadow-2xs');
+                activeZoomBtn.classList.remove('text-jira-subtext');
+            }
+
+            const model = buildGanttModel();
+            const { kpis } = model;
+            ganttState.peakDateYMD = kpis.peakDateYMD || '';
+
+            document.getElementById('gantt-kpi-camps').textContent = String(kpis.campCount);
+            document.getElementById('gantt-kpi-camps-sub').textContent = `ความคืบหน้าเฉลี่ย ${kpis.avgProgress}%`;
+            document.getElementById('gantt-kpi-tasks').textContent = String(kpis.totalTasks);
+            document.getElementById('gantt-kpi-tasks-sub').textContent = `เสร็จแล้ว ${kpis.doneTasks} รายการ`;
+            document.getElementById('gantt-kpi-overdue').textContent = String(kpis.overdueCount);
+            document.getElementById('gantt-kpi-peak').textContent = kpis.peakDateYMD ? `${kpis.peakDateYMD.slice(5)} (${kpis.peakCount} งาน)` : '-';
+            document.getElementById('gantt-kpi-peak-sub').textContent = kpis.peakDateYMD ? 'คลิกเพื่อเลื่อนไปดูวันนั้น' : 'ยังไม่มีงานซ้อนทับ';
+
+            const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
+            const dayW = getGanttDayWidth();
+            const leftW = 320;
+            const timelineW = totalDays * dayW;
+            const totalW = leftW + timelineW;
+
+            const rangeBadge = document.getElementById('ganttRangeBadge');
+            if (rangeBadge) rangeBadge.textContent = `${ganttState.startDate} → ${addDaysYMD(ganttState.startDate, totalDays - 1)} (${totalDays} วัน)`;
+
+            const holidayMap = {};
+            (appState.holidays || []).forEach(h => { if (h.date) holidayMap[h.date] = h.name; });
+
+            const monthNamesShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const days = [];
+            const monthSpans = [];
+
+            for (let i = 0; i < totalDays; i++) {
+                const ymd = addDaysYMD(ganttState.startDate, i);
+                const dObj = parseYMD(ymd);
+                const dow = dObj.getDay();
+                const isWeekend = dow === 0 || dow === 6;
+                const isToday = ymd === TODAY_STR;
+                const holidayName = holidayMap[ymd] || '';
+                const mKey = `${dObj.getFullYear()}-${dObj.getMonth()}`;
+                const mLabel = `${monthNamesShort[dObj.getMonth()]} ${dObj.getFullYear()}`;
+
+                if (!monthSpans.length || monthSpans[monthSpans.length - 1].key !== mKey) {
+                    monthSpans.push({ key: mKey, label: mLabel, count: 1 });
+                } else {
+                    monthSpans[monthSpans.length - 1].count++;
+                }
+
+                days.push({ i, ymd, dObj, dateNum: dObj.getDate(), dow, isWeekend, isToday, holidayName });
+            }
+
+            const todayIdx = diffDaysYMD(ganttState.startDate, TODAY_STR);
+            const hasToday = todayIdx >= 0 && todayIdx < totalDays;
+            const todayLineHTML = hasToday
+                ? `<div style="left:${todayIdx * dayW + Math.floor(dayW / 2)}px;" class="absolute top-0 bottom-0 w-0.5 bg-rose-500/85 z-20 pointer-events-none"></div>`
+                : '';
+
+            const bgColsHTML = days.map(d => {
+                const bg = d.isToday
+                    ? 'bg-blue-50/45'
+                    : (d.holidayName ? 'bg-rose-50/75' : (d.isWeekend ? 'bg-slate-100/70' : ''));
+                return `<div style="width:${dayW}px;" class="h-full shrink-0 border-r border-slate-200/60 ${bg}"></div>`;
+            }).join('');
+
+            const headerHTML = `
+                <div class="sticky top-0 z-30 flex border-b border-jira-border bg-slate-50" style="width:${totalW}px;">
+                    <div style="width:${leftW}px;" class="gantt-corner-cell shrink-0 bg-slate-50 border-r border-jira-border px-3 py-2 flex flex-col justify-center">
+                        <div class="text-xs font-bold text-jira-text">Campaign → รายการ 1–11 → Sub-tasks</div>
+                        <div class="text-[10px] text-jira-muted mt-0.5">กด ⚡ เพื่อปรับ Template สร้างงานย่อยของแต่ละแคมเปญ</div>
+                    </div>
+                    <div style="width:${timelineW}px;" class="shrink-0">
+                        <div class="flex border-b border-slate-200 bg-slate-100/70">
+                            ${monthSpans.map(m => `
+                                <div style="width:${m.count * dayW}px;" class="shrink-0 px-2 py-1 text-[11px] font-bold text-jira-subtext border-r border-slate-200 truncate">
+                                    ${m.label}
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="flex">
+                            ${days.map(d => {
+                                const showLabel = dayW >= 20 || d.dow === 1 || d.dateNum === 1 || d.isToday;
+                                const cellBg = d.isToday
+                                    ? 'bg-jira-blue text-white'
+                                    : (d.holidayName ? 'bg-rose-100 text-rose-800' : (d.isWeekend ? 'bg-slate-200/60 text-rose-500' : 'text-jira-subtext'));
+                                const tip = `${d.ymd} (${getDayShortLabelTH(d.dObj)})${d.holidayName ? ` • 🎌 ${d.holidayName}` : ''}`;
+                                return `
+                                    <div style="width:${dayW}px;" title="${escapeHTML(tip)}"
+                                        class="shrink-0 py-1 text-center border-r border-slate-200/70 select-none ${cellBg}">
+                                        <div class="text-[10px] font-bold leading-tight">${showLabel ? d.dateNum : '&nbsp;'}</div>
+                                        ${dayW >= 32 ? `<div class="text-[9px] leading-tight opacity-80">${getDayShortLabelTH(d.dObj)}</div>` : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // helper วาดแถว Task (indentLevel: 1=Standalone, 2=Direct under Campaign, 3=Sub-task under Deliverable)
+            const renderTaskRowHTML = (t, indentLevel = 2) => {
+                const isLife = (t.track || 'Work') === 'Life';
+                const isDone = t.status === 'Done';
+                const rect = calcGanttBarRect(t.barStart, t.barEnd, totalDays, dayW);
+
+                let barColor = isLife ? 'bg-emerald-500 text-white' : 'bg-jira-blue text-white';
+                if (isDone) barColor = 'bg-emerald-500/80 text-white';
+                else if (t.isOverdue) barColor = 'bg-rose-500 text-white';
+
+                const tip = `${isLife ? '🌿' : '💼'} [${t.id}] ${t.summary}\nช่วงเวลา: ${t.barStart || '-'} → ${t.barEnd || '-'}\nสถานะ: ${t.status} • Priority: ${t.priority || 'Medium'}${t.isOverdue ? '\n⚠️ เลยกำหนดส่ง' : ''}`;
+
+                let barHTML = '';
+                if (rect.visible) {
+                    const showInside = rect.widthPx >= 78;
+                    barHTML = `
+                        <div onclick="openIssueModal('${escapeHTML(t.id)}')" title="${escapeHTML(tip)}"
+                            style="left:${rect.leftPx}px; width:${rect.widthPx}px;"
+                            class="gantt-bar absolute top-1.5 h-5 rounded-md px-1.5 flex items-center text-[10px] font-semibold cursor-pointer z-10 overflow-hidden whitespace-nowrap ${barColor} ${rect.clippedLeft ? 'rounded-l-none' : ''} ${rect.clippedRight ? 'rounded-r-none' : ''}">
+                            ${showInside ? `<span class="truncate ${isDone ? 'line-through opacity-90' : ''}">${escapeHTML(t.summary)}</span>` : ''}
+                        </div>
+                        ${!showInside ? `
+                            <div onclick="openIssueModal('${escapeHTML(t.id)}')" title="${escapeHTML(tip)}"
+                                style="left:${rect.leftPx + rect.widthPx + 6}px;"
+                                class="absolute top-1.5 h-5 flex items-center text-[10px] font-semibold text-jira-subtext cursor-pointer z-10 whitespace-nowrap hover:text-jira-blue">
+                                ${escapeHTML(t.summary.slice(0, 30))}
+                            </div>
+                        ` : ''}
+                    `;
+                } else if (!t.barStart) {
+                    barHTML = `<div class="absolute inset-0 flex items-center pl-3 text-[10px] text-jira-muted italic pointer-events-none">ยังไม่ระบุวันเริ่ม / Due Date</div>`;
+                }
+
+                const padCls = indentLevel === 3 ? 'pl-12 bg-slate-50/40' : (indentLevel === 2 ? 'pl-8 bg-white' : 'pl-6 bg-white');
+                const prefixIcon = indentLevel === 3
+                    ? `<span class="text-slate-300 text-xs font-mono shrink-0">└</span>`
+                    : '';
+
+                return `
+                    <div class="flex border-b border-slate-100 hover:bg-blue-50/25" style="width:${totalW}px; height:33px;">
+                        <div style="width:${leftW}px;" onclick="openIssueModal('${escapeHTML(t.id)}')"
+                            class="gantt-sticky-left shrink-0 border-r border-jira-border ${padCls} pr-2.5 flex items-center justify-between gap-1.5 cursor-pointer group">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                ${prefixIcon}
+                                <span class="w-2 h-2 rounded-full shrink-0 ${isDone ? 'bg-emerald-500' : (t.isOverdue ? 'bg-rose-500' : (isLife ? 'bg-emerald-400' : 'bg-jira-blue'))}"></span>
+                                <span class="text-[10px] font-bold text-jira-muted shrink-0">${escapeHTML(t.id)}</span>
+                                <span class="text-[11px] text-jira-text truncate group-hover:text-jira-blue ${isDone ? 'line-through text-jira-muted' : ''}">${escapeHTML(t.summary)}</span>
+                            </div>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${isDone ? 'bg-emerald-50 text-emerald-700' : (t.isOverdue ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-jira-subtext')}">${escapeHTML(t.status)}</span>
+                        </div>
+                        <div style="width:${timelineW}px;" class="relative shrink-0 flex">
+                            ${bgColsHTML}
+                            ${todayLineHTML}
+                            ${barHTML}
+                        </div>
+                    </div>
+                `;
+            };
+
+            const rowsHTML = [];
+
+            model.campaignGroups.forEach(group => {
+                const { campaign: camp, progressPct, overdueCnt, deliverables, directTasks, meetings } = group;
+                const isCampCollapsed = Boolean(ganttState.collapsed[camp.id]);
+                const childTotal = deliverables.length + directTasks.length + meetings.length;
+                const rect = calcGanttBarRect(group.barStart, group.barEnd, totalDays, dayW);
+
+                const campTip = `🚀 [${camp.id}] ${camp.name}\nสถานะ: ${camp.status} • ความคืบหน้า: ${progressPct}%\nระยะเวลา: ${group.barStart || '-'} → ${group.barEnd || '-'}${camp.owner ? `\nOwner: ${camp.owner}` : ''}`;
+
+                let campBarHTML = '';
+                if (rect.visible) {
+                    campBarHTML = `
+                        <div onclick="openCampaignModal('${escapeHTML(camp.id)}')" title="${escapeHTML(campTip)}"
+                            style="left:${rect.leftPx}px; width:${rect.widthPx}px;"
+                            class="gantt-bar absolute top-2 h-7 rounded-lg bg-purple-200 border border-purple-400 overflow-hidden cursor-pointer z-10 ${rect.clippedLeft ? 'rounded-l-none' : ''} ${rect.clippedRight ? 'rounded-r-none' : ''}">
+                            <div style="width:${progressPct}%;" class="h-full bg-purple-600/90 transition-all"></div>
+                            <div class="absolute inset-0 px-2 flex items-center justify-between gap-1 text-[11px] font-bold ${progressPct >= 45 ? 'text-white' : 'text-purple-950'}">
+                                <span class="truncate">${escapeHTML(camp.id)} • ${escapeHTML(camp.name)}</span>
+                                ${rect.widthPx >= 90 ? `<span class="text-[10px] shrink-0">${progressPct}%</span>` : ''}
+                            </div>
+                        </div>
+                    `;
+                } else if (!group.barStart) {
+                    campBarHTML = `<div class="absolute inset-0 flex items-center pl-3 text-[10px] text-purple-700/70 italic pointer-events-none">ยังไม่ระบุวัน Start – End ของ Campaign</div>`;
+                }
+
+                // ชั้นที่ 1: Campaign แม่
+                rowsHTML.push(`
+                    <div class="flex border-b border-purple-200/70 bg-purple-50/30 hover:bg-purple-50/60" style="width:${totalW}px; height:44px;">
+                        <div style="width:${leftW}px;" class="gantt-sticky-left shrink-0 bg-purple-50/95 border-r border-jira-border px-2.5 flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <button type="button" onclick="toggleGanttGroup('${escapeHTML(camp.id)}')"
+                                    class="w-5 h-5 rounded hover:bg-purple-200/70 flex items-center justify-center text-purple-900 text-[10px] shrink-0"
+                                    title="${isCampCollapsed ? 'กางรายการย่อย' : 'พับรายการย่อย'}">
+                                    ${childTotal > 0 ? (isCampCollapsed ? '▶' : '▼') : '•'}
+                                </button>
+                                <div onclick="openCampaignModal('${escapeHTML(camp.id)}')" class="min-w-0 cursor-pointer group">
+                                    <div class="flex items-center gap-1">
+                                        <span class="text-[10px] font-bold text-purple-800">${escapeHTML(camp.id)}</span>
+                                        ${overdueCnt > 0 ? `<span class="text-[9px] font-bold bg-rose-100 text-rose-700 px-1 rounded">⚠️${overdueCnt}</span>` : ''}
+                                    </div>
+                                    <div class="text-xs font-bold text-jira-text truncate group-hover:text-purple-700">${escapeHTML(camp.name)}</div>
+                                </div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-[10px] font-bold text-purple-800">${progressPct}%</div>
+                                <div class="text-[9px] text-jira-muted">${deliverables.length} ช่องทาง</div>
+                            </div>
+                        </div>
+                        <div style="width:${timelineW}px;" class="relative shrink-0 flex">
+                            ${bgColsHTML}
+                            ${todayLineHTML}
+                            ${campBarHTML}
+                        </div>
+                    </div>
+                `);
+
+                if (isCampCollapsed) return;
+
+                // ชั้นที่ 2: Deliverables #1–#11 (Rollup Bar + ปุ่ม ⚡ Gen / + Sub-task)
+                deliverables.forEach(d => {
+                    const delivCollapseKey = `${camp.id}::${d.key}`;
+                    const isDelivCollapsed = Boolean(ganttState.collapsed[delivCollapseKey]);
+                    const hasSubs = d.subTasks.length > 0;
+                    const isDone = d.status === 'Sent/Done';
+
+                    const spanRect = hasSubs ? calcGanttBarRect(d.spanStart, d.spanEnd, totalDays, dayW) : { visible: false };
+                    const dueIdx = d.dueDate ? diffDaysYMD(ganttState.startDate, d.dueDate) : -1;
+                    const dueInRange = d.dueDate && dueIdx >= 0 && dueIdx < totalDays;
+                    const dotColor = isDone ? 'bg-emerald-500 border-emerald-700' : (d.isOverdue ? 'bg-rose-500 border-rose-700' : 'bg-amber-500 border-amber-700');
+
+                    const dTip = `📌 #${d.slot} ${d.label}\nช่วง Sub-tasks: ${d.spanStart || '-'} → ${d.spanEnd || '-'}\nกำหนดส่ง (Due): ${d.dueDate || 'ยังไม่ระบุ'}\nความคืบหน้า: ${d.delivPct}% (${d.subDone}/${d.rawSubCount} Sub-tasks) • สถานะ: ${d.status}`;
+
+                    let timelineVisualHTML = '';
+                    if (spanRect.visible) {
+                        const trackBg = isDone ? 'bg-emerald-100 border-emerald-400' : (d.isOverdue ? 'bg-rose-100 border-rose-400' : 'bg-amber-100 border-amber-400');
+                        const fillBg = isDone ? 'bg-emerald-500/75' : (d.isOverdue ? 'bg-rose-500/75' : 'bg-amber-500/80');
+                        timelineVisualHTML += `
+                            <div onclick="toggleGanttGroup('${escapeHTML(delivCollapseKey)}')" title="${escapeHTML(dTip)}"
+                                style="left:${spanRect.leftPx}px; width:${spanRect.widthPx}px;"
+                                class="gantt-bar absolute top-2 h-5 rounded-md border overflow-hidden cursor-pointer z-10 ${trackBg}">
+                                <div style="width:${d.delivPct}%;" class="h-full ${fillBg}"></div>
+                                <div class="absolute inset-0 px-1.5 flex items-center justify-between text-[10px] font-bold text-slate-900">
+                                    <span class="truncate">#${d.slot} ${escapeHTML(d.label)}</span>
+                                    ${spanRect.widthPx >= 70 ? `<span class="text-[9px] shrink-0 ml-1">${d.subDone}/${d.rawSubCount}</span>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }
+                    if (dueInRange) {
+                        const centerX = dueIdx * dayW + Math.floor(dayW / 2) - 6;
+                        if (hasSubs) {
+                            timelineVisualHTML += `
+                                <div onclick="openCampaignModal('${escapeHTML(camp.id)}')" title="📌 กำหนดส่ง #${d.slot}: ${d.dueDate}"
+                                    style="left:${centerX}px;"
+                                    class="absolute top-3 z-20 cursor-pointer">
+                                    <div class="gantt-diamond border ${dotColor} shadow-xs"></div>
+                                </div>
+                            `;
+                        } else {
+                            timelineVisualHTML += `
+                                <div onclick="openSubtaskGenModal('${escapeHTML(camp.id)}', '${escapeHTML(d.key)}')" title="${escapeHTML(dTip)}\nคลิกเพื่อปรับ Template สร้าง Sub-tasks"
+                                    style="left:${centerX}px;"
+                                    class="gantt-bar absolute top-2 flex items-center gap-2 cursor-pointer z-10">
+                                    <div class="gantt-diamond border ${dotColor} shrink-0"></div>
+                                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/95 border border-amber-200 text-jira-text whitespace-nowrap shadow-2xs hover:border-indigo-400">
+                                        #${d.slot} ${escapeHTML(d.label)} (${d.dueDate.slice(5)}) <span class="text-indigo-600 font-bold">⚡</span>
+                                    </span>
+                                </div>
+                            `;
+                        }
+                    } else if (!spanRect.visible && !d.dueDate) {
+                        timelineVisualHTML = `<div class="absolute inset-0 flex items-center pl-3 text-[10px] text-jira-muted italic pointer-events-none">ยังไม่ระบุกำหนดส่ง — กด ⚡ ทางซ้ายเพื่อตั้งวันและสร้าง Sub-tasks</div>`;
+                    }
+
+                    rowsHTML.push(`
+                        <div class="flex border-b border-amber-100 bg-amber-50/20 hover:bg-amber-50/45" style="width:${totalW}px; height:36px;">
+                            <div style="width:${leftW}px;"
+                                class="gantt-sticky-left shrink-0 bg-amber-50/40 border-r border-jira-border pl-6 pr-2 flex items-center justify-between gap-1">
+                                <div class="flex items-center gap-1 min-w-0">
+                                    <button type="button" onclick="toggleGanttGroup('${escapeHTML(delivCollapseKey)}')"
+                                        class="w-4 h-4 rounded hover:bg-amber-200/70 flex items-center justify-center text-amber-900 text-[9px] shrink-0"
+                                        title="${hasSubs ? (isDelivCollapsed ? 'กาง Sub-tasks' : 'พับ Sub-tasks') : 'ยังไม่มี Sub-tasks'}">
+                                        ${hasSubs ? (isDelivCollapsed ? '▶' : '▼') : '·'}
+                                    </button>
+                                    <div onclick="openCampaignModal('${escapeHTML(camp.id)}')" class="flex items-center gap-1 min-w-0 cursor-pointer group">
+                                        <span class="text-[9px] font-bold px-1 py-0.5 rounded bg-amber-100 text-amber-900 shrink-0">#${d.slot}</span>
+                                        <span class="text-[11px] font-semibold text-jira-text truncate group-hover:text-jira-blue">${escapeHTML(d.label)}</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${d.rawSubCount > 0 ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-white border border-amber-200 text-amber-900'}">${d.subDone}/${d.rawSubCount}</span>` : ''}
+                                    <button type="button" onclick="event.stopPropagation(); openSubtaskGenModal('${escapeHTML(camp.id)}', '${escapeHTML(d.key)}')"
+                                        class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-600 hover:text-white text-indigo-700 border border-indigo-200 text-[10px] font-bold transition-colors"
+                                        title="ปรับ Template และสร้าง Sub-tasks สำหรับแคมเปญนี้">⚡</button>
+                                    <button type="button" onclick="event.stopPropagation(); openNewSubtaskModal('${escapeHTML(camp.id)}', '${escapeHTML(d.key)}')"
+                                        class="w-5 h-5 rounded bg-white hover:bg-jira-blue hover:text-white text-jira-subtext border border-jira-border text-xs font-bold flex items-center justify-center transition-colors"
+                                        title="เพิ่ม Sub-task ใหม่ 1 งาน">+</button>
+                                </div>
+                            </div>
+                            <div style="width:${timelineW}px;" class="relative shrink-0 flex">
+                                ${bgColsHTML}
+                                ${todayLineHTML}
+                                ${timelineVisualHTML}
+                            </div>
+                        </div>
+                    `);
+
+                    // ชั้นที่ 3: Sub-tasks ของรายการ #1–#11 นั้น
+                    if (hasSubs && !isDelivCollapsed) {
+                        d.subTasks.forEach(st => rowsHTML.push(renderTaskRowHTML(st, 3)));
+                    }
+                });
+
+                // Tasks ที่ผูก Campaign โดยตรง (ไม่ได้เจาะจงรายการ #1–#11)
+                directTasks.forEach(t => rowsHTML.push(renderTaskRowHTML(t, 2)));
+
+                // Meetings ที่กระทบ Campaign
+                meetings.forEach(mWrap => {
+                    const m = mWrap.meeting;
+                    const idx = m.date ? diffDaysYMD(ganttState.startDate, m.date) : -1;
+                    const inRange = m.date && idx >= 0 && idx < totalDays;
+                    const mTip = `🤝 [${m.id}] ${m.title}\nวันที่: ${m.date} • ${m.startTime}–${m.endTime}\nผลกระทบ: ${mWrap.reasons.join(', ')}`;
+
+                    const mtgBarHTML = inRange ? `
+                        <div onclick="openMeetingModal('${escapeHTML(m.id)}')" title="${escapeHTML(mTip)}"
+                            style="left:${idx * dayW + 2}px;"
+                            class="gantt-bar absolute top-1.5 h-6 px-2 rounded-md bg-amber-100 border border-amber-400 text-amber-950 text-[10px] font-bold flex items-center gap-1 cursor-pointer z-10 whitespace-nowrap">
+                            <span>🤝 ${escapeHTML(m.startTime)} ${escapeHTML(m.title.slice(0, 26))}</span>
+                        </div>
+                    ` : '';
+
+                    rowsHTML.push(`
+                        <div class="flex border-b border-slate-100 hover:bg-amber-50/30" style="width:${totalW}px; height:34px;">
+                            <div style="width:${leftW}px;" onclick="openMeetingModal('${escapeHTML(m.id)}')"
+                                class="gantt-sticky-left shrink-0 bg-white border-r border-jira-border pl-8 pr-2.5 flex items-center justify-between gap-1.5 cursor-pointer group">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span class="text-[11px] shrink-0">🤝</span>
+                                    <span class="text-[11px] text-amber-950 truncate group-hover:text-amber-700">${escapeHTML(m.title)}</span>
+                                </div>
+                                <span class="text-[9px] font-semibold text-amber-800 shrink-0">${escapeHTML(m.startTime)}</span>
+                            </div>
+                            <div style="width:${timelineW}px;" class="relative shrink-0 flex">
+                                ${bgColsHTML}
+                                ${todayLineHTML}
+                                ${mtgBarHTML}
+                            </div>
+                        </div>
+                    `);
+                });
+            });
+
+            if (model.standaloneTasks.length > 0) {
+                const isCollapsed = Boolean(ganttState.collapsed['__STANDALONE__']);
+                rowsHTML.push(`
+                    <div class="flex border-b border-emerald-200/70 bg-emerald-50/35" style="width:${totalW}px; height:40px;">
+                        <div style="width:${leftW}px;" class="gantt-sticky-left shrink-0 bg-emerald-50/90 border-r border-jira-border px-2.5 flex items-center justify-between gap-1.5">
+                            <button type="button" onclick="toggleGanttGroup('__STANDALONE__')" class="flex items-center gap-1.5 text-xs font-bold text-emerald-900">
+                                <span class="text-[10px]">${isCollapsed ? '▶' : '▼'}</span>
+                                <span>📌 งานทั่วไป (ไม่ผูกแคมเปญ)</span>
+                            </button>
+                            <span class="text-[10px] font-bold text-emerald-800">${model.standaloneTasks.length} งาน</span>
+                        </div>
+                        <div style="width:${timelineW}px;" class="relative shrink-0 flex">
+                            ${bgColsHTML}
+                            ${todayLineHTML}
+                        </div>
+                    </div>
+                `);
+                if (!isCollapsed) {
+                    model.standaloneTasks.forEach(t => rowsHTML.push(renderTaskRowHTML(t, 1)));
+                }
+            }
+
+            if (rowsHTML.length === 0) {
+                container.innerHTML = `<div class="p-12 text-center text-sm text-jira-muted">ไม่พบแคมเปญหรืองานตามเงื่อนไขที่กรองอยู่</div>`;
+            } else {
+                container.innerHTML = `<div style="width:${totalW}px;">${headerHTML}${rowsHTML.join('')}</div>`;
+            }
+
+            const scrollKey = `${ganttState.startDate}:${ganttState.zoom}`;
+            if (hasToday && ganttState.lastAutoScrollKey !== scrollKey) {
+                ganttState.lastAutoScrollKey = scrollKey;
+                requestAnimationFrame(() => scrollGanttToDate(TODAY_STR, false));
+            }
+        };
+
+        // เติมตัวเลือก #1–#11 ทันทีเมื่อโหลดสคริปต์
+        populateDeliverableKeyDropdown();
+        // END TEMPLATE PART 2B
         window.addEventListener('DOMContentLoaded', () => {
             const savedUrl = getSheetWebAppUrl();
             const urlInput = document.getElementById('sheetWebAppUrlInput');
