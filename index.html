@@ -2847,15 +2847,17 @@ body.ws-hide-products [data-ws-module="product"] {
         }
 
         function getStrategyCatalog() {
-            const raw = Array.isArray(appState.strategyCatalog) ? appState.strategyCatalog : DEFAULT_STRATEGY_CATALOG;
-            return DEFAULT_STRATEGY_CATALOG.map(base => {
-                const found = raw.find(r => r && (r.slot === base.slot || r.key === base.key));
-                return {
-                    slot: base.slot,
-                    key: base.key,
-                    label: (found && found.label && found.label.trim()) ? found.label.trim() : base.label
-                };
-            });
+            const raw = (typeof appState !== 'undefined' && appState && Array.isArray(appState.strategyCatalog) && appState.strategyCatalog.length)
+                ? appState.strategyCatalog
+                : DEFAULT_STRATEGY_CATALOG;
+            return raw
+                .map((item, idx) => item && typeof item === 'object' ? {
+                    slot: idx + 1,
+                    key: String(item.key || `strategy_${idx + 1}`).trim(),
+                    label: String(item.label || '').trim()
+                } : null)
+                .filter(item => item && item.label)
+                .map((item, idx) => ({ ...item, slot: idx + 1 }));
         }
 
         function getDeliverableLabel(key) {
@@ -2884,11 +2886,17 @@ body.ws-hide-products [data-ws-module="product"] {
         }
 
         function getStrategyCatalogFromRaw(raw) {
-            const list = Array.isArray(raw) ? raw : DEFAULT_STRATEGY_CATALOG;
-            return DEFAULT_STRATEGY_CATALOG.map(base => {
-                const found = list.find(item => item && (item.slot === base.slot || item.key === base.key));
-                return { slot: base.slot, key: base.key, label: (found && found.label) ? found.label : base.label };
-            });
+            if (Array.isArray(raw) && raw.length > 0) {
+                return raw
+                    .map((item, idx) => item && typeof item === 'object' ? {
+                        slot: Number(item.slot) || (idx + 1),
+                        key: String(item.key || `strategy_${idx + 1}`).trim(),
+                        label: String(item.label || '').trim()
+                    } : null)
+                    .filter(item => item && item.label)
+                    .map((item, idx) => ({ ...item, slot: idx + 1 }));
+            }
+            return DEFAULT_STRATEGY_CATALOG.map((base, idx) => ({ ...base, slot: idx + 1 }));
         }
 
         function normalizeCampaign(camp) {
@@ -4803,7 +4811,52 @@ function getCampaignStatusBadgeHTML(status) {
             renderCurrentView();
             showToast(`ลบ ${editId} แล้ว`);
         }
+        let __strategyModalDraft = null;
 
+        function renderStrategyCatalogDraftRows() {
+            const container = document.getElementById('strategyCatalogFields');
+            if (!container || !Array.isArray(__strategyModalDraft)) return;
+            container.innerHTML = __strategyModalDraft.map((item, idx) => `
+                <div class="flex items-center gap-1.5">
+                    <span class="w-8 text-center text-xs font-bold bg-purple-50 text-purple-800 py-1.5 rounded-lg shrink-0">#${idx + 1}</span>
+                    <input type="text" data-slot="${idx + 1}" value="${escapeHTML(item.label)}" required
+                        oninput="if (__strategyModalDraft && __strategyModalDraft[${idx}]) __strategyModalDraft[${idx}].label = this.value"
+                        class="catalog-strat-input flex-1 min-w-0 text-xs sm:text-sm border border-purple-200 rounded-lg px-2.5 py-1.5">
+                    <button type="button" onclick="removeStrategyCatalogSlot(${idx})"
+                        class="px-2 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg shrink-0"
+                        title="ลบ Strategy">✕</button>
+                </div>
+            `).join('') + `
+                <div class="sm:col-span-2 pt-1">
+                    <button type="button" onclick="addStrategyCatalogSlot()"
+                        class="px-3 py-1.5 text-xs font-semibold bg-purple-50 hover:bg-purple-100 text-purple-900 rounded-lg border border-purple-200">
+                        + เพิ่ม Strategy
+                    </button>
+                </div>
+            `;
+        }
+        
+        function addStrategyCatalogSlot() {
+            if (!Array.isArray(__strategyModalDraft)) __strategyModalDraft = [];
+            const nextNum = __strategyModalDraft.length + 1;
+            __strategyModalDraft.push({
+                slot: nextNum,
+                key: `strategy_${Date.now().toString(36)}_${nextNum}`,
+                label: `Strategy #${nextNum}`
+            });
+            renderStrategyCatalogDraftRows();
+        }
+        
+        function removeStrategyCatalogSlot(idx) {
+            if (!Array.isArray(__strategyModalDraft)) return;
+            if (__strategyModalDraft.length <= 1) {
+                if (typeof showToast === 'function') showToast('ต้องมีอย่างน้อย 1 Strategy', 'warning');
+                return;
+            }
+            __strategyModalDraft.splice(idx, 1);
+            __strategyModalDraft = __strategyModalDraft.map((item, i) => ({ ...item, slot: i + 1 }));
+            renderStrategyCatalogDraftRows();
+        }
         let __catalogModalDraft = null;
 
         function renderDeliverableCatalogDraftRows() {
@@ -4861,13 +4914,12 @@ function getCampaignStatusBadgeHTML(status) {
             renderDeliverableCatalogDraftRows();
         
             const stratCat = getStrategyCatalog();
-            document.getElementById('strategyCatalogFields').innerHTML = stratCat.map(item => `
-                <div class="flex items-center gap-2">
-                    <span class="w-8 text-center text-xs font-bold bg-purple-50 text-purple-800 py-1.5 rounded-lg shrink-0">#${item.slot}</span>
-                    <input type="text" data-slot="${item.slot}" value="${escapeHTML(item.label)}" required
-                        class="catalog-strat-input flex-1 text-xs sm:text-sm border border-purple-200 rounded-lg px-2.5 py-1.5">
-                </div>
-            `).join('');
+            __strategyModalDraft = stratCat.map((item, idx) => ({
+                slot: idx + 1,
+                key: item.key || `strategy_${idx + 1}`,
+                label: item.label || `Strategy ${idx + 1}`
+            }));
+            renderStrategyCatalogDraftRows();
         
             document.getElementById('deliverableCatalogModal').classList.remove('hidden');
             if (window.lucide) lucide.createIcons();
@@ -4950,14 +5002,21 @@ function getCampaignStatusBadgeHTML(status) {
         function saveDeliverableCatalog(e) {
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-            const updatedDeliv = getDeliverableCatalog().map(item => ({ ...item }));
-            document.querySelectorAll('.catalog-deliv-input').forEach(inp => {
-                const slot = Number(inp.dataset.slot);
-                const target = updatedDeliv.find(c => Number(c.slot) === slot);
-                if (target && inp.value.trim()) {
-                    target.label = inp.value.trim();
-                }
-            });
+            const delivInputs = Array.from(document.querySelectorAll('.catalog-deliv-input'));
+            const delivBaseList = (typeof __deliverableModalDraft !== 'undefined' && Array.isArray(__deliverableModalDraft) && __deliverableModalDraft.length)
+                ? __deliverableModalDraft
+                : getDeliverableCatalog();
+            
+            const updatedDeliv = delivBaseList.map((item, idx) => {
+                const inp = delivInputs[idx] || document.querySelector(`.catalog-deliv-input[data-slot="${item.slot}"]`);
+                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : String(item.label || '').trim();
+                return {
+                    slot: idx + 1,
+                    key: item.key || `slot_${idx + 1}`,
+                    label: nextLabel
+                };
+            }).filter(item => item.label);
+            
             appState.deliverableCatalog = updatedDeliv;
 
             if (appState.workspaceSettings && Array.isArray(appState.workspaceSettings.catalog)) {
@@ -4973,14 +5032,19 @@ function getCampaignStatusBadgeHTML(status) {
                 } catch (_) {}
             }
 
-            const updatedStrat = getStrategyCatalog().map(item => ({ ...item }));
-            document.querySelectorAll('.catalog-strat-input').forEach(inp => {
-                const slot = Number(inp.dataset.slot);
-                const target = updatedStrat.find(c => Number(c.slot) === slot);
-                if (target && inp.value.trim()) {
-                    target.label = inp.value.trim();
-                }
-            });
+            const stratInputs = Array.from(document.querySelectorAll('.catalog-strat-input'));
+            const stratBaseList = Array.isArray(__strategyModalDraft) && __strategyModalDraft.length
+                ? __strategyModalDraft
+                : getStrategyCatalog();
+            const updatedStrat = stratBaseList.map((item, idx) => {
+                const inp = stratInputs[idx];
+                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : (item.label || `Strategy ${idx + 1}`);
+                return {
+                    slot: idx + 1,
+                    key: item.key || `strategy_${idx + 1}`,
+                    label: nextLabel
+                };
+            }).filter(item => item.label);
             appState.strategyCatalog = updatedStrat;
 
             if (typeof commitStateChange === 'function') commitStateChange();
