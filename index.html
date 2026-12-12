@@ -9147,6 +9147,80 @@ function getCampaignStatusBadgeHTML(status) {
                 pullStateFromGoogleSheet(false);
             }
         });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedUrl = getSheetWebAppUrl();
+            const urlInput = document.getElementById('sheetWebAppUrlInput');
+            const autoCb = document.getElementById('autoSyncCheckbox');
+            if (urlInput) urlInput.value = savedUrl;
+            if (autoCb) autoCb.checked = isAutoSyncEnabled();
+
+            switchView(appState.currentView || 'campaigns');
+
+            if (savedUrl && isAutoSyncEnabled()) {
+                pullStateFromGoogleSheet(false);
+            }
+        });
+
+        // วางโค้ดซิงก์ Preset และอัปเดตหัวข้อต่อตรงนี้ได้เลยครับ
+        function syncDeliverableCatalogFromWorkspace() {
+          const ws = typeof getWorkspaceSettings === 'function' ? getWorkspaceSettings() : null;
+          if (!ws || !Array.isArray(ws.catalog) || !ws.catalog.length) return;
+
+          appState.deliverableCatalog = ws.catalog.map((item, idx) => ({
+            slot: idx + 1,
+            key: item.key || `slot_${idx + 1}`,
+            label: item.label || `รายการ ${idx + 1}`
+          }));
+        }
+
+        function refreshDeliverableModalLabels() {
+          const ws = typeof getWorkspaceSettings === 'function' ? getWorkspaceSettings() : null;
+          const delivLabel = (ws && ws.labels && ws.labels.deliverable) || 'Deliverables';
+          const count = Array.isArray(appState.deliverableCatalog) ? appState.deliverableCatalog.length : 0;
+
+          const modalH3 = document.querySelector('#deliverableCatalogModal h3');
+          if (modalH3) {
+            modalH3.textContent = `ตั้งชื่อ ${delivLabel} (${count} รายการ) และ By Channel Strategy`;
+          }
+
+          const sectionH4 = document.querySelector('#deliverableCatalogModal h4');
+          if (sectionH4) {
+            sectionH4.textContent = `รายการ ${delivLabel} (1–${count})`;
+          }
+        }
+
+        const _origSaveWorkspaceSettings = typeof saveWorkspaceSettings === 'function' ? saveWorkspaceSettings : null;
+        if (_origSaveWorkspaceSettings) {
+          saveWorkspaceSettings = function() {
+            _origSaveWorkspaceSettings();
+            syncDeliverableCatalogFromWorkspace();
+            refreshDeliverableModalLabels();
+            if (typeof renderDeliverablesEditorGrid === 'function') {
+              const campModal = document.getElementById('campaignModal');
+              if (campModal && !campModal.classList.contains('hidden')) {
+                renderDeliverablesEditorGrid();
+              }
+            }
+            if (typeof renderCurrentView === 'function') renderCurrentView();
+          };
+        }
+
+        const _origOpenDeliverableCatalogModal = typeof openDeliverableCatalogModal === 'function' ? openDeliverableCatalogModal : null;
+        if (_origOpenDeliverableCatalogModal) {
+          openDeliverableCatalogModal = function() {
+            syncDeliverableCatalogFromWorkspace();
+            _origOpenDeliverableCatalogModal();
+            refreshDeliverableModalLabels();
+          };
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+          syncDeliverableCatalogFromWorkspace();
+          refreshDeliverableModalLabels();
+        });
+
+        
           const ThemeManager = (() => {
           const STORAGE_KEY = 'ws_theme_mode';
           const ACCENT_KEY = 'ws_accent_color';
