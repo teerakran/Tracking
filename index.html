@@ -9147,21 +9147,6 @@ function getCampaignStatusBadgeHTML(status) {
                 pullStateFromGoogleSheet(false);
             }
         });
-
-        window.addEventListener('DOMContentLoaded', () => {
-            const savedUrl = getSheetWebAppUrl();
-            const urlInput = document.getElementById('sheetWebAppUrlInput');
-            const autoCb = document.getElementById('autoSyncCheckbox');
-            if (urlInput) urlInput.value = savedUrl;
-            if (autoCb) autoCb.checked = isAutoSyncEnabled();
-
-            switchView(appState.currentView || 'campaigns');
-
-            if (savedUrl && isAutoSyncEnabled()) {
-                pullStateFromGoogleSheet(false);
-            }
-        });
-
         // วางโค้ดซิงก์ Preset และอัปเดตหัวข้อต่อตรงนี้ได้เลยครับ
         function syncDeliverableCatalogFromWorkspace() {
           const ws = typeof getWorkspaceSettings === 'function' ? getWorkspaceSettings() : null;
