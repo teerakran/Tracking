@@ -3995,7 +3995,7 @@ body.ws-hide-products [data-ws-module="product"] {
                 btn.classList.remove('bg-white', 'text-jira-blue', 'shadow-2xs');
                 btn.classList.add('text-jira-subtext', 'hover:text-jira-text');
             });
-            const activeTab = document.getElementById(`tab-${viewName}`);
+            const activeTab = document.getElementById(viewName === 'gantt' ? 'nav-gantt' : `tab-${viewName}`);
             if (activeTab) {
                 activeTab.classList.add('bg-white', 'text-jira-blue', 'shadow-2xs');
                 activeTab.classList.remove('text-jira-subtext', 'hover:text-jira-text');
@@ -5300,7 +5300,7 @@ function getCampaignStatusBadgeHTML(status) {
             const issue = appState.issues.find(i => i.id === id);
             if (!issue || issue.status === newStatus) return;
             issue.status = newStatus;
-            if (newStatus === 'Done') issue.resolvedAt = Date.now();
+            issue.resolvedAt = newStatus === 'Done' ? (issue.resolvedAt || Date.now()) : null;
             commitStateChange();
             renderBoard();
         }
@@ -6217,14 +6217,25 @@ function getCampaignStatusBadgeHTML(status) {
             };
 
             if (editId) {
-                const idx = appState.issues.findIndex(i => i.id === editId);
-                if (idx !== -1) appState.issues[idx] = { ...appState.issues[idx], ...payload };
-                showToast(`อัปเดต ${editId} แล้ว`);
-            } else {
-                const newId = `ME-${appState.nextIssueNumber++}`;
-                appState.issues.unshift({ id: newId, ...payload, createdAt: Date.now(), resolvedAt: payload.status === 'Done' ? Date.now() : null });
-                showToast(`สร้าง ${newId} สำเร็จ`);
+            const idx = appState.issues.findIndex(i => i.id === editId);
+            if (idx !== -1) {
+                const prevIssue = appState.issues[idx];
+                const resolvedAt = payload.status === 'Done'
+                    ? (prevIssue.resolvedAt || Date.now())
+                    : null;
+                appState.issues[idx] = { ...prevIssue, ...payload, resolvedAt };
             }
+            showToast(`อัปเดต ${editId} แล้ว`);
+        } else {
+            const newId = `ME-${appState.nextIssueNumber++}`;
+            appState.issues.unshift({
+                id: newId,
+                ...payload,
+                createdAt: Date.now(),
+                resolvedAt: payload.status === 'Done' ? Date.now() : null
+            });
+            showToast(`สร้าง ${newId} สำเร็จ`);
+        }
             commitStateChange();
             closeIssueModal();
             renderCurrentView();
