@@ -1563,15 +1563,15 @@ body.ws-hide-products [data-ws-module="product"] {
                         <div>
                             <h4 class="text-xs font-bold text-jira-text uppercase tracking-wider flex items-center gap-1.5">
                                 <i data-lucide="check-square" class="w-4 h-4 text-jira-blue"></i>
-                                <span>รายการ Request 1–11 (Detail & Additional Lead Criteria เฉพาะช่องทาง)</span>
+                                <span>รายการ Request (Detail & Additional Lead Criteria เฉพาะช่องทาง)</span>
                             </h4>
                             <p class="text-[11px] text-jira-subtext mt-0.5">
-                                ติ๊กเลือกรายการที่ Request (1–11) แล้วใส่ Detail และเกณฑ์ลูกค้าเพิ่มเติมเฉพาะช่องทางนั้น (Additional Lead Criteria)
+                                ติ๊กเลือกรายการที่ Request แล้วใส่ Detail และเกณฑ์ลูกค้าเพิ่มเติมเฉพาะช่องทางนั้น (Additional Lead Criteria)
                             </p>
                         </div>
                         <div class="flex items-center gap-2">
                             <button type="button" onclick="openDeliverableCatalogModal()" class="text-[11px] font-semibold text-jira-blue hover:underline">
-                                แก้ชื่อรายการ 1–11
+                                แก้ชื่อรายการ
                             </button>
                             <span id="modalSelectedDeliverablesCount" class="text-xs font-bold bg-blue-100 text-jira-blue px-2.5 py-0.5 rounded-full">เลือกแล้ว 0/11</span>
                         </div>
@@ -1671,7 +1671,7 @@ body.ws-hide-products [data-ws-module="product"] {
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-jira-blue uppercase tracking-wider flex items-center gap-1.5">
                             <i data-lucide="zap" class="w-4 h-4"></i>
-                            <span>Campaign & Request (1–11) ที่ได้รับผลกระทบ</span>
+                            <span>Campaign & Request ที่ได้รับผลกระทบ</span>
                         </span>
                         <span id="mtgAutoMatchCount" class="text-[11px] font-bold bg-blue-100 text-jira-blue px-2 py-0.5 rounded-full">0 Matched</span>
                     </div>
@@ -1866,7 +1866,7 @@ body.ws-hide-products [data-ws-module="product"] {
             <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50">
                 <div class="flex items-center gap-2">
                     <i data-lucide="list-checks" class="w-5 h-5 text-purple-600"></i>
-                    <h3 class="font-bold text-base text-jira-text">ตั้งชื่อรายการ Request 1–11 และ By Channel Strategy</h3>
+                    <h3 class="font-bold text-base text-jira-text">ตั้งชื่อรายการ Request และ By Channel Strategy</h3>
                 </div>
                 <button type="button" onclick="closeDeliverableCatalogModal()" class="p-1.5 text-jira-subtext hover:bg-slate-200 rounded-lg">
                     <i data-lucide="x" class="w-4 h-4"></i>
@@ -1874,7 +1874,7 @@ body.ws-hide-products [data-ws-module="product"] {
             </div>
             <form onsubmit="saveDeliverableCatalog(event)" class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
                 <div>
-                    <h4 class="text-xs font-bold text-jira-subtext uppercase mb-2">รายการ Deliverables / Action Items (1–11)</h4>
+                    <h4 class="text-xs font-bold text-jira-subtext uppercase mb-2">รายการ Deliverables / Action Items</h4>
                     <div id="deliverableCatalogFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
                 </div>
                 <div>
@@ -4307,7 +4307,7 @@ body.ws-hide-products [data-ws-module="product"] {
                             <div class="lg:col-span-7 space-y-2.5">
                                 <div class="flex items-center justify-between">
                                     <span class="text-[11px] font-bold uppercase text-jira-subtext">
-                                        รายการ ${escapeHTML(getWorkspaceSettings().labels.deliverable || 'Deliverables')} ใน ${escapeHTML(getWorkspaceSettings().labels.campaign || 'Campaign')} (${selectedSlots.length} / ${getDeliverableCatalog().length} อย่าง)
+                                        รายการ Request ใน Campaign (${selectedSlots.length} / 11 อย่าง)
                                     </span>
                                     <span class="text-[11px] text-jira-muted">คลิกป้ายสถานะเพื่อเปลี่ยนสถานะ</span>
                                 </div>
@@ -4908,7 +4908,7 @@ function getCampaignStatusBadgeHTML(status) {
 
                             <div>
                                 <div class="text-xs font-bold text-jira-subtext uppercase mb-2">
-                                    Campaign & Request (1–11) ที่ได้รับผลกระทบ (${impactedList.length} แคมเปญ)
+                                    Campaign & Request ที่ได้รับผลกระทบ (${impactedList.length} แคมเปญ)
                                 </div>
                                 ${impactedList.length === 0
                                     ? `<div class="text-xs text-jira-muted italic">ไม่พบแคมเปญที่ตรงเงื่อนไขผลกระทบ</div>`
