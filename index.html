@@ -4796,30 +4796,50 @@ function getCampaignStatusBadgeHTML(status) {
         }
 
         function saveDeliverableCatalog(e) {
-            e.preventDefault();
-            const updatedDeliv = getDeliverableCatalog();
+            if (e && typeof e.preventDefault === 'function') e.preventDefault();
+
+            const updatedDeliv = getDeliverableCatalog().map(item => ({ ...item }));
             document.querySelectorAll('.catalog-deliv-input').forEach(inp => {
                 const slot = Number(inp.dataset.slot);
-                const target = updatedDeliv.find(c => c.slot === slot);
-                if (target && inp.value.trim()) target.label = inp.value.trim();
+                const target = updatedDeliv.find(c => Number(c.slot) === slot);
+                if (target && inp.value.trim()) {
+                    target.label = inp.value.trim();
+                }
             });
             appState.deliverableCatalog = updatedDeliv;
 
-            const updatedStrat = getStrategyCatalog();
+            if (appState.workspaceSettings && Array.isArray(appState.workspaceSettings.catalog)) {
+                appState.workspaceSettings.catalog = updatedDeliv.map((c, idx) => ({
+                    slot: idx + 1,
+                    key: c.key,
+                    label: c.label
+                }));
+                try {
+                    if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
+                        localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(appState.workspaceSettings));
+                    }
+                } catch (_) {}
+            }
+
+            const updatedStrat = getStrategyCatalog().map(item => ({ ...item }));
             document.querySelectorAll('.catalog-strat-input').forEach(inp => {
                 const slot = Number(inp.dataset.slot);
-                const target = updatedStrat.find(c => c.slot === slot);
-                if (target && inp.value.trim()) target.label = inp.value.trim();
+                const target = updatedStrat.find(c => Number(c.slot) === slot);
+                if (target && inp.value.trim()) {
+                    target.label = inp.value.trim();
+                }
             });
             appState.strategyCatalog = updatedStrat;
 
-            commitStateChange();
-            closeDeliverableCatalogModal();
-            if (!document.getElementById('campaignModal').classList.contains('hidden')) {
+            if (typeof commitStateChange === 'function') commitStateChange();
+            if (typeof closeDeliverableCatalogModal === 'function') closeDeliverableCatalogModal();
+
+            const campModal = document.getElementById('campaignModal');
+            if (campModal && !campModal.classList.contains('hidden') && typeof renderDeliverablesEditorGrid === 'function') {
                 renderDeliverablesEditorGrid();
             }
-            renderCurrentView();
-            showToast('บันทึกชื่อรายการ 1–11 และ Strategy เรียบร้อย');
+            if (typeof renderCurrentView === 'function') renderCurrentView();
+            if (typeof showToast === 'function') showToast('บันทึกชื่อรายการ 1–11 และ Strategy เรียบร้อย');
         }
 
         function resetCatalogDefaults() {
