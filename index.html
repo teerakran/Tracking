@@ -2229,7 +2229,14 @@ body.ws-hide-products [data-ws-module="product"] {
         ];
         const SYNC_URL_KEY = 'personal_jira_sheet_url_v1';
         const AUTO_SYNC_KEY = 'personal_jira_auto_sync_v1';
-        const TODAY_STR = '2026-12-10';
+        const getLocalTodayStr = () => {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        };
+        const TODAY_STR = getLocalTodayStr();
 
         const DEFAULT_PRODUCT_TREE = [
             {
@@ -5344,7 +5351,8 @@ function getCampaignStatusBadgeHTML(status) {
         }
 
         function jumpToToday() {
-            appState.calendarDate = TODAY_STR;
+            const nowStr = (typeof getLocalTodayStr === 'function') ? getLocalTodayStr() : TODAY_STR;
+            appState.calendarDate = nowStr;
             lastCalAutoScrollKey = '';
             commitStateChange();
             renderCalendar();
@@ -5657,10 +5665,10 @@ function getCampaignStatusBadgeHTML(status) {
             document.getElementById('calendarPeriodTitle').textContent = `${monthNames[month]} ${year}`;
 
             const firstDay = new Date(year, month, 1);
-            const startOffset = (firstDay.getDay() + 6) % 7;
+            const startOffset = firstDay.getDay();
             const gridStart = new Date(year, month, 1 - startOffset);
             const trackFilter = appState.trackFilter || 'ALL';
-            const dayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const dayHeaders = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
             const MAX_VISIBLE_PILLS = 4;
 
             let html = `
@@ -5741,7 +5749,7 @@ function getCampaignStatusBadgeHTML(status) {
         }
 // -------------------- WEEK VIEW (FULL 24 HOURS + FIXED 7 COLUMNS) --------------------
         function renderWeeklyCalendar(anchorDate, visibleItems) {
-            const offset = (anchorDate.getDay() + 6) % 7;
+            const offset = anchorDate.getDay();
             const weekStart = new Date(anchorDate);
             weekStart.setDate(anchorDate.getDate() - offset);
             const weekDays = Array.from({ length: 7 }, (_, i) => {
