@@ -676,7 +676,7 @@
                     <button type="button" onclick="switchView('calendar')" id="m-tab-calendar" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
                         <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Calendar
                     </button>
-                    <button id="nav-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                    <button id="m-tab-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
                     <i data-lucide="gantt-chart" class="w-4 h-4"></i>
                     <span>Timeline</span>
                     </button>
@@ -5122,6 +5122,14 @@ function getCampaignStatusBadgeHTML(status) {
 // =========================================================================
         // 9. CALENDAR VIEW (24-HOUR TIMELINE, FIXED RATIOS & SPANNING TIME BLOCKS)
         // =========================================================================
+        
+        function getActiveCalendarScrollers() {
+            const ids = ['calTimelineScroller', 'calDayTimelineScroller'];
+            const visible = ids.map(id => document.getElementById(id)).filter(el => el && el.offsetParent !== null);
+            const fallback = document.getElementById('calTimelineScroller') || document.getElementById('calDayTimelineScroller');
+            return visible.length ? visible : (fallback ? [fallback] : []);
+        }
+
         const CAL_HOUR_HEIGHT = 56; // 56px ต่อชั่วโมง => 24 ชม. = 1,344px
         let lastCalAutoScrollKey = '';
 
@@ -5680,7 +5688,7 @@ function getCampaignStatusBadgeHTML(status) {
                 <div class="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-jira-border">
                     <!-- Left: Full 24-Hour Timeline (8 cols) -->
                     <div class="lg:col-span-8 min-w-0">
-                        <div id="calTimelineScroller" class="max-h-[680px] overflow-y-auto relative">
+                        <div id="calDayTimelineScroller" class="max-h-[680px] overflow-y-auto relative">
                             <div class="sticky top-0 z-30 bg-white border-b border-jira-border">
                                 <div class="px-4 py-2.5 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2 min-w-0">
