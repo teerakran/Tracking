@@ -344,6 +344,79 @@
 :root[data-theme="dark"] .border-gray-100 {
   border-color: #1e293b;
 }
+/* ==================== FULL DARK MODE OVERRIDES ==================== */
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] .bg-slate-50,
+:root[data-theme="dark"] .bg-slate-50\/60,
+:root[data-theme="dark"] .bg-slate-50\/70,
+:root[data-theme="dark"] .bg-slate-50\/80,
+:root[data-theme="dark"] .bg-slate-50\/90,
+:root[data-theme="dark"] .bg-white\/60,
+:root[data-theme="dark"] .bg-white\/70 {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
+:root[data-theme="dark"] .bg-slate-100,
+:root[data-theme="dark"] .bg-slate-100\/80,
+:root[data-theme="dark"] .bg-slate-100\/90,
+:root[data-theme="dark"] .bg-slate-200,
+:root[data-theme="dark"] .bg-slate-200\/70,
+:root[data-theme="dark"] .bg-slate-200\/80,
+:root[data-theme="dark"] .bg-slate-200\/90 {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+
+/* ปรับโทนกล่องเน้นสีอ่อน (50/60/70/80) ใน Dark Mode ไม่ให้สว่างจ้า */
+:root[data-theme="dark"] [class*="bg-blue-50"],
+:root[data-theme="dark"] [class*="bg-indigo-50"],
+:root[data-theme="dark"] [class*="bg-purple-50"],
+:root[data-theme="dark"] [class*="bg-emerald-50"],
+:root[data-theme="dark"] [class*="bg-amber-50"],
+:root[data-theme="dark"] [class*="bg-rose-50"],
+:root[data-theme="dark"] [class*="bg-sky-50"] {
+  background-color: #162033 !important;
+  border-color: #283856 !important;
+}
+
+/* ปรับสีตัวอักษรโทนเข้มจัดบนกล่องเน้นสีให้ตัดกับพื้นเข้ม */
+:root[data-theme="dark"] .text-purple-900,
+:root[data-theme="dark"] .text-purple-950 {
+  color: #d8b4fe !important;
+}
+
+:root[data-theme="dark"] .text-emerald-900,
+:root[data-theme="dark"] .text-emerald-950 {
+  color: #6ee7b7 !important;
+}
+
+:root[data-theme="dark"] .text-amber-900,
+:root[data-theme="dark"] .text-amber-950 {
+  color: #fcd34d !important;
+}
+
+:root[data-theme="dark"] .text-blue-900,
+:root[data-theme="dark"] .text-blue-950 {
+  color: #93c5fd !important;
+}
+
+:root[data-theme="dark"] .text-rose-800,
+:root[data-theme="dark"] .text-rose-900 {
+  color: #fda4af !important;
+}
+
+/* ปรับแถบ Calendar 24 ชม. ใน Dark Mode */
+:root[data-theme="dark"] #calendarMainContainer,
+:root[data-theme="dark"] #calTimelineScroller,
+:root[data-theme="dark"] #calDayTimelineScroller {
+  background-color: var(--bg-surface) !important;
+  color: var(--text-primary);
+}
+
+        
       /* ==================== SCROLLBAR & WIDGETS ==================== */
       ::-webkit-scrollbar {
         width: 6px;
