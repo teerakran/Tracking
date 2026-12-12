@@ -67,6 +67,46 @@
           } catch (e) {}
         })();
     </script>
+    <script>
+      document.querySelectorAll('.ws-scroll-x').forEach((el) => {
+        let isDown = false;
+        let isDragging = false;
+        let startX = 0;
+        let scrollLeft = 0;
+    
+        el.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          isDown = true;
+          isDragging = false;
+          startX = e.pageX - el.offsetLeft;
+          scrollLeft = el.scrollLeft;
+        });
+    
+        window.addEventListener('mouseup', () => {
+          isDown = false;
+          setTimeout(() => { isDragging = false; }, 0);
+        });
+    
+        el.addEventListener('mousemove', (e) => {
+          if (!isDown) return;
+          const x = e.pageX - el.offsetLeft;
+          const walk = x - startX;
+          if (Math.abs(walk) > 5) {
+            isDragging = true;
+            e.preventDefault();
+            el.scrollLeft = scrollLeft - walk * 1.2;
+          }
+        });
+    
+        // กันไม่ให้เผลอคลิกเปลี่ยนแท็บตอนกำลังลากแถบ
+        el.addEventListener('click', (e) => {
+          if (isDragging) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
+      });
+    </script>
 
 
     
@@ -150,28 +190,24 @@
   }
 
   /* แถบแท็บ: เรียงเป็นแถวเดียวลื่นๆ และเลื่อนแนวนอนได้เมื่อจอแคบ */
-  .ws-scroll-x {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 4px;
-    max-width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
-
-  .ws-scroll-x button,
-  .ws-scroll-x a {
-    flex-shrink: 0;
-    white-space: nowrap;
-    padding: 5px 9px;
-    font-size: 12.5px;
-    line-height: 1.25;
-    gap: 5px;
-    border-radius: 8px;
-  }
+.ws-scroll-x {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  cursor: grab;
+  user-select: none;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.ws-scroll-x:active {
+  cursor: grabbing;
+}
+.ws-scroll-x::-webkit-scrollbar {
+  display: none;
+}
 
   /* ตัวเลือกธีม Light / Dark / System ในเมนู Settings */
   select[data-theme-picker] {
