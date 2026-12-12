@@ -131,41 +131,64 @@
             transform: rotate(45deg);
             border-radius: 2px;
         }
-        /* Responsive Compact Scale (พอดีจอที่ 100% โดยไม่ต้อง Zoom out) */
+        /* ==================== STABLE LAYOUT (DESKTOP 100% + MOBILE) ==================== */
         html {
-            font-size: 14px; /* จอใหญ่ (External Monitor): ~87.5% */
-        }
-        @media (max-width: 1536px) {
-            html {
-                font-size: 13px; /* จอโน้ตบุ๊กทั่วไป: ~81% (ใกล้เคียง Zoom 80%) */
-            }
-        }
-        @media (max-width: 1280px) {
-            html {
-                font-size: 12px; /* จอเล็กหรือ Windows Scale 150%: 75% */
-            }
+            font-size: 15px; /* ย่อลงเบาๆ ระดับเดียว (93.75%) ไม่ให้เพี้ยนกับค่า px */
+            -webkit-text-size-adjust: 100%;
         }
 
         body {
-            overflow-x: hidden;
+            overflow-x: clip;
         }
 
-        /* กันแถบเมนูด้านบนล้นหรือทับกัน */
-        header .flex,
-        nav .flex {
-            flex-wrap: wrap;
-            row-gap: 0.35rem;
+        /* กัน Flex/Grid ลูกดันกล่องแม่จนเด้งหรือล้น */
+        main section,
+        main .grid > *,
+        main .flex > * {
+            min-width: 0;
         }
 
-        /* ปรับความสูงตาราง Gantt ให้พอดีกับความสูงจอจริง ไม่ล้นขอบล่าง */
+        /* แถบแท็บเมนูบนมือถือ: เลื่อนซ้าย-ขวาได้ลื่นๆ แทนการเด้งตกบรรทัด */
+        .ws-scroll-x {
+            overflow-x: auto;
+            flex-wrap: nowrap !important;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        .ws-scroll-x::-webkit-scrollbar {
+            display: none;
+        }
+
+        /* ตาราง Gantt & Board เลื่อนลื่นทั้งคอมและมือถือ */
         #ganttChartContainer {
-            max-height: calc(100vh - 230px);
+            max-height: calc(100dvh - 220px);
+            -webkit-overflow-scrolling: touch;
         }
 
-        /* กันหน้าต่าง Modal ปุ่มตกขอบล่างบนจอเตี้ย */
+        /* Modal พอดีจอมือถือและจอเตี้ย ปุ่มไม่ตกขอบ */
         .fixed.inset-0 > div {
-            max-height: 92vh;
+            max-height: 92dvh;
         }
+
+        /* ปรับระยะขอบและขนาดการ์ดเฉพาะหน้าจอมือถือ */
+        @media (max-width: 640px) {
+            html {
+                font-size: 14px;
+            }
+            #ganttChartContainer {
+                max-height: calc(100dvh - 260px);
+            }
+            main {
+                padding-left: 0.75rem !important;
+                padding-right: 0.75rem !important;
+            }
+        }
+
+        /* โหมดซ่อน Product เมื่อเปลี่ยนเป็น Workspace ทั่วไป */
+        body.ws-hide-products [data-ws-module="product"] {
+            display: none !important;
+        }
+        
         
     </style>
 </head>
@@ -720,6 +743,10 @@
                                 <button type="button" onclick="focusGanttToday()" class="px-3 py-1.5 hover:bg-blue-50 text-jira-blue border-x border-jira-border">วันนี้</button>
                                 <button type="button" onclick="shiftGanttRange(14)" class="px-2.5 py-1.5 hover:bg-slate-100 text-jira-subtext" title="เลื่อนไปข้างหน้า 2 สัปดาห์">▶</button>
                             </div>
+                            <button type="button" onclick="openWorkspaceSettingsModal()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-jira-text border border-jira-border px-2.5 py-1.5 rounded-lg flex items-center gap-1" title="ตั้งค่าคำเรียก โมดูล และรายการหมวดงาน">
+                                <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+                                <span>ตั้งค่า Workspace</span>
+                            </button>
                             <button type="button" onclick="openTemplateManagerModal()" class="text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1.5 rounded-lg flex items-center gap-1" title="ตั้งค่าแม่แบบ Sub-task ประจำของรายการ 1–11">
                                 <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
                                 <span>Template 1–11</span>
@@ -1609,6 +1636,110 @@
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="closeSubtaskGenModal()" class="text-xs font-semibold px-3.5 py-2 rounded-lg border border-jira-border bg-white hover:bg-slate-100">ยกเลิก</button>
                     <button type="button" id="genConfirmBtn" onclick="confirmGenerateSubtasks()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-jira-blue hover:bg-jira-blueHover text-white">⚡ สร้าง Sub-tasks</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ==================== MODAL: UNIVERSAL WORKSPACE SETTINGS ==================== -->
+    <div id="workspaceSettingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-jira-border w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-jira-border bg-slate-50 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <h3 class="font-bold text-sm sm:text-base text-jira-text truncate">⚙️ ตั้งค่า Workspace (ปรับใช้ได้ทุกสายงาน)</h3>
+                    <p class="text-[11px] text-jira-subtext">เปลี่ยนคำเรียก เปิด/ปิดโมดูล และจัดการหมวดงานย่อย (เดิม 1–11) โดยไม่เสียฟีเจอร์เดิม</p>
+                </div>
+                <button type="button" onclick="closeWorkspaceSettingsModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-jira-subtext flex items-center justify-center text-lg shrink-0">×</button>
+            </div>
+
+            <!-- Tabs -->
+            <div class="px-4 sm:px-5 pt-2.5 border-b border-jira-border bg-white flex gap-1.5 ws-scroll-x">
+                <button type="button" id="wsTabBtn-general" onclick="switchWorkspaceTab('general')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-jira-blue text-jira-blue whitespace-nowrap">1. คำเรียก & โมดูล</button>
+                <button type="button" id="wsTabBtn-catalog" onclick="switchWorkspaceTab('catalog')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-transparent text-jira-subtext hover:text-jira-text whitespace-nowrap">2. หมวดงานย่อย (Workstreams)</button>
+                <button type="button" id="wsTabBtn-share" onclick="switchWorkspaceTab('share')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-transparent text-jira-subtext hover:text-jira-text whitespace-nowrap">3. เวลาทำงาน & แจกเพื่อน</button>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
+                <!-- TAB 1: Labels & Modules -->
+                <div id="wsTabPanel-general" class="space-y-4">
+                    <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2">
+                        <div class="text-xs font-bold text-indigo-950">🎯 โหลดชุดตั้งค่าตามสายงาน (Preset ด่วน)</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="applyWorkspacePreset('marketing')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">📣 Marketing (ชุดเดิมของคุณ)</button>
+                            <button type="button" onclick="applyWorkspacePreset('general')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">📋 General Project (กลาง)</button>
+                            <button type="button" onclick="applyWorkspacePreset('agency')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">🎨 Agency / Freelance</button>
+                            <button type="button" onclick="applyWorkspacePreset('tech')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">💻 Tech / Product</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกงานหลัก (เดิม: Campaign)</label>
+                            <input type="text" id="wsLabelCampaign" placeholder="เช่น Campaign / Project / Client" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกหมวดย่อย (เดิม: Deliverable)</label>
+                            <input type="text" id="wsLabelDeliverable" placeholder="เช่น รายการ 1–11 / Workstream / Phase" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกกลุ่มสินค้า/แท็ก (เดิม: Product)</label>
+                            <input type="text" id="wsLabelProduct" placeholder="เช่น Product / Brand / ทีม" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกนัดรับบรีฟ (เดิม: Get Requirement)</label>
+                            <input type="text" id="wsLabelBrief" placeholder="เช่น Meeting Get Requirement / Kickoff" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                        </div>
+                    </div>
+
+                    <div class="border border-jira-border rounded-xl p-3.5 space-y-2.5 bg-slate-50/70">
+                        <div class="text-xs font-bold text-jira-text">เปิด/ปิดโมดูลเสริม</div>
+                        <label class="flex items-start gap-2.5 cursor-pointer">
+                            <input type="checkbox" id="wsEnableProducts" class="mt-0.5 w-4 h-4 rounded text-jira-blue">
+                            <div>
+                                <div class="text-xs font-bold text-jira-text">เปิดใช้งานโมดูล Product / แท็กสินค้า</div>
+                                <div class="text-[11px] text-jira-muted">ถ้าปิด ช่องเลือก Product จะถูกซ่อนออกจากฟอร์มและตัวกรอง ทำให้หน้าจอกลางและคลีนขึ้น</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- TAB 2: Dynamic Deliverable Catalog (Replacing fixed 1-11) -->
+                <div id="wsTabPanel-catalog" class="hidden space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs text-jira-subtext">เพิ่ม ลบ หรือแก้ชื่อหมวดงานย่อยได้อิสระ (ข้อมูลเก่าที่ผูกไว้จะไม่หาย)</div>
+                        <button type="button" onclick="addWorkspaceCatalogRow()" class="text-xs font-semibold bg-jira-blue hover:bg-jira-blueHover text-white px-3 py-1.5 rounded-lg">+ เพิ่มหมวดงาน</button>
+                    </div>
+                    <div id="wsCatalogRowsContainer" class="space-y-2"></div>
+                </div>
+
+                <!-- TAB 3: Work Hours & Clean Sharing -->
+                <div id="wsTabPanel-share" class="hidden space-y-4">
+                    <div class="bg-slate-50 border border-jira-border rounded-xl p-3.5 space-y-2">
+                        <label class="block text-xs font-bold text-jira-text">ชั่วโมงทำงานมาตรฐานต่อวัน (ใช้คำนวณตารางเวลา & หัก Meeting)</label>
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="wsWorkHoursPerDay" min="1" max="16" step="0.5" value="8" class="w-24 text-sm text-center font-bold border border-jira-border rounded-lg px-2 py-1.5 bg-white">
+                            <span class="text-xs text-jira-subtext">ชม. / วัน (ค่ามาตรฐาน: 8 ชม.)</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="text-xs font-bold text-emerald-950">🎁 ส่งแอปให้เพื่อนใช้แบบสะอาด (ไม่ติดข้อมูลงานของคุณ)</div>
+                        <p class="text-[11px] text-emerald-900 leading-relaxed">
+                            กดปุ่มด้านล่างเพื่อดาวน์โหลดไฟล์ <b>Starter JSON</b> (เฉพาะโครงกลาง + ล้างแคมเปญ งาน ประชุม และรายการสินค้าของคุณออกทั้งหมด) หรือส่งไฟล์ <code>index.html</code> เปล่าให้เพื่อนแล้วค่อย Import ไฟล์นี้เพื่อเริ่มต้นทันที
+                        </p>
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="exportCleanStarterJSON()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg">⬇️ ดาวน์โหลด Clean Starter JSON</button>
+                            <button type="button" onclick="checkHtmlCleanlinessForSharing()" class="text-xs font-semibold bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-2 rounded-lg">🔍 เช็กว่ามีลิงก์ Sheet ค้างอยู่ไหม</button>
+                        </div>
+                        <div id="wsShareCheckResult" class="hidden text-[11px] rounded-lg p-2.5 bg-white border border-emerald-200 text-jira-text"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-4 sm:px-5 py-3 border-t border-jira-border bg-slate-50 flex items-center justify-between gap-2">
+                <button type="button" onclick="resetWorkspaceSettingsToDefault()" class="text-xs font-semibold text-jira-subtext hover:text-rose-600">คืนค่าเริ่มต้น</button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeWorkspaceSettingsModal()" class="text-xs font-semibold px-3.5 py-2 rounded-lg border border-jira-border bg-white hover:bg-slate-100">ยกเลิก</button>
+                    <button type="button" onclick="saveWorkspaceSettings()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-jira-blue hover:bg-jira-blueHover text-white">บันทึกการตั้งค่า</button>
                 </div>
             </div>
         </div>
@@ -7896,7 +8027,557 @@ function getCampaignStatusBadgeHTML(status) {
                 commitStateChange();
             }
         };
-        // END ADHOC GET REQ UPGRADE 
+        // END ADHOC GET REQ UPGRADE
+        // =========================================================================
+        // 16. UNIVERSAL WORKSPACE SETTINGS & MOBILE/DESKTOP LAYOUT STABILIZER
+        // =========================================================================
+        const WS_SETTINGS_LS_KEY = 'personal_jira_universal_ws_settings_v1';
+
+        // เก็บชุดรายการ 1–11 ดั้งเดิมไว้ก่อน override เพื่อให้ Preset "Marketing (ชุดเดิม)" คืนค่าได้ครบ 100%
+        const __ORIG_GET_DELIVERABLE_CATALOG = (typeof getDeliverableCatalog === 'function')
+            ? getDeliverableCatalog
+            : () => [];
+        const __NATIVE_DELIVERABLE_CATALOG = __ORIG_GET_DELIVERABLE_CATALOG().map((d, idx) => ({
+            slot: d.slot || (idx + 1),
+            key: d.key || `slot_${idx + 1}`,
+            label: d.label || `รายการ ${idx + 1}`
+        }));
+
+        const WORKSPACE_PRESETS = {
+            marketing: {
+                presetId: 'marketing',
+                labels: {
+                    campaign: 'Campaign',
+                    deliverable: 'รายการ 1–11',
+                    product: 'Product',
+                    brief: 'Meeting Get Requirement'
+                },
+                enableProducts: true,
+                workHoursPerDay: 8,
+                catalog: __NATIVE_DELIVERABLE_CATALOG.map(d => ({ ...d }))
+            },
+            general: {
+                presetId: 'general',
+                labels: {
+                    campaign: 'Project',
+                    deliverable: 'Workstream',
+                    product: 'Category',
+                    brief: 'Kickoff / Brief Meeting'
+                },
+                enableProducts: false,
+                workHoursPerDay: 8,
+                catalog: [
+                    { slot: 1, key: 'ws_plan', label: 'Planning & Scope' },
+                    { slot: 2, key: 'ws_exec', label: 'Execution / Production' },
+                    { slot: 3, key: 'ws_qa', label: 'Review & QA' },
+                    { slot: 4, key: 'ws_launch', label: 'Launch & Handover' }
+                ]
+            },
+            agency: {
+                presetId: 'agency',
+                labels: {
+                    campaign: 'Client Project',
+                    deliverable: 'Deliverable',
+                    product: 'Brand / Account',
+                    brief: 'Client Brief Meeting'
+                },
+                enableProducts: true,
+                workHoursPerDay: 8,
+                catalog: [
+                    { slot: 1, key: 'ag_strategy', label: 'Brief & Strategy' },
+                    { slot: 2, key: 'ag_creative', label: 'Creative & Design' },
+                    { slot: 3, key: 'ag_copy', label: 'Copy & Content' },
+                    { slot: 4, key: 'ag_approval', label: 'Client Approval' },
+                    { slot: 5, key: 'ag_media', label: 'Media & Publish' }
+                ]
+            },
+            tech: {
+                presetId: 'tech',
+                labels: {
+                    campaign: 'Initiative / Epic',
+                    deliverable: 'Module',
+                    product: 'System / Squad',
+                    brief: 'Spec Review / Kickoff'
+                },
+                enableProducts: false,
+                workHoursPerDay: 8,
+                catalog: [
+                    { slot: 1, key: 'tc_spec', label: 'Spec & UX Design' },
+                    { slot: 2, key: 'tc_fe', label: 'Frontend' },
+                    { slot: 3, key: 'tc_be', label: 'Backend & API' },
+                    { slot: 4, key: 'tc_qa', label: 'QA & UAT' },
+                    { slot: 5, key: 'tc_rel', label: 'Release & Monitor' }
+                ]
+            }
+        };
+
+        function cloneWorkspaceSettings(raw) {
+            const base = WORKSPACE_PRESETS.marketing;
+            const src = (raw && typeof raw === 'object') ? raw : {};
+            const labels = {
+                campaign: String(src.labels?.campaign || base.labels.campaign).trim() || 'Project',
+                deliverable: String(src.labels?.deliverable || base.labels.deliverable).trim() || 'Workstream',
+                product: String(src.labels?.product || base.labels.product).trim() || 'Category',
+                brief: String(src.labels?.brief || base.labels.brief).trim() || 'Brief Meeting'
+            };
+            const rawCatalog = Array.isArray(src.catalog) && src.catalog.length > 0 ? src.catalog : base.catalog;
+            const catalog = rawCatalog
+                .map((item, idx) => ({
+                    slot: idx + 1,
+                    key: String(item.key || `ws_${idx + 1}`).trim(),
+                    label: String(item.label || '').trim()
+                }))
+                .filter(item => item.label);
+
+            const hrs = parseFloat(src.workHoursPerDay);
+            return {
+                presetId: src.presetId || 'custom',
+                labels,
+                enableProducts: src.enableProducts !== false,
+                workHoursPerDay: (!isNaN(hrs) && hrs >= 1 && hrs <= 16) ? Math.round(hrs * 2) / 2 : 8,
+                catalog: catalog.length > 0 ? catalog : base.catalog.map(d => ({ ...d }))
+            };
+        }
+
+        function getWorkspaceSettings() {
+            if (typeof appState !== 'undefined' && appState) {
+                if (!appState.workspaceSettings || typeof appState.workspaceSettings !== 'object') {
+                    try {
+                        const saved = JSON.parse(localStorage.getItem(WS_SETTINGS_LS_KEY) || 'null');
+                        appState.workspaceSettings = cloneWorkspaceSettings(saved);
+                    } catch (e) {
+                        appState.workspaceSettings = cloneWorkspaceSettings(null);
+                    }
+                }
+                return appState.workspaceSettings;
+            }
+            return cloneWorkspaceSettings(null);
+        }
+
+        function getEffectiveWorkHoursPerDay() {
+            return getWorkspaceSettings().workHoursPerDay || 8;
+        }
+
+        // ปลดล็อก getDeliverableCatalog ให้ดึงจาก Workspace Settings แทนล็อกตายตัวที่ 1–11
+        getDeliverableCatalog = function() {
+            const ws = getWorkspaceSettings();
+            return (ws.catalog || []).map((item, idx) => ({
+                slot: idx + 1,
+                key: item.key,
+                label: item.label
+            }));
+        };
+
+        // ห่อ normalizeStateShape เพื่อให้ workspaceSettings ซิงก์ไป–กลับ Google Sheet อัตโนมัติ
+        if (typeof normalizeStateShape === 'function' && !normalizeStateShape.__wsWrapped) {
+            const _prevNormalizeState16 = normalizeStateShape;
+            normalizeStateShape = function(raw) {
+                const res = _prevNormalizeState16(raw);
+                if (raw && raw.workspaceSettings && typeof raw.workspaceSettings === 'object') {
+                    res.workspaceSettings = cloneWorkspaceSettings(raw.workspaceSettings);
+                    try { localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(res.workspaceSettings)); } catch (e) {}
+                } else {
+                    try {
+                        const localWs = JSON.parse(localStorage.getItem(WS_SETTINGS_LS_KEY) || 'null');
+                        res.workspaceSettings = cloneWorkspaceSettings(localWs);
+                    } catch (e) {
+                        res.workspaceSettings = cloneWorkspaceSettings(null);
+                    }
+                }
+                return res;
+            };
+            normalizeStateShape.__wsWrapped = true;
+        }
+
+        // ---------- 16.1 อัปเดตตัวคำนวณชั่วโมงให้ใช้ "ชั่วโมงทำงานต่อวัน" จาก Workspace Settings ----------
+        if (typeof getDayAvailableHours === 'function') {
+            getDayAvailableHours = function(ymd, holidaySet, meetingHoursMap, skipMeetings) {
+                const d = parseYMD(ymd);
+                const dow = d.getDay();
+                if (dow === 0 || dow === 6) return 0;
+                if (holidaySet.has(ymd)) return 0;
+                const mtgHrs = skipMeetings ? (meetingHoursMap[ymd] || 0) : 0;
+                const capDay = getEffectiveWorkHoursPerDay();
+                return Math.max(0, Math.round((capDay - mtgHrs) * 100) / 100);
+            };
+        }
+
+        if (typeof updateTemplateManagerTotalBadge === 'function') {
+            updateTemplateManagerTotalBadge = function() {
+                const badge = document.getElementById('tplManagerTotalBadge');
+                if (!badge) return;
+                const capDay = getEffectiveWorkHoursPerDay();
+                const totalHrs = (tplEditorStepsDraft || []).reduce((sum, s) => sum + normalizeStepHours(s.hours), 0);
+                const approxDays = (totalHrs / capDay).toFixed(1).replace(/\.0$/, '');
+                badge.innerHTML = `⏱ รวมเวลาทั้งหมด: <b>${formatHoursText(totalHrs)} ชม.</b> (~${approxDays} วันทำงาน @ ${capDay} ชม./วัน)`;
+            };
+        }
+
+        if (typeof recalcSubtaskGenPreview === 'function' && !recalcSubtaskGenPreview.__wsHrsWrapped) {
+            const _prevRecalc16 = recalcSubtaskGenPreview;
+            recalcSubtaskGenPreview = function() {
+                _prevRecalc16();
+                const capDay = getEffectiveWorkHoursPerDay();
+                if (capDay !== 8) {
+                    const activeSteps = (genModalState.steps || []).filter(s => s.enabled && String(s.title || '').trim());
+                    const totalHrs = Math.round(activeSteps.reduce((sum, s) => sum + (s.hours || 1), 0) * 100) / 100;
+                    const approxDays = (totalHrs / capDay).toFixed(1).replace(/\.0$/, '');
+                    const summaryEl = document.getElementById('genScheduleSummary');
+                    if (summaryEl) {
+                        summaryEl.innerHTML = summaryEl.innerHTML.replace(/≈\s*[\d.]+\s*วันทำงาน/, `≈ ${approxDays} วันทำงาน (@ ${capDay} ชม./วัน)`);
+                    }
+                }
+            };
+            recalcSubtaskGenPreview.__wsHrsWrapped = true;
+        }
+
+        // ---------- 16.2 Workspace Settings Modal Logic ----------
+        let wsDraft = null;
+
+        function openWorkspaceSettingsModal(defaultTab = 'general') {
+            wsDraft = cloneWorkspaceSettings(getWorkspaceSettings());
+
+            document.getElementById('wsLabelCampaign').value = wsDraft.labels.campaign;
+            document.getElementById('wsLabelDeliverable').value = wsDraft.labels.deliverable;
+            document.getElementById('wsLabelProduct').value = wsDraft.labels.product;
+            document.getElementById('wsLabelBrief').value = wsDraft.labels.brief;
+            document.getElementById('wsEnableProducts').checked = wsDraft.enableProducts;
+            document.getElementById('wsWorkHoursPerDay').value = wsDraft.workHoursPerDay;
+
+            const checkBox = document.getElementById('wsShareCheckResult');
+            if (checkBox) checkBox.classList.add('hidden');
+
+            drawWorkspaceCatalogRows();
+            switchWorkspaceTab(defaultTab);
+            document.getElementById('workspaceSettingsModal')?.classList.remove('hidden');
+        }
+
+        function closeWorkspaceSettingsModal() {
+            document.getElementById('workspaceSettingsModal')?.classList.add('hidden');
+        }
+
+        function switchWorkspaceTab(tabName) {
+            ['general', 'catalog', 'share'].forEach(t => {
+                const panel = document.getElementById(`wsTabPanel-${t}`);
+                const btn = document.getElementById(`wsTabBtn-${t}`);
+                const active = t === tabName;
+                if (panel) panel.classList.toggle('hidden', !active);
+                if (btn) {
+                    btn.className = `ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 whitespace-nowrap ${active
+                        ? 'border-jira-blue text-jira-blue'
+                        : 'border-transparent text-jira-subtext hover:text-jira-text'}`;
+                }
+            });
+        }
+
+        function applyWorkspacePreset(presetKey) {
+            const preset = WORKSPACE_PRESETS[presetKey];
+            if (!preset) return;
+            wsDraft = cloneWorkspaceSettings(preset);
+            document.getElementById('wsLabelCampaign').value = wsDraft.labels.campaign;
+            document.getElementById('wsLabelDeliverable').value = wsDraft.labels.deliverable;
+            document.getElementById('wsLabelProduct').value = wsDraft.labels.product;
+            document.getElementById('wsLabelBrief').value = wsDraft.labels.brief;
+            document.getElementById('wsEnableProducts').checked = wsDraft.enableProducts;
+            document.getElementById('wsWorkHoursPerDay').value = wsDraft.workHoursPerDay;
+            drawWorkspaceCatalogRows();
+            showToast(`โหลด Preset "${preset.labels.campaign}" แล้ว — กด "บันทึกการตั้งค่า" เพื่อใช้งาน`);
+        }
+
+        function drawWorkspaceCatalogRows() {
+            const container = document.getElementById('wsCatalogRowsContainer');
+            if (!container || !wsDraft) return;
+            if (!wsDraft.catalog.length) {
+                container.innerHTML = `<div class="text-xs text-jira-muted text-center py-6 border border-dashed border-slate-300 rounded-xl">ยังไม่มีหมวดงาน กด "+ เพิ่มหมวดงาน" ด้านบน</div>`;
+                return;
+            }
+            container.innerHTML = wsDraft.catalog.map((item, idx) => `
+                <div class="flex items-center gap-2 bg-slate-50 border border-jira-border rounded-xl p-2">
+                    <span class="w-7 h-7 rounded-md bg-amber-100 text-amber-900 text-[11px] font-bold flex items-center justify-center shrink-0">#${idx + 1}</span>
+                    <input type="text" value="${escapeHTML(item.label)}"
+                        oninput="wsDraft.catalog[${idx}].label = this.value"
+                        placeholder="ชื่อหมวดงานย่อย..."
+                        class="flex-1 min-w-0 text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-jira-blue">
+                    <div class="flex items-center gap-0.5 shrink-0">
+                        <button type="button" onclick="moveWorkspaceCatalogRow(${idx}, -1)" class="w-6 h-6 rounded hover:bg-slate-200 text-xs text-jira-subtext" title="เลื่อนขึ้น">↑</button>
+                        <button type="button" onclick="moveWorkspaceCatalogRow(${idx}, 1)" class="w-6 h-6 rounded hover:bg-slate-200 text-xs text-jira-subtext" title="เลื่อนลง">↓</button>
+                        <button type="button" onclick="removeWorkspaceCatalogRow(${idx})" class="w-6 h-6 rounded hover:bg-rose-100 text-xs text-rose-600" title="ลบ">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function addWorkspaceCatalogRow() {
+            if (!wsDraft) return;
+            const nextNum = wsDraft.catalog.length + 1;
+            wsDraft.catalog.push({
+                slot: nextNum,
+                key: `ws_${Date.now().toString(36)}_${nextNum}`,
+                label: `หมวดงานใหม่ #${nextNum}`
+            });
+            drawWorkspaceCatalogRows();
+        }
+
+        function moveWorkspaceCatalogRow(idx, dir) {
+            if (!wsDraft) return;
+            const target = idx + dir;
+            if (target < 0 || target >= wsDraft.catalog.length) return;
+            const tmp = wsDraft.catalog[idx];
+            wsDraft.catalog[idx] = wsDraft.catalog[target];
+            wsDraft.catalog[target] = tmp;
+            drawWorkspaceCatalogRows();
+        }
+
+        function removeWorkspaceCatalogRow(idx) {
+            if (!wsDraft) return;
+            if (wsDraft.catalog.length <= 1) {
+                showToast('ต้องมีหมวดงานอย่างน้อย 1 รายการ', 'warning');
+                return;
+            }
+            wsDraft.catalog.splice(idx, 1);
+            drawWorkspaceCatalogRows();
+        }
+
+        function resetWorkspaceSettingsToDefault() {
+            applyWorkspacePreset('marketing');
+        }
+
+        function saveWorkspaceSettings() {
+            if (!wsDraft) return;
+            wsDraft.labels = {
+                campaign: document.getElementById('wsLabelCampaign').value.trim() || 'Campaign',
+                deliverable: document.getElementById('wsLabelDeliverable').value.trim() || 'Deliverable',
+                product: document.getElementById('wsLabelProduct').value.trim() || 'Product',
+                brief: document.getElementById('wsLabelBrief').value.trim() || 'Brief Meeting'
+            };
+            wsDraft.enableProducts = Boolean(document.getElementById('wsEnableProducts').checked);
+            wsDraft.workHoursPerDay = parseFloat(document.getElementById('wsWorkHoursPerDay').value) || 8;
+
+            const cleaned = cloneWorkspaceSettings(wsDraft);
+            if (!cleaned.catalog.length) {
+                showToast('กรุณามีอย่างน้อย 1 หมวดงานย่อย', 'warning');
+                return;
+            }
+
+            appState.workspaceSettings = cleaned;
+            try { localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(cleaned)); } catch (e) {}
+
+            applyWorkspaceSettingsToUI();
+            if (typeof populateDeliverableKeyDropdown === 'function') populateDeliverableKeyDropdown();
+            if (typeof commitStateChange === 'function') commitStateChange();
+            if (typeof renderCurrentView === 'function') renderCurrentView();
+
+            closeWorkspaceSettingsModal();
+            showToast('บันทึกการตั้งค่า Workspace เรียบร้อยแล้ว');
+        }
+
+        // ---------- 16.3 Clean Sharing Tools (สำหรับแจกเพื่อน) ----------
+        function exportCleanStarterJSON() {
+            const neutralWs = cloneWorkspaceSettings(WORKSPACE_PRESETS.general);
+            const starterTemplates = {};
+            neutralWs.catalog.forEach(item => {
+                starterTemplates[item.key] = [
+                    { title: 'วางแผน & สรุปขอบเขตงาน', hours: 1, enabledByDefault: true },
+                    { title: 'ลงมือจัดทำชิ้นงาน', hours: 4, enabledByDefault: true },
+                    { title: 'ตรวจทาน & ปรับแก้', hours: 1.5, enabledByDefault: true },
+                    { title: 'ส่งมอบ / ปิดงาน', hours: 1, enabledByDefault: true }
+                ];
+            });
+
+            const cleanPayload = {
+                issues: [],
+                campaigns: [],
+                meetings: [],
+                products: [],
+                holidays: Array.isArray(appState.holidays) ? appState.holidays : [],
+                deliverableTemplates: starterTemplates,
+                workspaceSettings: neutralWs,
+                trackFilter: 'ALL'
+            };
+
+            const blob = new Blob([JSON.stringify(cleanPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'personal-tracker-clean-starter.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์ Clean Starter JSON เรียบร้อย (ไม่มีข้อมูลงานของคุณติดไป)');
+        }
+
+        function checkHtmlCleanlinessForSharing() {
+            const box = document.getElementById('wsShareCheckResult');
+            if (!box) return;
+            const scriptsText = Array.from(document.querySelectorAll('script')).map(s => s.textContent || '').join('\n');
+            const hasHardcodedScriptUrl = /https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+/.test(scriptsText);
+            const warnings = [];
+
+            if (hasHardcodedScriptUrl) {
+                warnings.push('⚠️ พบลิงก์ Google Apps Script (script.google.com/macros/s/...) ฝังอยู่ในโค้ดไฟล์ HTML — ควรลบออกเป็นค่าว่าง "" ก่อนส่งไฟล์ให้เพื่อน');
+            } else {
+                warnings.push('✅ ไม่พบลิงก์ Google Sheet ฝังอยู่ในโค้ดไฟล์ HTML (ลิงก์ของคุณเก็บแยกอยู่ในเบราว์เซอร์เครื่องคุณเท่านั้น)');
+            }
+
+            const hasProductsInState = (appState.products || []).length > 0;
+            if (hasProductsInState) {
+                warnings.push(`ℹ️ ข้อมูล Product (${appState.products.length} รายการ), แคมเปญ และงานของคุณเก็บอยู่ในเครื่อง/Google Sheet ไม่ได้ฝังใน HTML — ส่งให้เพื่อนแล้วกด Import ไฟล์ Clean Starter JSON ได้เลย`);
+            }
+
+            box.innerHTML = warnings.map(w => `<div>${w}</div>`).join('<div class="my-1 border-t border-slate-100"></div>');
+            box.classList.remove('hidden');
+        }
+
+        // ---------- 16.4 Apply Labels, Product Toggle & Stable Mobile/Desktop Layout ----------
+        function tagProductModulesForToggle() {
+            // ติดป้ายเฉพาะช่อง input/select/filter ที่เกี่ยวข้องกับ Product (ไม่กระทบกล่องอื่น)
+            const selectors = [
+                '#fieldProduct', '#fieldProducts', '#campProductFilter', '#productFilter',
+                '#campaignProductsContainer', '#productMasterSection', '[data-tab="products"]'
+            ];
+            selectors.forEach(sel => {
+                document.querySelectorAll(sel).forEach(el => {
+                    const wrapper = (el.tagName === 'INPUT' || el.tagName === 'SELECT') ? (el.closest('div') || el) : el;
+                    wrapper.setAttribute('data-ws-module', 'product');
+                });
+            });
+
+            // ตรวจหา label ในฟอร์มที่มีคำว่า Product (เฉพาะในหน้า Modal Campaign/Task)
+            document.querySelectorAll('label').forEach(lbl => {
+                const txt = (lbl.textContent || '').trim();
+                if (/^(Product|สินค้า|เลือก\s*Product)/i.test(txt)) {
+                    const box = lbl.closest('div');
+                    if (box && !box.closest('#workspaceSettingsModal')) {
+                        box.setAttribute('data-ws-module', 'product');
+                    }
+                }
+            });
+        }
+
+        function applyWorkspaceSettingsToUI() {
+            const ws = getWorkspaceSettings();
+            tagProductModulesForToggle();
+            document.body.classList.toggle('ws-hide-products', !ws.enableProducts);
+
+            // อัปเดตคำเรียกบนหัวหน้าต่าง Template & Brief Anchor
+            const tplTitle = document.querySelector('#templateManagerModal h3');
+            if (tplTitle) tplTitle.textContent = `⚙️ ตั้งค่า Template ขั้นตอนย่อย (${ws.labels.deliverable})`;
+
+            const briefHeader = document.querySelector('#genBriefAnchorBox .text-amber-950');
+            if (briefHeader) briefHeader.textContent = `🤝 จุดเริ่ม: วันรับบรีฟ (${ws.labels.brief})`;
+
+            // อัปเดตป้ายบนปุ่ม Template ในแถบ Gantt
+            const tplBtnSpan = document.querySelector('button[onclick="openTemplateManagerModal()"] span');
+            if (tplBtnSpan) tplBtnSpan.textContent = `Template (${ws.catalog.length})`;
+        }
+
+        function injectResponsiveStabilizerCSSAndHeaderBtn() {
+            // แทรก CSS กันกล่องเด้ง + รองรับมือถือจริง (Gantt คอลัมน์ซ้ายไม่บัง + Kanban เลื่อนลื่น + ตัวเลขไม่กระดิก)
+            if (!document.getElementById('wsMobileStabilizerStyle')) {
+                const style = document.createElement('style');
+                style.id = 'wsMobileStabilizerStyle';
+                style.textContent = `
+                    /* กันตัวเลข KPI/Badge เปลี่ยนความกว้างแล้วทำให้กล่องข้างๆ เด้ง */
+                    [id*="kpi"], [id*="Badge"], .font-mono {
+                        font-variant-numeric: tabular-nums;
+                    }
+
+                    /* กันปุ่มใน Header ตัดคำประหลาดและไม่เด้งขึ้นลง */
+                    header button, nav button {
+                        white-space: nowrap;
+                        flex-shrink: 0;
+                    }
+
+                    /* มือถือ (< 640px): ปรับ Gantt ให้เห็นแท่งเวลาจริง และ Kanban เลื่อนซ้ายขวาได้ */
+                    @media (max-width: 640px) {
+                        header {
+                            padding-left: 0.75rem !important;
+                            padding-right: 0.75rem !important;
+                        }
+                        .gantt-sticky-left,
+                        .gantt-corner-cell {
+                            width: 168px !important;
+                            min-width: 168px !important;
+                            max-width: 168px !important;
+                        }
+                        #view-board .grid,
+                        #kanbanBoardContainer {
+                            display: flex !important;
+                            flex-wrap: nowrap !important;
+                            overflow-x: auto !important;
+                            gap: 0.75rem !important;
+                            scroll-snap-type: x proximity;
+                            padding-bottom: 0.5rem;
+                            -webkit-overflow-scrolling: touch;
+                        }
+                        #view-board .grid > div,
+                        #kanbanBoardContainer > div {
+                            min-width: 84vw !important;
+                            flex-shrink: 0 !important;
+                            scroll-snap-align: start;
+                        }
+                    }
+                `;
+                document.head.appendChild(style);
+            }
+
+            // ทำให้แถบ Nav แท็บเลื่อนซ้าย-ขวาบนมือถือได้แทนการห่อตกบรรทัดจนกล่องเด้ง
+            document.querySelectorAll('nav').forEach(navEl => {
+                navEl.classList.add('ws-scroll-x');
+                const innerFlex = navEl.querySelector(':scope > div.flex');
+                if (innerFlex) innerFlex.classList.add('ws-scroll-x');
+            });
+
+            // แทรกปุ่มลัด ⚙️ ตั้งค่า Workspace ไว้บน Header ด้านบนสุด (กดได้จากทุกหน้า)
+            if (!document.getElementById('wsQuickHeaderBtn')) {
+                const headerRight = document.querySelector('header .flex:last-child') || document.querySelector('header');
+                if (headerRight) {
+                    const btn = document.createElement('button');
+                    btn.id = 'wsQuickHeaderBtn';
+                    btn.type = 'button';
+                    btn.onclick = () => openWorkspaceSettingsModal();
+                    btn.title = 'ตั้งค่า Workspace (เปลี่ยนคำเรียก / หมวดงาน / แจกเพื่อน)';
+                    btn.className = 'text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-jira-text border border-jira-border px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 shrink-0';
+                    btn.innerHTML = `<span>⚙️</span><span class="hidden sm:inline">Workspace</span>`;
+                    headerRight.appendChild(btn);
+                }
+            }
+        }
+
+        // ห่อ renderGanttChart ให้คำนวณ leftW ตามความกว้างจอจริง (ไม่ล็อก 320px บนมือถือ) + อัปเดตคำเรียกหัวตาราง
+        if (typeof renderGanttChart === 'function' && !renderGanttChart.__wsMobileWrapped) {
+            const _prevRenderGantt16 = renderGanttChart;
+            renderGanttChart = function() {
+                _prevRenderGantt16();
+                const ws = getWorkspaceSettings();
+                const cornerTitle = document.querySelector('#ganttChartContainer .gantt-corner-cell .text-xs');
+                if (cornerTitle) {
+                    cornerTitle.textContent = `${ws.labels.campaign} → ${ws.labels.deliverable} → Sub-tasks`;
+                }
+                const cornerSub = document.querySelector('#ganttChartContainer .gantt-corner-cell .text-\\[10px\\]');
+                if (cornerSub) {
+                    cornerSub.textContent = `กด ⚡ ปรับ Template • ${ws.workHoursPerDay} ชม./วัน`;
+                }
+            };
+            renderGanttChart.__wsMobileWrapped = true;
+        }
+
+        // ทำงานอัตโนมัติเมื่อเปิดหน้าเว็บ (และปรับ Layout ตอนหมุนจอมือถือ/ย่อขยายหน้าต่าง)
+        function initUniversalWorkspaceLayer() {
+            injectResponsiveStabilizerCSSAndHeaderBtn();
+            applyWorkspaceSettingsToUI();
+            if (window.lucide && typeof lucide.createIcons === 'function') {
+                lucide.createIcons();
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => setTimeout(initUniversalWorkspaceLayer, 50));
+        } else {
+            setTimeout(initUniversalWorkspaceLayer, 50);
+        }
+        // END UNIVERSAL WORKSPACE UPGRADE
         window.addEventListener('DOMContentLoaded', () => {
             const savedUrl = getSheetWebAppUrl();
             const urlInput = document.getElementById('sheetWebAppUrlInput');
