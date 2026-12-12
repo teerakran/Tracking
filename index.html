@@ -7913,6 +7913,32 @@ function getCampaignStatusBadgeHTML(status) {
                 container.innerHTML = `<div style="width:${totalW}px;">${headerHTML}${rowsHTML.join('')}</div>`;
             }
 
+            function scrollGanttToDate(targetYMD) {
+                const container =
+                    document.getElementById('ganttScrollContainer') ||
+                    document.querySelector('[data-gantt-scroll]') ||
+                    document.querySelector('.gantt-scroll-container') ||
+                    document.querySelector('.gantt-body');
+                if (!container) return;
+            
+                const dayW = typeof getGanttDayWidth === 'function' ? getGanttDayWidth() : 36;
+                const rangeStart =
+                    (typeof ganttState !== 'undefined' && ganttState && (ganttState.startDate || ganttState.anchorDate)) ||
+                    (typeof ganttRangeStart !== 'undefined' && ganttRangeStart) ||
+                    '';
+            
+                if (targetYMD && rangeStart && typeof diffDaysYMD === 'function') {
+                    const offsetDays = Math.max(0, diffDaysYMD(rangeStart, targetYMD));
+                    container.scrollTo({
+                        left: Math.max(0, offsetDays * dayW - container.clientWidth * 0.25),
+                        behavior: 'smooth'
+                    });
+                } else if (!targetYMD) {
+                    container.scrollTo({ left: 0, behavior: 'smooth' });
+                }
+            }
+            window.scrollGanttToDate = scrollGanttToDate;
+            
             const scrollKey = `${ganttState.startDate}:${ganttState.zoom}`;
             if (hasToday && ganttState.lastAutoScrollKey !== scrollKey) {
                 ganttState.lastAutoScrollKey = scrollKey;
