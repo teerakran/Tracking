@@ -8825,11 +8825,30 @@ function getCampaignStatusBadgeHTML(status) {
         function getEffectiveWorkHoursPerDay() {
             return getWorkspaceSettings().workHoursPerDay || 8;
         }
-
         // ปลดล็อก getDeliverableCatalog ให้ดึงจาก Workspace Settings แทนล็อกตายตัวที่ 1–11
         getDeliverableCatalog = function() {
-            const ws = getWorkspaceSettings();
-            return (ws.catalog || []).map((item, idx) => ({
+            try {
+                if (typeof getWorkspaceSettings === 'function') {
+                    const ws = getWorkspaceSettings();
+                    if (ws && Array.isArray(ws.catalog) && ws.catalog.length) {
+                        return ws.catalog.map((item, idx) => ({
+                            slot: idx + 1,
+                            key: item.key,
+                            label: item.label
+                        }));
+                    }
+                }
+            } catch (_) {}
+        
+            if (typeof appState !== 'undefined' && appState && Array.isArray(appState.deliverableCatalog) && appState.deliverableCatalog.length) {
+                return appState.deliverableCatalog.map((item, idx) => ({
+                    slot: idx + 1,
+                    key: item.key,
+                    label: item.label
+                }));
+            }
+        
+            return (typeof DEFAULT_DELIVERABLE_CATALOG !== 'undefined' ? DEFAULT_DELIVERABLE_CATALOG : []).map((item, idx) => ({
                 slot: idx + 1,
                 key: item.key,
                 label: item.label
