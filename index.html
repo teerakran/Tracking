@@ -2183,7 +2183,55 @@
             }, 2500);
         }
 
-        async function pushStateToGoogleSheet(notifyUser = false) {
+        const PRODUCTS_SYNC_SIG_KEY = 'personal_jira_mkt_products_sig_v1';
+
+        function getProductTreeSignature(tree) {
+            return JSON.stringify(normalizeProductTree(tree));
+        }
+
+        function mergeProductTrees(baseTree, extraTree) {
+            const merged = JSON.parse(JSON.stringify(normalizeProductTree(baseTree)));
+            normalizeProductTree(extraTree).forEach(eg => {
+                let targetG = merged.find(g => g.name.toLowerCase() === eg.name.toLowerCase());
+                if (!targetG) {
+                    merged.push(JSON.parse(JSON.stringify(eg)));
+                    return;
+                }
+                (eg.subGroups || []).forEach(esg => {
+                    let targetSG = targetG.subGroups.find(s => s.name.toLowerCase() === esg.name.toLowerCase());
+                    if (!targetSG) {
+                        targetG.subGroups.push(JSON.parse(JSON.stringify(esg)));
+                        return;
+                    }
+                    (esg.products || []).forEach(ep => {
+                        if (!targetSG.products.some(p => p.toLowerCase() === ep.toLowerCase())) {
+                            targetSG.products.push(ep);
+                        }
+                    });
+                });
+            });
+            return merged;
+        }
+
+        function applyProductTreeFromSheet(sheetTree, sig) {
+            const normalized = normalizeProductTree(sheetTree);
+            appState.productTree = normalized;
+            appState.productCatalog = flattenProductTreeNames(normalized);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, sig || getProductTreeSignature(normalized));
+            renderCurrentView();
+            if (typeof refreshCampaignProductPicker === 'function' && !document.getElementById('campaignModal')?.classList.contains('hidden')) {
+                refreshCampaignProductPicker();
+            }
+            if (typeof refreshMeetingProductPicker === 'function' && !document.getElementById('meetingModal')?.classList.contains('hidden')) {
+                refreshMeetingProductPicker();
+            }
+            if (typeof renderProductTreeEditor === 'function' && !document.getElementById('productTreeModal')?.classList.contains('hidden')) {
+                renderProductTreeEditor();
+            }
+        }
+
+        async function pushStateToGoogleSheet(notifyUser = false, forceSyncProducts = false) {
             const url = getSheetWebAppUrl();
             if (!url) {
                 if (notifyUser) showToast('กรุณาวาง Google Apps Script Web App URL (/exec) ก่อน', 'warning');
@@ -2199,8 +2247,13 @@
             updateSyncIndicator('Syncing...', 'syncing');
 
             try {
+                const localSig = getProductTreeSignature(getProductTree());
+                const lastSyncedSig = localStorage.getItem(PRODUCTS_SYNC_SIG_KEY) || '';
+                const shouldSyncProducts = Boolean(forceSyncProducts) || !lastSyncedSig || (localSig !== lastSyncedSig);
+
                 const payload = {
                     updatedAt: appState.updatedAt || new Date().toISOString(),
+                    syncProducts: shouldSyncProducts,
                     data: appState
                 };
                 const res = await fetch(url, {
@@ -2211,9 +2264,21 @@
                 const json = await res.json();
                 if (!json.ok) throw new Error(json.error || 'Push failed');
 
+                if (json.productsWritten) {
+                    localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, localSig);
+                } else if (Array.isArray(json.productsFromSheet) && json.productsFromSheet.length > 0) {
+                    const sheetSig = getProductTreeSignature(json.productsFromSheet);
+                    if (sheetSig !== localSig) {
+                        applyProductTreeFromSheet(json.productsFromSheet, sheetSig);
+                        showToast('อัปเดตรายชื่อ Product จากแท็บ Products แล้ว');
+                    } else {
+                        localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, sheetSig);
+                    }
+                }
+
                 const t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
                 updateSyncIndicator(`Synced ${t}`, 'cloud');
-                if (notifyUser) showToast('Push ข้อมูลขึ้น Google Sheet สำเร็จ');
+                if (notifyUser) showToast('Push ข้อมูลและแท็บ Products ขึ้น Google Sheet สำเร็จ');
                 return true;
             } catch (err) {
                 updateSyncIndicator('Sync failed (local saved)', 'error');
@@ -2221,7 +2286,7 @@
                 return false;
             } finally {
                 isSyncingToSheet = false;
-                if (pendingSyncAfterCurrent) pushStateToGoogleSheet(false);
+                if (pendingSyncAfterCurrent) pushStateToGoogleSheet(false, false);
             }
         }
 
@@ -2238,21 +2303,47 @@
                 const json = await res.json();
                 if (!json.ok) throw new Error(json.error || 'Pull failed');
 
+                const hasSheetProducts = Array.isArray(json.productsFromSheet) && json.productsFromSheet.length > 0;
+                const localSig = getProductTreeSignature(getProductTree());
+                const lastSyncedSig = localStorage.getItem(PRODUCTS_SYNC_SIG_KEY) || '';
+                const sheetSig = hasSheetProducts ? getProductTreeSignature(json.productsFromSheet) : '';
+
+                let stateApplied = false;
                 if (json.data && (Array.isArray(json.data.campaigns) || Array.isArray(json.data.issues))) {
                     const cloudTs = Date.parse(json.updatedAt || json.data.updatedAt || 0) || 0;
                     const localTs = Date.parse(appState.updatedAt || 0) || 0;
                     if (notifyUser || cloudTs >= localTs) {
                         appState = normalizeStateShape(json.data);
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-                        renderCurrentView();
-                        updateSyncIndicator('Synced from Sheet', 'cloud');
-                        if (notifyUser) showToast('Pull ข้อมูลล่าสุดจาก Google Sheet สำเร็จ');
-                    } else {
-                        updateSyncIndicator('Local newer than Sheet', 'local');
+                        stateApplied = true;
                     }
+                }
+
+                // Two-way Product Sync Logic
+                if (hasSheetProducts) {
+                    if (notifyUser || !lastSyncedSig || localSig === lastSyncedSig) {
+                        // กรณี Pull เอง หรือเว็บไม่ได้แก้ Product -> ใช้ค่าจากแท็บ Products ตรงๆ (รองรับการลบ/เปลี่ยนชื่อใน Sheet)
+                        appState.productTree = normalizeProductTree(json.productsFromSheet);
+                        appState.productCatalog = flattenProductTreeNames(appState.productTree);
+                        localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, sheetSig);
+                    } else if (sheetSig !== lastSyncedSig && sheetSig !== localSig) {
+                        // กรณีแก้พร้อมกันทั้ง 2 ฝั่ง -> รวมรายชื่อเข้าด้วยกันไม่ให้ข้อมูลหาย แล้ว Push กลับ
+                        const merged = mergeProductTrees(json.productsFromSheet, getProductTree());
+                        appState.productTree = merged;
+                        appState.productCatalog = flattenProductTreeNames(merged);
+                        localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, '');
+                        setTimeout(() => pushStateToGoogleSheet(false, true), 500);
+                    }
+                    stateApplied = true;
+                }
+
+                if (stateApplied) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    renderCurrentView();
+                    updateSyncIndicator('Synced from Sheet', 'cloud');
+                    if (notifyUser) showToast('Pull ข้อมูลและแท็บ Products ล่าสุดสำเร็จ');
                 } else {
-                    updateSyncIndicator('Sheet empty • Ready', 'local');
-                    if (notifyUser) showToast('ยังไม่มีข้อมูลบน Google Sheet');
+                    updateSyncIndicator(json.data ? 'Local newer than Sheet' : 'Sheet empty • Ready', 'local');
+                    if (notifyUser && !json.data) showToast('ยังไม่มีข้อมูลบน Google Sheet');
                 }
                 return true;
             } catch (err) {
@@ -2268,7 +2359,7 @@
 
         function manualPushToSheet() {
             saveLocalState();
-            pushStateToGoogleSheet(true);
+            pushStateToGoogleSheet(true, true);
         }
 
         function toggleSyncBar(forceOpen = null) {
