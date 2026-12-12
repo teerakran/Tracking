@@ -36,6 +36,7 @@
             }
         };
     </script>
+    
     <style>
         ::-webkit-scrollbar {
             width: 6px;
@@ -130,7 +131,41 @@
             transform: rotate(45deg);
             border-radius: 2px;
         }
-        
+        /* Responsive Compact Scale (พอดีจอที่ 100% โดยไม่ต้อง Zoom out) */
+        html {
+            font-size: 14px; /* จอใหญ่ (External Monitor): ~87.5% */
+        }
+        @media (max-width: 1536px) {
+            html {
+                font-size: 13px; /* จอโน้ตบุ๊กทั่วไป: ~81% (ใกล้เคียง Zoom 80%) */
+            }
+        }
+        @media (max-width: 1280px) {
+            html {
+                font-size: 12px; /* จอเล็กหรือ Windows Scale 150%: 75% */
+            }
+        }
+
+        body {
+            overflow-x: hidden;
+        }
+
+        /* กันแถบเมนูด้านบนล้นหรือทับกัน */
+        header .flex,
+        nav .flex {
+            flex-wrap: wrap;
+            row-gap: 0.35rem;
+        }
+
+        /* ปรับความสูงตาราง Gantt ให้พอดีกับความสูงจอจริง ไม่ล้นขอบล่าง */
+        #ganttChartContainer {
+            max-height: calc(100vh - 230px);
+        }
+
+        /* กันหน้าต่าง Modal ปุ่มตกขอบล่างบนจอเตี้ย */
+        .fixed.inset-0 > div {
+            max-height: 92vh;
+        }
         
     </style>
 </head>
@@ -1251,6 +1286,11 @@
                         <select id="fieldDeliverableKey" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
                             <option value="">-- ไม่ระบุ (แสดงใต้ Campaign ตรงๆ) --</option>
                         </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-jira-subtext mb-1">ประมาณการเวลาทำงาน (ชม.)</label>
+                        <input type="number" id="fieldEstHours" min="0.5" max="160" step="0.5" placeholder="เช่น 0.5, 1, 2, 4"
+                            class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
                     </div>
                 </div>
 
@@ -6550,7 +6590,7 @@ function getCampaignStatusBadgeHTML(status) {
 
             const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
             const dayW = getGanttDayWidth();
-            const leftW = 320;
+            const leftW = window.innerWidth < 1400 ? 250 : 290;
             const timelineW = totalDays * dayW;
             const totalW = leftW + timelineW;
 
@@ -6920,6 +6960,943 @@ function getCampaignStatusBadgeHTML(status) {
         // เติมตัวเลือก #1–#11 ทันทีเมื่อโหลดสคริปต์
         populateDeliverableKeyDropdown();
         // END TEMPLATE PART 2B
+        // =========================================================================
+        // 14. HOUR-BASED SUB-TASK TEMPLATES & EXACT-HOUR BACKWARD SCHEDULER
+        // =========================================================================
+        const WORK_HOURS_PER_DAY = 8;
+
+        const DEFAULT_DELIVERABLE_STEPS_HOURS = [
+            { title: 'รับบรีฟ / สรุป Criteria & Condition', hours: 1, enabledByDefault: true },
+            { title: 'จัดทำ / Extract ข้อมูล / เตรียมชิ้นงาน', hours: 4, enabledByDefault: true },
+            { title: 'QC & Confirm กับเจ้าของงาน', hours: 1.5, enabledByDefault: true },
+            { title: 'ส่งมอบ / Go-live', hours: 1, enabledByDefault: true }
+        ];
+
+        function normalizeStepHours(val, fallbackDays = null) {
+            const parsed = parseFloat(val);
+            if (!isNaN(parsed) && parsed > 0) {
+                return Math.max(0.25, Math.round(parsed * 4) / 4);
+            }
+            if (fallbackDays !== null && !isNaN(parseFloat(fallbackDays))) {
+                return Math.max(0.5, Math.round(parseFloat(fallbackDays) * WORK_HOURS_PER_DAY * 2) / 2);
+            }
+            return 1;
+        }
+
+        function formatHoursText(hrs) {
+            const n = Math.round((parseFloat(hrs) || 0) * 100) / 100;
+            return Number.isInteger(n) ? `${n}` : `${n}`;
+        }
+
+        // อัปเกรดตัวแปลง Template ให้รองรับทั้งของใหม่ (hours) และของเดิม (days -> hours)
+        cloneSteps = function(steps) {
+            return (steps || []).map(s => ({
+                title: String(s.title || '').trim(),
+                hours: normalizeStepHours(s.hours, s.days ?? null),
+                enabledByDefault: s.enabledByDefault !== false
+            })).filter(s => s.title);
+        };
+
+        getTemplateStepsForDeliverable = function(delivKey) {
+            const map = getDeliverableTemplatesMap();
+            if (Array.isArray(map[delivKey]) && map[delivKey].length > 0) {
+                return cloneSteps(map[delivKey]);
+            }
+            return cloneSteps(DEFAULT_DELIVERABLE_STEPS_HOURS);
+        };
+
+        // ---------- 14.1 อัปเกรดหน้า Master Template Manager เป็นหน่วย "ชม." ----------
+        function updateTemplateManagerTotalBadge() {
+            const badge = document.getElementById('tplManagerTotalBadge');
+            if (!badge) return;
+            const totalHrs = (tplEditorStepsDraft || []).reduce((sum, s) => sum + normalizeStepHours(s.hours), 0);
+            const approxDays = (totalHrs / WORK_HOURS_PER_DAY).toFixed(1).replace(/\.0$/, '');
+            badge.innerHTML = `⏱ รวมเวลาทั้งหมด: <b>${formatHoursText(totalHrs)} ชม.</b> (~${approxDays} วันทำงาน @ ${WORK_HOURS_PER_DAY} ชม./วัน)`;
+        }
+
+        function onTplHourInput(idx, val) {
+            if (!tplEditorStepsDraft[idx]) return;
+            tplEditorStepsDraft[idx].hours = normalizeStepHours(val);
+            updateTemplateManagerTotalBadge();
+        }
+
+        drawTemplateManagerRows = function() {
+            const container = document.getElementById('tplManagerStepsContainer');
+            if (!container) return;
+            if (tplEditorStepsDraft.length === 0) {
+                container.innerHTML = `<div class="text-xs text-jira-muted text-center py-6 border border-dashed border-slate-300 rounded-xl">ยังไม่มีขั้นตอน กด "+ เพิ่มขั้นตอน" ด้านบน</div>`;
+                return;
+            }
+            const rowsHTML = tplEditorStepsDraft.map((s, idx) => `
+                <div class="flex items-center gap-2 bg-slate-50 border border-jira-border rounded-xl p-2">
+                    <span class="w-6 h-6 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                    <input type="text" value="${escapeHTML(s.title)}"
+                        oninput="tplEditorStepsDraft[${idx}].title = this.value"
+                        placeholder="ชื่อขั้นตอนย่อย..."
+                        class="flex-1 text-xs sm:text-sm bg-white border border-jira-border rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-jira-blue">
+                    <div class="flex items-center gap-1 shrink-0">
+                        <input type="number" min="0.5" max="160" step="0.5" value="${formatHoursText(s.hours)}"
+                            oninput="onTplHourInput(${idx}, this.value)"
+                            class="w-16 text-xs sm:text-sm text-center bg-white border border-jira-border rounded-lg py-1.5 font-semibold">
+                        <span class="text-[11px] text-jira-subtext">ชม.</span>
+                    </div>
+                    <div class="flex items-center gap-0.5 shrink-0">
+                        <button type="button" onclick="moveTemplateStep(${idx}, -1)" class="w-6 h-6 rounded hover:bg-slate-200 text-xs text-jira-subtext" title="เลื่อนขึ้น">↑</button>
+                        <button type="button" onclick="moveTemplateStep(${idx}, 1)" class="w-6 h-6 rounded hover:bg-slate-200 text-xs text-jira-subtext" title="เลื่อนลง">↓</button>
+                        <button type="button" onclick="removeTemplateStep(${idx})" class="w-6 h-6 rounded hover:bg-rose-100 text-xs text-rose-600" title="ลบ">✕</button>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = rowsHTML + `
+                <div id="tplManagerTotalBadge" class="text-xs text-indigo-900 bg-indigo-50/70 border border-indigo-200/80 rounded-lg px-3 py-2 mt-2"></div>
+            `;
+            updateTemplateManagerTotalBadge();
+        };
+
+        addTemplateManagerStep = function() {
+            tplEditorStepsDraft.push({ title: 'ขั้นตอนใหม่', hours: 1, enabledByDefault: true });
+            drawTemplateManagerRows();
+        };
+
+        resetCurrentDeliverableTemplate = function() {
+            if (!tplEditorCurrentKey) return;
+            tplEditorStepsDraft = cloneSteps(DEFAULT_DELIVERABLE_STEPS_HOURS);
+            drawTemplateManagerRows();
+            showToast('คืนค่ามาตรฐาน (หน่วยชั่วโมง) แล้ว กด "บันทึก Template" เพื่อยืนยัน');
+        };
+
+        // ---------- 14.2 ตัวคำนวณวันย้อนหลังแบบแพ็กชั่วโมง + หัก Meeting ตามจริง ----------
+        function getDayAvailableHours(ymd, holidaySet, meetingHoursMap, skipMeetings) {
+            const d = parseYMD(ymd);
+            const dow = d.getDay();
+            if (dow === 0 || dow === 6) return 0;
+            if (holidaySet.has(ymd)) return 0;
+            const mtgHrs = skipMeetings ? (meetingHoursMap[ymd] || 0) : 0;
+            return Math.max(0, Math.round((WORK_HOURS_PER_DAY - mtgHrs) * 100) / 100);
+        }
+
+        function findPrevWorkingDayWithHours(startYMD, holidaySet, meetingHoursMap, skipMeetings) {
+            let cur = startYMD;
+            for (let guard = 0; guard < 120; guard++) {
+                const cap = getDayAvailableHours(cur, holidaySet, meetingHoursMap, skipMeetings);
+                if (cap > 0.01) return { ymd: cur, remaining: cap };
+                cur = addDaysYMD(cur, -1);
+            }
+            return { ymd: startYMD, remaining: WORK_HOURS_PER_DAY };
+        }
+
+        calcStaircaseSchedule = function(dueDateYMD, steps, skipMeetings = true) {
+            const holidaySet = new Set((appState.holidays || []).map(h => h.date).filter(Boolean));
+            const meetingHoursMap = {};
+            if (skipMeetings) {
+                (appState.meetings || []).forEach(m => {
+                    if (!m.date) return;
+                    const dur = Math.max(0.5, parseHHMMToHours(m.endTime) - parseHHMMToHours(m.startTime));
+                    meetingHoursMap[m.date] = (meetingHoursMap[m.date] || 0) + dur;
+                });
+            }
+
+            const result = steps.map(s => ({
+                ...s,
+                hours: normalizeStepHours(s.hours, s.days ?? null),
+                startDate: '',
+                endDate: ''
+            }));
+            if (!dueDateYMD) return result;
+
+            // เริ่มที่วันกำหนดส่ง (ถ้าตรงวันหยุด/ประชุมเต็มวัน จะถอยไปวันทำงานก่อนหน้า)
+            let slot = findPrevWorkingDayWithHours(dueDateYMD, holidaySet, meetingHoursMap, skipMeetings);
+            let cursor = slot.ymd;
+            let remaining = slot.remaining;
+
+            // ไล่แพ็กชั่วโมงย้อนหลังจากขั้นสุดท้าย -> ขั้นแรก (หลายงานสั้นสามารถอยู่ภายในวันเดียวกันได้)
+            for (let i = result.length - 1; i >= 0; i--) {
+                if (!result[i].enabled) continue;
+                let needHrs = result[i].hours;
+
+                if (remaining <= 0.01) {
+                    slot = findPrevWorkingDayWithHours(addDaysYMD(cursor, -1), holidaySet, meetingHoursMap, skipMeetings);
+                    cursor = slot.ymd;
+                    remaining = slot.remaining;
+                }
+
+                const endYMD = cursor;
+                let startYMD = cursor;
+
+                for (let guard = 0; guard < 180 && needHrs > 0.01; guard++) {
+                    if (remaining <= 0.01) {
+                        slot = findPrevWorkingDayWithHours(addDaysYMD(cursor, -1), holidaySet, meetingHoursMap, skipMeetings);
+                        cursor = slot.ymd;
+                        remaining = slot.remaining;
+                    }
+                    startYMD = cursor;
+                    const used = Math.min(needHrs, remaining);
+                    needHrs = Math.round((needHrs - used) * 100) / 100;
+                    remaining = Math.round((remaining - used) * 100) / 100;
+                }
+
+                result[i].startDate = startYMD;
+                result[i].endDate = endYMD;
+            }
+
+            return result;
+        };
+
+        // ---------- 14.3 อัปเกรดหน้า Flexible Per-Campaign Generator เป็น "ชม." ----------
+        openSubtaskGenModal = function(campId, delivKey) {
+            const camp = (appState.campaigns || []).find(c => c.id === campId);
+            const slotDef = getDeliverableCatalog().find(d => d.key === delivKey);
+            if (!camp || !slotDef) return;
+
+            const delivObj = camp.deliverables?.[delivKey] || {};
+            genModalState.campId = campId;
+            genModalState.delivKey = delivKey;
+            genModalState.delivSlot = slotDef.slot;
+            genModalState.delivLabel = slotDef.label;
+
+            const tplSteps = getTemplateStepsForDeliverable(delivKey);
+            genModalState.steps = tplSteps.map(s => ({
+                title: s.title,
+                hours: normalizeStepHours(s.hours, s.days ?? null),
+                enabled: s.enabledByDefault !== false
+            }));
+
+            document.getElementById('genCampBadge').textContent = `${camp.id} • ${camp.name}`;
+            document.getElementById('genDelivBadge').textContent = `#${slotDef.slot} ${slotDef.label}`;
+            document.getElementById('genModalTitle').textContent = `⚡ ปรับขั้นตอนและชั่วโมงทำงานสำหรับแคมเปญนี้`;
+
+            const defaultDue = delivObj.dueDate || camp.endDate || TODAY_STR;
+            document.getElementById('genDueDateInput').value = defaultDue;
+
+            const existingCount = (appState.issues || []).filter(i => i.campaignId === campId && i.deliverableKey === delivKey).length;
+            const warnEl = document.getElementById('genExistingWarn');
+            if (existingCount > 0) {
+                warnEl.textContent = `ℹ️ รายการนี้มี Sub-task อยู่แล้ว ${existingCount} งาน (การสร้างใหม่จะเพิ่มต่อท้าย ไม่ลบของเดิม)`;
+                warnEl.classList.remove('hidden');
+            } else {
+                warnEl.classList.add('hidden');
+            }
+
+            recalcSubtaskGenPreview();
+            document.getElementById('subtaskGenModal').classList.remove('hidden');
+        };
+
+        addCustomGenStep = function() {
+            genModalState.steps.push({ title: 'ขั้นตอนเพิ่มเติมเฉพาะแคมเปญนี้', hours: 1, enabled: true });
+            recalcSubtaskGenPreview();
+        };
+
+        onGenStepFieldChange = function(idx, field, val) {
+            if (!genModalState.steps[idx]) return;
+            if (field === 'enabled') genModalState.steps[idx].enabled = Boolean(val);
+            else if (field === 'hours') genModalState.steps[idx].hours = normalizeStepHours(val);
+            else if (field === 'title') {
+                genModalState.steps[idx].title = val;
+                return;
+            }
+            recalcSubtaskGenPreview();
+        };
+
+        recalcSubtaskGenPreview = function() {
+            const dueDate = document.getElementById('genDueDateInput')?.value || '';
+            const skipMeetings = document.getElementById('genSkipMeetingsCheckbox')?.checked !== false;
+            const scheduled = calcStaircaseSchedule(dueDate, genModalState.steps, skipMeetings);
+            genModalState.steps = scheduled;
+
+            const container = document.getElementById('genStepsListContainer');
+            if (container) {
+                container.innerHTML = scheduled.map((s, idx) => {
+                    const dateLabel = (s.enabled && s.startDate)
+                        ? (s.startDate === s.endDate ? `${s.startDate.slice(5)}` : `${s.startDate.slice(5)} → ${s.endDate.slice(5)}`)
+                        : 'ไม่ใช้งาน';
+                    return `
+                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-xl border transition-colors ${s.enabled ? 'bg-white border-indigo-200 shadow-2xs' : 'bg-slate-50 border-slate-200 opacity-60'}">
+                            <input type="checkbox" ${s.enabled ? 'checked' : ''}
+                                onchange="onGenStepFieldChange(${idx}, 'enabled', this.checked)"
+                                class="w-4 h-4 rounded text-jira-blue shrink-0 cursor-pointer">
+                            <input type="text" value="${escapeHTML(s.title)}"
+                                oninput="onGenStepFieldChange(${idx}, 'title', this.value)"
+                                class="flex-1 min-w-[160px] text-xs sm:text-sm bg-transparent border-b border-transparent focus:border-jira-blue focus:outline-none py-0.5 font-medium ${s.enabled ? 'text-jira-text' : 'line-through text-jira-muted'}">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <input type="number" min="0.5" max="160" step="0.5" value="${formatHoursText(s.hours)}"
+                                    onchange="onGenStepFieldChange(${idx}, 'hours', this.value)"
+                                    class="w-14 text-xs text-center border border-jira-border rounded-md py-1 bg-slate-50 font-semibold">
+                                <span class="text-[10px] text-jira-muted">ชม.</span>
+                            </div>
+                            <div class="text-[11px] font-mono px-2 py-1 rounded-md shrink-0 ${s.enabled && s.startDate ? 'bg-blue-50 text-jira-blue font-bold' : 'bg-slate-100 text-jira-muted'}">
+                                ${dateLabel}
+                            </div>
+                            <button type="button" onclick="removeCustomGenStep(${idx})" class="w-6 h-6 rounded hover:bg-rose-100 text-xs text-rose-500 shrink-0" title="ลบข้อนี้">✕</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const activeSteps = scheduled.filter(s => s.enabled && s.title.trim());
+            const summaryEl = document.getElementById('genScheduleSummary');
+            const confirmBtn = document.getElementById('genConfirmBtn');
+
+            if (activeSteps.length === 0) {
+                summaryEl.innerHTML = '⚠️ กรุณาติ๊กเลือกอย่างน้อย 1 ขั้นตอน';
+                if (confirmBtn) confirmBtn.disabled = true;
+            } else if (!dueDate) {
+                summaryEl.innerHTML = '⚠️ กรุณาระบุวันกำหนดส่ง (Due Date) ด้านบนเพื่อคำนวณวันเริ่ม';
+                if (confirmBtn) confirmBtn.disabled = true;
+            } else {
+                const firstStart = activeSteps[0].startDate;
+                const lastEnd = activeSteps[activeSteps.length - 1].endDate;
+                const totalHrs = Math.round(activeSteps.reduce((sum, s) => sum + (s.hours || 1), 0) * 100) / 100;
+                const approxDays = (totalHrs / WORK_HOURS_PER_DAY).toFixed(1).replace(/\.0$/, '');
+                const warnPast = firstStart < TODAY_STR ? ` <span class="text-rose-600 font-bold">(⚠️ วันเริ่มเลยวันนี้ไปแล้ว!)</span>` : '';
+                summaryEl.innerHTML = `📅 เลือก <b>${activeSteps.length} ขั้นตอน</b> (รวม <b>${formatHoursText(totalHrs)} ชม.</b> ≈ ${approxDays} วันทำงาน) • เริ่มทำวันที่ <b>${firstStart}</b> → ส่ง <b>${lastEnd}</b>${warnPast}`;
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = `⚡ สร้าง ${activeSteps.length} Sub-tasks (${formatHoursText(totalHrs)} ชม.)`;
+                }
+            }
+        };
+
+        confirmGenerateSubtasks = function() {
+            const dueDate = document.getElementById('genDueDateInput')?.value || '';
+            const activeSteps = (genModalState.steps || []).filter(s => s.enabled && String(s.title || '').trim());
+            if (!dueDate || activeSteps.length === 0) return;
+
+            const camp = (appState.campaigns || []).find(c => c.id === genModalState.campId);
+            if (!camp) return;
+
+            if (!camp.deliverables) camp.deliverables = {};
+            if (!camp.deliverables[genModalState.delivKey]) {
+                camp.deliverables[genModalState.delivKey] = { enabled: true, status: 'Pending', dueDate: dueDate, detail: '' };
+            } else {
+                camp.deliverables[genModalState.delivKey].enabled = true;
+                camp.deliverables[genModalState.delivKey].dueDate = dueDate;
+            }
+
+            let createdCount = 0;
+            activeSteps.forEach(step => {
+                const hrs = normalizeStepHours(step.hours);
+                const newId = getNextIssueId();
+                appState.issues.push({
+                    id: newId,
+                    summary: `[#${genModalState.delivSlot}] ${step.title.trim()} (${formatHoursText(hrs)} ชม.)`,
+                    description: `Sub-task ของ ${camp.id} (${camp.name}) • รายการ #${genModalState.delivSlot} ${genModalState.delivLabel}\n⏱ ประมาณการเวลา: ${formatHoursText(hrs)} ชม.`,
+                    track: 'Work',
+                    type: 'Task',
+                    status: 'To Do',
+                    priority: 'Medium',
+                    campaignId: genModalState.campId,
+                    deliverableKey: genModalState.delivKey,
+                    startDate: step.startDate || dueDate,
+                    dueDate: step.endDate || dueDate,
+                    estHours: hrs,
+                    estDays: Number((hrs / WORK_HOURS_PER_DAY).toFixed(2)),
+                    createdAt: new Date().toISOString()
+                });
+                createdCount++;
+            });
+
+            if (typeof ganttState !== 'undefined') {
+                ganttState.collapsed[genModalState.campId] = false;
+                ganttState.collapsed[`${genModalState.campId}::${genModalState.delivKey}`] = false;
+            }
+
+            commitStateChange();
+            closeSubtaskGenModal();
+            renderCurrentView();
+            showToast(`สร้าง ${createdCount} Sub-tasks (คำนวณตามชั่วโมงจริง) เรียบร้อย`);
+        };
+
+        // ---------- 14.4 เชื่อมช่อง "จำนวนชั่วโมง" ในหน้า Task Modal (ถ้าวางจุดที่ 2) ----------
+        if (typeof openIssueModal === 'function' && !openIssueModal.__hrsWrapped) {
+            const _prevOpenIssueModal = openIssueModal;
+            openIssueModal = function(issueId = null, ...rest) {
+                const ret = _prevOpenIssueModal.call(this, issueId, ...rest);
+                const hrsEl = document.getElementById('fieldEstHours');
+                if (hrsEl) {
+                    const existing = issueId ? (appState.issues || []).find(i => i.id === issueId) : null;
+                    hrsEl.value = existing?.estHours ?? (existing?.estDays ? Number((existing.estDays * WORK_HOURS_PER_DAY).toFixed(1)) : '');
+                }
+                return ret;
+            };
+            openIssueModal.__hrsWrapped = true;
+        }
+
+        (function attachEstHoursFormSync() {
+            const hrsEl = document.getElementById('fieldEstHours');
+            const form = hrsEl?.closest('form');
+            if (!form || form.__hrsHooked) return;
+            form.__hrsHooked = true;
+
+            let snap = null;
+            form.addEventListener('submit', () => {
+                snap = {
+                    editId: typeof __activeEditIssueId !== 'undefined' ? __activeEditIssueId : null,
+                    val: hrsEl.value,
+                    prevIds: new Set((appState.issues || []).map(i => i.id))
+                };
+            }, true);
+
+            form.addEventListener('submit', () => {
+                if (!snap) return;
+                const s = snap;
+                snap = null;
+                setTimeout(() => {
+                    let target = s.editId
+                        ? (appState.issues || []).find(i => i.id === s.editId)
+                        : (appState.issues || []).find(i => !s.prevIds.has(i.id));
+                    if (!target && !s.editId && (appState.issues || []).length > 0) {
+                        target = appState.issues[appState.issues.length - 1];
+                    }
+                    if (target) {
+                        const parsed = parseFloat(s.val);
+                        if (!isNaN(parsed) && parsed > 0) {
+                            target.estHours = normalizeStepHours(parsed);
+                            target.estDays = Number((target.estHours / WORK_HOURS_PER_DAY).toFixed(2));
+                        } else {
+                            delete target.estHours;
+                        }
+                        commitStateChange();
+                        renderCurrentView();
+                    }
+                }, 0);
+            }, false);
+        })();
+        // END HOUR-BASED UPGRADE
+        // =========================================================================
+        // 15. SHARED "MEETING GET REQUIREMENT" BRIEF ANCHOR & FEASIBILITY CHECK
+        // =========================================================================
+        const DEFAULT_EXECUTION_STEPS_HOURS = [
+            { title: 'สรุป Criteria / วางแผนการทำงาน', hours: 1, enabledByDefault: true },
+            { title: 'จัดทำ / Extract ข้อมูล / เตรียมชิ้นงาน', hours: 4, enabledByDefault: true },
+            { title: 'QC & Confirm กับเจ้าของงาน', hours: 1.5, enabledByDefault: true },
+            { title: 'ส่งมอบ / Go-live', hours: 1, enabledByDefault: true }
+        ];
+
+        // เปลี่ยน Default Template ของรายการ 1–11 เป็นเนื้องานจริง (ไม่ซ้ำขั้นรับบรีฟ)
+        getTemplateStepsForDeliverable = function(delivKey) {
+            const map = getDeliverableTemplatesMap();
+            if (Array.isArray(map[delivKey]) && map[delivKey].length > 0) {
+                return cloneSteps(map[delivKey]);
+            }
+            return cloneSteps(DEFAULT_EXECUTION_STEPS_HOURS);
+        };
+
+        resetCurrentDeliverableTemplate = function() {
+            if (!tplEditorCurrentKey) return;
+            tplEditorStepsDraft = cloneSteps(DEFAULT_EXECUTION_STEPS_HOURS);
+            drawTemplateManagerRows();
+            showToast('คืนค่ามาตรฐาน (เฉพาะขั้นลงมือทำ ไม่รวมขั้นรับบรีฟซ้ำ) แล้ว กด "บันทึก Template" เพื่อยืนยัน');
+        };
+
+        // ---------- 15.1 ตัวคำนวณเดินหน้า (Forward) & เช็กชั่วโมงว่างระหว่างวันรับบรีฟถึง Due Date ----------
+        function buildHolidayAndMeetingMaps(skipMeetings = true) {
+            const holidaySet = new Set((appState.holidays || []).map(h => h.date).filter(Boolean));
+            const meetingHoursMap = {};
+            if (skipMeetings) {
+                (appState.meetings || []).forEach(m => {
+                    if (!m.date) return;
+                    const dur = Math.max(0.5, parseHHMMToHours(m.endTime) - parseHHMMToHours(m.startTime));
+                    meetingHoursMap[m.date] = (meetingHoursMap[m.date] || 0) + dur;
+                });
+            }
+            return { holidaySet, meetingHoursMap };
+        }
+
+        function findNextWorkingDayWithHours(startYMD, holidaySet, meetingHoursMap, skipMeetings) {
+            let cur = startYMD;
+            for (let guard = 0; guard < 120; guard++) {
+                const cap = getDayAvailableHours(cur, holidaySet, meetingHoursMap, skipMeetings);
+                if (cap > 0.01) return { ymd: cur, remaining: cap };
+                cur = addDaysYMD(cur, 1);
+            }
+            return { ymd: startYMD, remaining: WORK_HOURS_PER_DAY };
+        }
+
+        function calcAvailableHoursBetween(startYMD, endYMD, holidaySet, meetingHoursMap, skipMeetings) {
+            if (!startYMD || !endYMD || endYMD < startYMD) return 0;
+            const span = Math.min(240, diffDaysYMD(startYMD, endYMD));
+            let sum = 0;
+            for (let i = 0; i <= span; i++) {
+                sum += getDayAvailableHours(addDaysYMD(startYMD, i), holidaySet, meetingHoursMap, skipMeetings);
+            }
+            return Math.round(sum * 100) / 100;
+        }
+
+        function calcForwardStaircaseSchedule(briefDateYMD, steps, skipMeetings = true, allowSameDay = true) {
+            const { holidaySet, meetingHoursMap } = buildHolidayAndMeetingMaps(skipMeetings);
+            const result = steps.map(s => ({
+                ...s,
+                hours: normalizeStepHours(s.hours, s.days ?? null),
+                startDate: '',
+                endDate: ''
+            }));
+            if (!briefDateYMD) return result;
+
+            const startAnchor = allowSameDay ? briefDateYMD : addDaysYMD(briefDateYMD, 1);
+            let slot = findNextWorkingDayWithHours(startAnchor, holidaySet, meetingHoursMap, skipMeetings);
+            let cursor = slot.ymd;
+            let remaining = slot.remaining;
+
+            for (let i = 0; i < result.length; i++) {
+                if (!result[i].enabled) continue;
+                let needHrs = result[i].hours;
+
+                if (remaining <= 0.01) {
+                    slot = findNextWorkingDayWithHours(addDaysYMD(cursor, 1), holidaySet, meetingHoursMap, skipMeetings);
+                    cursor = slot.ymd;
+                    remaining = slot.remaining;
+                }
+
+                const startYMD = cursor;
+                let endYMD = cursor;
+
+                for (let guard = 0; guard < 180 && needHrs > 0.01; guard++) {
+                    if (remaining <= 0.01) {
+                        slot = findNextWorkingDayWithHours(addDaysYMD(cursor, 1), holidaySet, meetingHoursMap, skipMeetings);
+                        cursor = slot.ymd;
+                        remaining = slot.remaining;
+                    }
+                    endYMD = cursor;
+                    const used = Math.min(needHrs, remaining);
+                    needHrs = Math.round((needHrs - used) * 100) / 100;
+                    remaining = Math.round((remaining - used) * 100) / 100;
+                }
+
+                result[i].startDate = startYMD;
+                result[i].endDate = endYMD;
+            }
+
+            return result;
+        }
+
+        // ---------- 15.2 แทรกแถบเลือก Meeting Get Requirement เข้าไปในหน้า Gen Modal ----------
+        function ensureBriefAnchorUI() {
+            if (document.getElementById('genBriefAnchorBox')) return;
+            const dueInput = document.getElementById('genDueDateInput');
+            const configBox = dueInput?.closest('.grid');
+            if (!configBox || !configBox.parentNode) return;
+
+            const box = document.createElement('div');
+            box.id = 'genBriefAnchorBox';
+            box.className = 'bg-amber-50/75 border border-amber-200 rounded-xl p-3 space-y-2.5';
+            box.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-bold text-amber-950">🤝 จุดเริ่ม: วันรับบรีฟ (Meeting Get Requirement)</div>
+                    <div class="inline-flex bg-white p-0.5 rounded-lg border border-amber-200 text-[11px] font-semibold">
+                        <button type="button" id="genModeBackwardBtn" onclick="setGenScheduleMode('backward')" class="px-2 py-0.5 rounded-md transition-colors">◀ ถอยหลังจาก Due</button>
+                        <button type="button" id="genModeForwardBtn" onclick="setGenScheduleMode('forward')" class="px-2 py-0.5 rounded-md transition-colors">เดินหน้าจากวันบรีฟ ▶</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[10px] font-bold text-amber-900 mb-1">ดึงจาก Meeting (ใช้ร่วมกันทั้ง 11 รายการของแคมเปญนี้)</label>
+                        <select id="genBriefMeetingSelect" onchange="onGenBriefMeetingChange(this.value)"
+                            class="w-full text-xs border border-amber-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-amber-500">
+                            <option value="">-- ระบุวันที่เอง --</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-amber-900 mb-1">วันที่รับบรีฟ (Brief Date)</label>
+                        <div class="flex items-center gap-2">
+                            <input type="date" id="genBriefDateInput" onchange="onGenBriefDateManualChange()"
+                                class="flex-1 text-xs border border-amber-200 rounded-lg px-2.5 py-1.5 bg-white">
+                            <label class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-950 cursor-pointer whitespace-nowrap select-none"
+                                title="ถ้าติ๊ก จะเริ่มทำงานต่อในวันประชุมได้เลยหลังหักชั่วโมง Meeting ออกแล้ว">
+                                <input type="checkbox" id="genStartSameDayCheckbox" checked onchange="recalcSubtaskGenPreview()" class="rounded text-amber-600">
+                                <span>ทำต่อวันบรีฟเลย</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            `;
+            configBox.parentNode.insertBefore(box, configBox);
+        }
+
+        function getMeetingsSortedForCampaign(campId) {
+            const all = (appState.meetings || []).map(m => (typeof normalizeMeeting === 'function' ? normalizeMeeting(m) : m));
+            const impactedIds = new Set();
+            if (typeof computeMeetingImpactedCampaigns === 'function') {
+                all.forEach(m => {
+                    const impacted = computeMeetingImpactedCampaigns(m) || [];
+                    if (impacted.some(imp => imp.campaign?.id === campId)) impactedIds.add(m.id);
+                });
+            }
+            const reqRegex = /get\s*req|requirement|brief|kick\s*off|รับบรีฟ|บรีฟ/i;
+
+            return all.map(m => ({
+                meeting: m,
+                isImpacted: impactedIds.has(m.id),
+                isReqLike: reqRegex.test(`${m.title || ''} ${m.notes || ''}`)
+            })).sort((a, b) => {
+                const scoreA = (a.isImpacted ? 4 : 0) + (a.isReqLike ? 2 : 0);
+                const scoreB = (b.isImpacted ? 4 : 0) + (b.isReqLike ? 2 : 0);
+                if (scoreA !== scoreB) return scoreB - scoreA;
+                return (a.meeting.date || '9999').localeCompare(b.meeting.date || '9999');
+            });
+        }
+
+        function setGenScheduleMode(mode) {
+            genModalState.mode = mode === 'forward' ? 'forward' : 'backward';
+            updateGenModeButtonsUI();
+            recalcSubtaskGenPreview();
+        }
+
+        function updateGenModeButtonsUI() {
+            const mode = genModalState.mode || 'backward';
+            const backBtn = document.getElementById('genModeBackwardBtn');
+            const fwdBtn = document.getElementById('genModeForwardBtn');
+            if (backBtn) {
+                backBtn.className = `px-2 py-0.5 rounded-md transition-colors ${mode === 'backward' ? 'bg-amber-600 text-white shadow-2xs' : 'text-amber-900 hover:bg-amber-50'}`;
+            }
+            if (fwdBtn) {
+                fwdBtn.className = `px-2 py-0.5 rounded-md transition-colors ${mode === 'forward' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-amber-900 hover:bg-amber-50'}`;
+            }
+        }
+
+        function onGenBriefMeetingChange(mtgId) {
+            genModalState.briefMeetingId = mtgId || '';
+            if (mtgId) {
+                const mtg = (appState.meetings || []).find(m => m.id === mtgId);
+                if (mtg?.date) {
+                    const input = document.getElementById('genBriefDateInput');
+                    if (input) input.value = mtg.date;
+                }
+            }
+            recalcSubtaskGenPreview();
+        }
+
+        function onGenBriefDateManualChange() {
+            genModalState.briefMeetingId = '';
+            const sel = document.getElementById('genBriefMeetingSelect');
+            if (sel) sel.value = '';
+            recalcSubtaskGenPreview();
+        }
+
+        function applyCalculatedFinishAsDueDate(ymd) {
+            const dueInput = document.getElementById('genDueDateInput');
+            if (dueInput && ymd) {
+                dueInput.value = ymd;
+                recalcSubtaskGenPreview();
+                showToast(`ตั้งวันกำหนดส่งเป็น ${ymd} แล้ว`);
+            }
+        }
+
+        // ---------- 15.3 อัปเกรด Open / Preview / Confirm ให้ผูกกับวันรับบรีฟ ----------
+        const _prevOpenSubtaskGenModal14 = openSubtaskGenModal;
+        openSubtaskGenModal = function(campId, delivKey) {
+            ensureBriefAnchorUI();
+            genModalState.mode = 'backward';
+            _prevOpenSubtaskGenModal14(campId, delivKey);
+
+            const camp = (appState.campaigns || []).find(c => c.id === campId);
+            const mtgList = getMeetingsSortedForCampaign(campId);
+            const sel = document.getElementById('genBriefMeetingSelect');
+            const dateInput = document.getElementById('genBriefDateInput');
+
+            if (sel) {
+                sel.innerHTML = `<option value="">-- ระบุวันที่รับบรีฟเอง --</option>` +
+                    mtgList.map(item => {
+                        const m = item.meeting;
+                        const tag = item.isImpacted ? '★ ' : '';
+                        return `<option value="${escapeHTML(m.id)}">${tag}${escapeHTML(m.date || '')} ${escapeHTML(m.startTime || '')} • ${escapeHTML(m.title)}</option>`;
+                    }).join('');
+            }
+
+            // ดึงวันรับบรีฟที่เคยจำไว้ใน Campaign หรือ Auto-detect จาก Meeting Get Requirement
+            let pickedMtgId = camp?.briefMeetingId || '';
+            let pickedDate = camp?.briefDate || '';
+
+            if (!pickedMtgId && !pickedDate) {
+                const autoMatch = mtgList.find(x => x.isImpacted && x.isReqLike)
+                    || mtgList.find(x => x.isImpacted)
+                    || mtgList.find(x => x.isReqLike);
+                if (autoMatch) {
+                    pickedMtgId = autoMatch.meeting.id;
+                    pickedDate = autoMatch.meeting.date || '';
+                }
+            } else if (pickedMtgId && !pickedDate) {
+                const found = (appState.meetings || []).find(m => m.id === pickedMtgId);
+                if (found?.date) pickedDate = found.date;
+            }
+
+            genModalState.briefMeetingId = pickedMtgId;
+            if (sel) sel.value = pickedMtgId;
+            if (dateInput) dateInput.value = pickedDate;
+
+            updateGenModeButtonsUI();
+            recalcSubtaskGenPreview();
+        };
+
+        recalcSubtaskGenPreview = function() {
+            const mode = genModalState.mode || 'backward';
+            const dueDate = document.getElementById('genDueDateInput')?.value || '';
+            const briefDate = document.getElementById('genBriefDateInput')?.value || '';
+            const skipMeetings = document.getElementById('genSkipMeetingsCheckbox')?.checked !== false;
+            const allowSameDay = document.getElementById('genStartSameDayCheckbox')?.checked !== false;
+
+            const scheduled = (mode === 'forward')
+                ? calcForwardStaircaseSchedule(briefDate, genModalState.steps, skipMeetings, allowSameDay)
+                : calcStaircaseSchedule(dueDate, genModalState.steps, skipMeetings);
+
+            genModalState.steps = scheduled;
+
+            const earliestAllowed = briefDate ? (allowSameDay ? briefDate : addDaysYMD(briefDate, 1)) : '';
+
+            const container = document.getElementById('genStepsListContainer');
+            if (container) {
+                container.innerHTML = scheduled.map((s, idx) => {
+                    const beforeBrief = Boolean(s.enabled && s.startDate && earliestAllowed && s.startDate < earliestAllowed);
+                    const dateLabel = (s.enabled && s.startDate)
+                        ? (s.startDate === s.endDate ? `${s.startDate.slice(5)}` : `${s.startDate.slice(5)} → ${s.endDate.slice(5)}`)
+                        : 'ไม่ใช้งาน';
+                    const badgeCls = !s.enabled || !s.startDate
+                        ? 'bg-slate-100 text-jira-muted'
+                        : (beforeBrief ? 'bg-rose-100 text-rose-700 font-bold border border-rose-300' : 'bg-blue-50 text-jira-blue font-bold');
+
+                    return `
+                        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-xl border transition-colors ${s.enabled ? (beforeBrief ? 'bg-rose-50/40 border-rose-300' : 'bg-white border-indigo-200 shadow-2xs') : 'bg-slate-50 border-slate-200 opacity-60'}">
+                            <input type="checkbox" ${s.enabled ? 'checked' : ''}
+                                onchange="onGenStepFieldChange(${idx}, 'enabled', this.checked)"
+                                class="w-4 h-4 rounded text-jira-blue shrink-0 cursor-pointer">
+                            <input type="text" value="${escapeHTML(s.title)}"
+                                oninput="onGenStepFieldChange(${idx}, 'title', this.value)"
+                                class="flex-1 min-w-[160px] text-xs sm:text-sm bg-transparent border-b border-transparent focus:border-jira-blue focus:outline-none py-0.5 font-medium ${s.enabled ? 'text-jira-text' : 'line-through text-jira-muted'}">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <input type="number" min="0.5" max="160" step="0.5" value="${formatHoursText(s.hours)}"
+                                    onchange="onGenStepFieldChange(${idx}, 'hours', this.value)"
+                                    class="w-14 text-xs text-center border border-jira-border rounded-md py-1 bg-slate-50 font-semibold">
+                                <span class="text-[10px] text-jira-muted">ชม.</span>
+                            </div>
+                            <div class="text-[11px] font-mono px-2 py-1 rounded-md shrink-0 ${badgeCls}" title="${beforeBrief ? '⚠️ เริ่มก่อนวันรับบรีฟ!' : ''}">
+                                ${beforeBrief ? '⚠️ ' : ''}${dateLabel}
+                            </div>
+                            <button type="button" onclick="removeCustomGenStep(${idx})" class="w-6 h-6 rounded hover:bg-rose-100 text-xs text-rose-500 shrink-0" title="ลบข้อนี้">✕</button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const activeSteps = scheduled.filter(s => s.enabled && s.title.trim());
+            const summaryEl = document.getElementById('genScheduleSummary');
+            const confirmBtn = document.getElementById('genConfirmBtn');
+
+            if (activeSteps.length === 0) {
+                summaryEl.innerHTML = '⚠️ กรุณาติ๊กเลือกอย่างน้อย 1 ขั้นตอน';
+                if (confirmBtn) confirmBtn.disabled = true;
+                return;
+            }
+            if (mode === 'backward' && !dueDate) {
+                summaryEl.innerHTML = '⚠️ กรุณาระบุวันกำหนดส่ง (Due Date) หรือสลับเป็นโหมด "เดินหน้าจากวันบรีฟ ▶"';
+                if (confirmBtn) confirmBtn.disabled = true;
+                return;
+            }
+            if (mode === 'forward' && !briefDate) {
+                summaryEl.innerHTML = '⚠️ กรุณาเลือก Meeting Get Requirement หรือระบุวันที่รับบรีฟด้านบน';
+                if (confirmBtn) confirmBtn.disabled = true;
+                return;
+            }
+
+            const firstStart = activeSteps[0].startDate;
+            const lastEnd = activeSteps[activeSteps.length - 1].endDate;
+            const totalHrs = Math.round(activeSteps.reduce((sum, s) => sum + (s.hours || 1), 0) * 100) / 100;
+            const approxDays = (totalHrs / WORK_HOURS_PER_DAY).toFixed(1).replace(/\.0$/, '');
+
+            let alertHTML = '';
+            if (mode === 'backward' && earliestAllowed) {
+                const { holidaySet, meetingHoursMap } = buildHolidayAndMeetingMaps(skipMeetings);
+                const availHrs = calcAvailableHoursBetween(earliestAllowed, dueDate, holidaySet, meetingHoursMap, skipMeetings);
+                if (firstStart < earliestAllowed || totalHrs > availHrs + 0.01) {
+                    const deficit = Math.max(0, Math.round((totalHrs - availHrs) * 100) / 100);
+                    alertHTML = `<div class="mt-1.5 px-2.5 py-1.5 rounded-lg bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-bold">
+                        🚨 เวลาไม่พอ! หลังรับบรีฟ (${briefDate}) มีเวลาว่าง ${formatHoursText(availHrs)} ชม. แต่งานต้องใช้ ${formatHoursText(totalHrs)} ชม. (ขาด ${formatHoursText(deficit)} ชม.) — แนะนำขอเลื่อน Due Date ในห้องประชุม
+                    </div>`;
+                } else {
+                    alertHTML = `<div class="mt-1 text-[11px] text-emerald-700 font-semibold">
+                        ✅ ทันกำหนด! รับบรีฟ ${briefDate} → มีเวลาทำงานจริง ${formatHoursText(availHrs)} ชม. (ใช้ ${formatHoursText(totalHrs)} ชม.)
+                    </div>`;
+                }
+            } else if (mode === 'forward') {
+                const lateWarn = (dueDate && lastEnd > dueDate)
+                    ? `<span class="text-rose-600 font-bold"> (⚠️ ช้ากว่า Due Date ${dueDate} อยู่ ${diffDaysYMD(dueDate, lastEnd)} วัน)</span>`
+                    : '';
+                const useDueBtn = (lastEnd && lastEnd !== dueDate)
+                    ? ` <button type="button" onclick="applyCalculatedFinishAsDueDate('${lastEnd}')" class="ml-1.5 underline font-bold text-indigo-700 hover:text-indigo-900">ตั้งเป็น Due Date</button>`
+                    : '';
+                alertHTML = `<div class="mt-1 text-[11px] text-indigo-800 font-medium">
+                    🚀 เริ่มหลังรับบรีฟ ${briefDate} → เสร็จเร็วสุดวันที่ <b>${lastEnd}</b>${lateWarn}${useDueBtn}
+                </div>`;
+            }
+
+            summaryEl.innerHTML = `📅 เลือก <b>${activeSteps.length} ขั้นตอน</b> (รวม <b>${formatHoursText(totalHrs)} ชม.</b> ≈ ${approxDays} วันทำงาน) • ช่วงทำจริง <b>${firstStart}</b> → <b>${lastEnd}</b>${alertHTML}`;
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = `⚡ สร้าง ${activeSteps.length} Sub-tasks (${formatHoursText(totalHrs)} ชม.)`;
+            }
+        };
+
+        const _prevConfirmGenerateSubtasks14 = confirmGenerateSubtasks;
+        confirmGenerateSubtasks = function() {
+            const camp = (appState.campaigns || []).find(c => c.id === genModalState.campId);
+            const briefDate = document.getElementById('genBriefDateInput')?.value || '';
+            if (camp) {
+                if (briefDate) camp.briefDate = briefDate;
+                if (genModalState.briefMeetingId) camp.briefMeetingId = genModalState.briefMeetingId;
+            }
+
+            // กรณีใช้โหมด Forward แล้วยังไม่ได้กรอก Due Date ให้เอาวันเสร็จเร็วสุดมาใส่เป็น Due Date อัตโนมัติ
+            const dueInput = document.getElementById('genDueDateInput');
+            const activeSteps = (genModalState.steps || []).filter(s => s.enabled && String(s.title || '').trim());
+            if (dueInput && !dueInput.value && activeSteps.length > 0) {
+                dueInput.value = activeSteps[activeSteps.length - 1].endDate || briefDate;
+            }
+
+            _prevConfirmGenerateSubtasks14();
+        };
+        // END BRIEF ANCHOR UPGRADE
+        // =========================================================================
+        // 15B. FLEXIBLE AD-HOC "GET REQUIREMENT นอกรอบ" PER DELIVERABLE
+        // =========================================================================
+        function ensureAdhocBriefControlsUI() {
+            const box = document.getElementById('genBriefAnchorBox');
+            if (!box || document.getElementById('genBriefScopeBar')) return;
+
+            const bar = document.createElement('div');
+            bar.id = 'genBriefScopeBar';
+            bar.className = 'pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2';
+            bar.innerHTML = `
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span class="font-bold text-amber-900">ขอบเขตวันบรีฟ:</span>
+                    <div class="inline-flex bg-white p-0.5 rounded-lg border border-amber-200 font-semibold">
+                        <button type="button" id="genScopeCampaignBtn" onclick="setGenBriefScope('campaign')" class="px-2 py-0.5 rounded-md transition-colors">ใช้บรีฟหลักทั้งแคมเปญ</button>
+                        <button type="button" id="genScopeAdhocBtn" onclick="setGenBriefScope('adhoc')" class="px-2 py-0.5 rounded-md transition-colors">📌 นอกรอบเฉพาะรายการนี้</button>
+                    </div>
+                </div>
+                <button type="button" onclick="addAdhocGetReqStep()"
+                    class="text-[11px] font-bold bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2.5 py-1 rounded-lg transition-colors"
+                    title="เพิ่มขั้นตอน Get Requirement นอกรอบไว้ด้านบนสุดเพื่อนับชั่วโมงลง Gantt ด้วย">
+                    + แทรกขั้น Get Req นอกรอบ (1 ชม.)
+                </button>
+            `;
+            box.appendChild(bar);
+        }
+
+        function updateGenBriefScopeUI() {
+            const isAdhoc = genModalState.briefScope === 'adhoc';
+            const campBtn = document.getElementById('genScopeCampaignBtn');
+            const adhocBtn = document.getElementById('genScopeAdhocBtn');
+            if (campBtn) {
+                campBtn.className = `px-2 py-0.5 rounded-md transition-colors ${!isAdhoc ? 'bg-amber-600 text-white shadow-2xs' : 'text-amber-900 hover:bg-amber-50'}`;
+            }
+            if (adhocBtn) {
+                adhocBtn.className = `px-2 py-0.5 rounded-md transition-colors ${isAdhoc ? 'bg-purple-600 text-white shadow-2xs' : 'text-amber-900 hover:bg-amber-50'}`;
+            }
+        }
+
+        function setGenBriefScope(scope) {
+            const nextScope = scope === 'adhoc' ? 'adhoc' : 'campaign';
+            genModalState.briefScope = nextScope;
+
+            const camp = (appState.campaigns || []).find(c => c.id === genModalState.campId);
+            const delivObj = camp?.deliverables?.[genModalState.delivKey] || {};
+            const sel = document.getElementById('genBriefMeetingSelect');
+            const dateInput = document.getElementById('genBriefDateInput');
+
+            if (nextScope === 'campaign' && camp) {
+                genModalState.briefMeetingId = camp.briefMeetingId || '';
+                if (sel) sel.value = camp.briefMeetingId || '';
+                if (dateInput && camp.briefDate) dateInput.value = camp.briefDate;
+            } else if (nextScope === 'adhoc' && (delivObj.briefDate || delivObj.briefMeetingId)) {
+                genModalState.briefMeetingId = delivObj.briefMeetingId || '';
+                if (sel) sel.value = delivObj.briefMeetingId || '';
+                if (dateInput && delivObj.briefDate) dateInput.value = delivObj.briefDate;
+            }
+
+            updateGenBriefScopeUI();
+            recalcSubtaskGenPreview();
+        }
+
+        function addAdhocGetReqStep() {
+            genModalState.steps.unshift({
+                title: 'Get Requirement นอกรอบ',
+                hours: 1,
+                enabled: true
+            });
+            recalcSubtaskGenPreview();
+            showToast('แทรกขั้น "Get Requirement นอกรอบ (1 ชม.)" ไว้บนสุดแล้ว');
+        }
+
+        const _prevOpenSubtaskGenModal15 = openSubtaskGenModal;
+        openSubtaskGenModal = function(campId, delivKey) {
+            _prevOpenSubtaskGenModal15(campId, delivKey);
+            ensureAdhocBriefControlsUI();
+
+            const camp = (appState.campaigns || []).find(c => c.id === campId);
+            const delivObj = camp?.deliverables?.[delivKey] || {};
+            const sel = document.getElementById('genBriefMeetingSelect');
+            const dateInput = document.getElementById('genBriefDateInput');
+
+            if (delivObj.briefScope === 'adhoc') {
+                genModalState.briefScope = 'adhoc';
+                genModalState.briefMeetingId = delivObj.briefMeetingId || '';
+                if (sel) sel.value = delivObj.briefMeetingId || '';
+                if (dateInput) dateInput.value = delivObj.briefDate || '';
+            } else {
+                genModalState.briefScope = 'campaign';
+            }
+
+            updateGenBriefScopeUI();
+            recalcSubtaskGenPreview();
+        };
+
+        const _prevRecalcSubtaskGenPreview15 = recalcSubtaskGenPreview;
+        recalcSubtaskGenPreview = function() {
+            _prevRecalcSubtaskGenPreview15();
+            if (genModalState.briefScope === 'adhoc') {
+                const summaryEl = document.getElementById('genScheduleSummary');
+                if (summaryEl && !summaryEl.innerHTML.includes('โหมดรับบรีฟนอกรอบ')) {
+                    summaryEl.innerHTML += `<div class="mt-1 text-[11px] text-purple-700 font-semibold">📌 โหมดรับบรีฟนอกรอบเฉพาะรายการ #${genModalState.delivSlot} (ไม่ทับวันบรีฟหลักของแคมเปญ)</div>`;
+                }
+            }
+        };
+
+        const _prevConfirmGenerateSubtasks15 = confirmGenerateSubtasks;
+        confirmGenerateSubtasks = function() {
+            const camp = (appState.campaigns || []).find(c => c.id === genModalState.campId);
+            const isAdhoc = genModalState.briefScope === 'adhoc';
+            const origCampBriefDate = camp?.briefDate;
+            const origCampBriefMtgId = camp?.briefMeetingId;
+            const briefDate = document.getElementById('genBriefDateInput')?.value || '';
+            const briefMtgId = genModalState.briefMeetingId || '';
+
+            _prevConfirmGenerateSubtasks15();
+
+            if (camp) {
+                if (!camp.deliverables) camp.deliverables = {};
+                if (!camp.deliverables[genModalState.delivKey]) {
+                    camp.deliverables[genModalState.delivKey] = { enabled: true, status: 'Pending', dueDate: '', detail: '' };
+                }
+                const delivObj = camp.deliverables[genModalState.delivKey];
+
+                if (isAdhoc) {
+                    // คืนค่าบรีฟหลักของแคมเปญเดิมไม่ให้โดนทับ และบันทึกแยกเฉพาะรายการนี้
+                    if (origCampBriefDate !== undefined) camp.briefDate = origCampBriefDate;
+                    else delete camp.briefDate;
+                    if (origCampBriefMtgId !== undefined) camp.briefMeetingId = origCampBriefMtgId;
+                    else delete camp.briefMeetingId;
+
+                    delivObj.briefScope = 'adhoc';
+                    delivObj.briefDate = briefDate;
+                    delivObj.briefMeetingId = briefMtgId;
+                } else {
+                    delete delivObj.briefScope;
+                    delete delivObj.briefDate;
+                    delete delivObj.briefMeetingId;
+                }
+                commitStateChange();
+            }
+        };
+        // END ADHOC GET REQ UPGRADE 
         window.addEventListener('DOMContentLoaded', () => {
             const savedUrl = getSheetWebAppUrl();
             const urlInput = document.getElementById('sheetWebAppUrlInput');
