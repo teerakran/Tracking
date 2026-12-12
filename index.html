@@ -4014,7 +4014,7 @@ body.ws-hide-products [data-ws-module="product"] {
                 btn.classList.remove('bg-white', 'text-jira-blue', 'shadow-2xs');
                 btn.classList.add('text-jira-subtext', 'hover:text-jira-text');
             });
-            const activeTab = document.getElementById(viewName === 'gantt' ? 'nav-gantt' : `tab-${viewName}`);
+            const activeTab = document.getElementById(`tab-${viewName}`) || document.getElementById(viewName === 'gantt' ? 'nav-gantt' : '');
             if (activeTab) {
                 activeTab.classList.add('bg-white', 'text-jira-blue', 'shadow-2xs');
                 activeTab.classList.remove('text-jira-subtext', 'hover:text-jira-text');
@@ -9288,6 +9288,9 @@ function saveWorkspaceSettings() {
         }
         // END UNIVERSAL WORKSPACE UPGRADE
         window.addEventListener('DOMContentLoaded', () => {
+            if (typeof syncDeliverableCatalogFromWorkspace === 'function') syncDeliverableCatalogFromWorkspace();
+            if (typeof refreshDeliverableModalLabels === 'function') refreshDeliverableModalLabels();
+
             const savedUrl = getSheetWebAppUrl();
             const urlInput = document.getElementById('sheetWebAppUrlInput');
             const autoCb = document.getElementById('autoSyncCheckbox');
@@ -9391,10 +9394,6 @@ function saveWorkspaceSettings() {
           };
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-          syncDeliverableCatalogFromWorkspace();
-          refreshDeliverableModalLabels();
-        });
 
         
           const ThemeManager = (() => {
