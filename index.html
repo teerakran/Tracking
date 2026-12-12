@@ -7418,6 +7418,20 @@ function getCampaignStatusBadgeHTML(status) {
             };
         };
 
+        if (typeof ganttState === 'undefined') {
+            var ganttState = {
+                zoom: 'day',
+                anchorDate: null,
+                showDeliverables: true,
+                showTasks: true,
+                showMeetings: true,
+                showStandalone: true,
+                search: '',
+                campaignStatus: 'all',
+                expandedCampaigns: {}
+            };
+        }
+    
         function ensureGanttRangeInitialized() {
             if (typeof ganttRangeStart === 'undefined' || !ganttRangeStart) {
                 const now = new Date();
