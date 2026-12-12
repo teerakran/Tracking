@@ -668,8 +668,8 @@ body.ws-hide-products [data-ws-module="product"] {
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <span>Calendar</span>
                     </button>
-                    <button id="nav-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
-                    <i data-lucide="gantt-chart" class="w-4 h-4"></i>
+                    <button type="button" onclick="switchView('gantt')" id="m-tab-gantt" class="m-nav-tab flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap">
+                        <i data-lucide="gantt-chart" class="w-3.5 h-3.5"></i>
                     <span>Timeline</span>
                     </button>
                     <button type="button" onclick="switchView('calc')" id="tab-calc" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all">
@@ -1164,7 +1164,7 @@ body.ws-hide-products [data-ws-module="product"] {
             </section>
 
             <!-- ==================== VIEW: GANTT / TIMELINE ==================== -->
-            <section id="view-gantt" class="app-view hidden space-y-4">
+            <section id="view-gantt" class="view-section hidden space-y-4">
                 <!-- Header & Zoom Controls -->
                 <div class="bg-white rounded-xl border border-jira-border p-4 shadow-2xs space-y-3">
                     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -3138,7 +3138,7 @@ body.ws-hide-products [data-ws-module="product"] {
             if (typeof refreshMeetingProductPicker === 'function' && !document.getElementById('meetingModal')?.classList.contains('hidden')) {
                 refreshMeetingProductPicker();
             }
-            if (typeof renderProductTreeEditor === 'function' && !document.getElementById('productTreeModal')?.classList.contains('hidden')) {
+            if (typeof renderProductTreeEditor === 'function' && !document.getElementById('productCatalogModal')?.classList.contains('hidden')) {
                 renderProductTreeEditor();
             }
         }
@@ -5367,10 +5367,12 @@ function getCampaignStatusBadgeHTML(status) {
         }
 
         function scrollCalendarToHour(hour = 8, smooth = true) {
-            const scroller = document.getElementById('calTimelineScroller');
-            if (!scroller) return;
+            const scrollers = getActiveCalendarScrollers();
+            if (!scrollers.length) return;
             const targetTop = Math.max(0, Math.round(hour * CAL_HOUR_HEIGHT - 12));
-            scroller.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });
+            scrollers.forEach(scroller => {
+                scroller.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });
+            });
         }
 
         function parseTimeToMinutes(timeStr) {
