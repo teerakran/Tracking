@@ -67,14 +67,15 @@
           } catch (e) {}
         })();
     </script>
+
+
+    
 <style>
   :root {
-    /* สี CI หลัก (ปรับทับด้วย JS ได้) */
     --accent: #2563eb;
     --accent-hover: #1d4ed8;
     --accent-contrast: #ffffff;
 
-    /* Light Theme (ค่าเริ่มต้น) */
     --bg-app: #f8fafc;
     --bg-surface: #ffffff;
     --bg-surface-subtle: #f1f5f9;
@@ -92,7 +93,6 @@
   :root[data-theme="dark"] {
     --accent-hover: #3b82f6;
 
-    /* Dark Theme */
     --bg-app: #0b1120;
     --bg-surface: #111827;
     --bg-surface-subtle: #1e293b;
@@ -107,7 +107,7 @@
     --scrollbar-thumb-hover: #475569;
   }
 
-  /* ==================== STABLE LAYOUT (DESKTOP 100% + MOBILE) ==================== */
+  /* ==================== STABLE LAYOUT ==================== */
   html {
     font-size: 15px;
     -webkit-text-size-adjust: 100%;
@@ -115,7 +115,7 @@
 
   body {
     margin: 0;
-    background: var(--bg-app);
+    background-color: var(--bg-app);
     color: var(--text-primary);
     overflow-x: clip;
   }
@@ -126,58 +126,114 @@
     min-width: 0;
   }
 
-  .card,
-  .panel,
-  .modal-box {
-    background: var(--bg-surface);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    box-shadow: var(--shadow-card);
-  }
-
-  .btn-primary {
-    background: var(--accent);
-    color: var(--accent-contrast);
-    border: 1px solid transparent;
-  }
-
-  .btn-primary:hover {
-    background: var(--accent-hover);
-  }
-
-  /* แถบนำทาง + ตัวกรองด้านบน (ขึ้นบรรทัดใหม่ได้ตามที่เลือกไว้) */
+  /* บีบระยะปุ่มแท็บด้านบนให้กระชับขึ้น เพื่อไม่ให้คำว่า Timeline ตกขอบ */
   .top-nav-row,
-  .filter-bar {
+  .filter-bar,
+  .ws-scroll-x {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     max-width: 100%;
-    overflow-x: visible;
   }
 
   .top-nav-row button,
   .top-nav-row a,
-  .filter-bar button {
+  .filter-bar button,
+  .ws-scroll-x button,
+  .ws-scroll-x a {
     flex-shrink: 0;
     white-space: nowrap;
-    padding: 6px 10px;
+    padding: 5px 9px;
+    font-size: 12.5px;
+    gap: 5px;
+  }
+
+  /* ตัวเลือกธีม Light / Dark / System ในเมนู Settings */
+  select[data-theme-picker] {
+    display: block;
+    width: calc(100% - 24px);
+    margin: 6px 12px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background-color: var(--bg-surface-subtle);
+    color: var(--text-primary);
     font-size: 13px;
-    gap: 6px;
+    font-weight: 500;
+    cursor: pointer;
+    outline: none;
   }
 
-  /* ใช้คลาสนี้เฉพาะแถบที่ต้องการบังคับเลื่อนแนวนอนจริงๆ */
-  .ws-scroll-x {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .ws-scroll-x::-webkit-scrollbar {
-    display: none;
+  select[data-theme-picker]:hover,
+  select[data-theme-picker]:focus {
+    border-color: var(--accent);
   }
 
-  /* Scrollbar */
+  /* ==================== DARK MODE THEME ADAPTATION ==================== */
+  :root[data-theme="dark"] body {
+    background-color: #0b1120;
+    color: #f1f5f9;
+  }
+
+  /* พื้นผิวหลักและกล่องการ์ด/โมดอล */
+  :root[data-theme="dark"] header,
+  :root[data-theme="dark"] nav,
+  :root[data-theme="dark"] .bg-white {
+    background-color: #111827 !important;
+    color: #f1f5f9 !important;
+    border-color: #1f2937 !important;
+  }
+
+  :root[data-theme="dark"] .bg-slate-50,
+  :root[data-theme="dark"] .bg-gray-50,
+  :root[data-theme="dark"] .bg-slate-100,
+  :root[data-theme="dark"] .bg-gray-100 {
+    background-color: #1e293b !important;
+    color: #e2e8f0 !important;
+    border-color: #334155 !important;
+  }
+
+  /* Input และ Select ให้พื้นเข้ม ตัวหนังสือสว่างอ่านชัด */
+  :root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+  :root[data-theme="dark"] select,
+  :root[data-theme="dark"] textarea {
+    background-color: #0f172a !important;
+    color: #f8fafc !important;
+    border-color: #334155 !important;
+  }
+
+  /* ตัวหนังสือหลักใน Dark Mode */
+  :root[data-theme="dark"] .text-slate-900,
+  :root[data-theme="dark"] .text-slate-800,
+  :root[data-theme="dark"] .text-gray-900,
+  :root[data-theme="dark"] .text-gray-800 {
+    color: #f8fafc !important;
+  }
+
+  :root[data-theme="dark"] .text-slate-700,
+  :root[data-theme="dark"] .text-slate-600,
+  :root[data-theme="dark"] .text-gray-700,
+  :root[data-theme="dark"] .text-gray-600 {
+    color: #cbd5e1 !important;
+  }
+
+  :root[data-theme="dark"] .text-slate-500,
+  :root[data-theme="dark"] .text-slate-400,
+  :root[data-theme="dark"] .text-gray-500,
+  :root[data-theme="dark"] .text-gray-400 {
+    color: #94a3b8 !important;
+  }
+
+  /* เส้นขอบใน Dark Mode */
+  :root[data-theme="dark"] .border-slate-200,
+  :root[data-theme="dark"] .border-slate-100,
+  :root[data-theme="dark"] .border-gray-200,
+  :root[data-theme="dark"] .border-gray-100 {
+    border-color: #1e293b !important;
+  }
+
+  /* ==================== SCROLLBAR & WIDGETS ==================== */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -193,7 +249,6 @@
     background: var(--scrollbar-thumb-hover);
   }
 
-  /* Drag & Kanban */
   .dragging {
     opacity: 0.55;
     transform: rotate(1deg);
@@ -206,7 +261,6 @@
     min-height: calc(100vh - 280px);
   }
 
-  /* Calendar Fixed Column Ratio & 24-Hour Timeline */
   .cal-grid-month {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -242,7 +296,6 @@
     box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
   }
 
-  /* Gantt / Timeline Chart */
   .gantt-scroller {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
@@ -298,48 +351,13 @@
     }
   }
 
-  /* โหมดซ่อน Product เมื่อเปลี่ยนเป็น Workspace ทั่วไป */
   body.ws-hide-products [data-ws-module="product"] {
     display: none !important;
   }
-
-  /* ==================== DARK MODE OVERRIDES FOR TAILWIND / LEGACY CLASSES ==================== */
-  :root[data-theme="dark"],
-  :root[data-theme="dark"] body {
-    background-color: var(--bg-app) !important;
-    color: var(--text-primary) !important;
-  }
-
-  :root[data-theme="dark"] .bg-white,
-  :root[data-theme="dark"] .bg-slate-50,
-  :root[data-theme="dark"] .bg-gray-50,
-  :root[data-theme="dark"] .card,
-  :root[data-theme="dark"] .panel,
-  :root[data-theme="dark"] .modal-box {
-    background-color: var(--bg-surface) !important;
-    color: var(--text-primary) !important;
-    border-color: var(--border-subtle) !important;
-  }
-
-  :root[data-theme="dark"] .bg-slate-100,
-  :root[data-theme="dark"] .bg-gray-100 {
-    background-color: var(--bg-surface-subtle) !important;
-    color: var(--text-secondary) !important;
-  }
-
-  :root[data-theme="dark"] .text-slate-900,
-  :root[data-theme="dark"] .text-gray-900,
-  :root[data-theme="dark"] .text-black {
-    color: var(--text-primary) !important;
-  }
-
-  :root[data-theme="dark"] .text-slate-600,
-  :root[data-theme="dark"] .text-slate-500,
-  :root[data-theme="dark"] .text-gray-600,
-  :root[data-theme="dark"] .text-gray-500 {
-    color: var(--text-muted) !important;
-  }
 </style>
+
+
+    
 </head>
 <body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
 
