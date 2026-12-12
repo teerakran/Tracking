@@ -7236,6 +7236,20 @@ function getCampaignStatusBadgeHTML(status) {
             };
 
             const dailyLoad = {};
+            function diffDaysYMD(startYMD, endYMD) {
+                const parseUTC = (val) => {
+                    const raw = String(val || '').trim();
+                    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                    if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                    const dt = new Date(raw);
+                    if (Number.isNaN(dt.getTime())) return NaN;
+                    return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+                };
+                const a = parseUTC(startYMD);
+                const b = parseUTC(endYMD);
+                if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+                return Math.round((b - a) / 86400000);
+            }
             const addLoadRange = (sYMD, eYMD) => {
                 if (!sYMD && !eYMD) return;
                 const s = sYMD || eYMD;
