@@ -67,46 +67,58 @@
           } catch (e) {}
         })();
     </script>
-    <script>
-      document.querySelectorAll('.ws-scroll-x').forEach((el) => {
-        let isDown = false;
-        let isDragging = false;
-        let startX = 0;
-        let scrollLeft = 0;
-    
-        el.addEventListener('mousedown', (e) => {
-          if (e.button !== 0) return;
-          isDown = true;
-          isDragging = false;
-          startX = e.pageX - el.offsetLeft;
-          scrollLeft = el.scrollLeft;
-        });
-    
-        window.addEventListener('mouseup', () => {
-          isDown = false;
-          setTimeout(() => { isDragging = false; }, 0);
-        });
-    
-        el.addEventListener('mousemove', (e) => {
-          if (!isDown) return;
-          const x = e.pageX - el.offsetLeft;
-          const walk = x - startX;
-          if (Math.abs(walk) > 5) {
-            isDragging = true;
-            e.preventDefault();
-            el.scrollLeft = scrollLeft - walk * 1.2;
-          }
-        });
-    
-        // กันไม่ให้เผลอคลิกเปลี่ยนแท็บตอนกำลังลากแถบ
-        el.addEventListener('click', (e) => {
-          if (isDragging) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-        }, true);
-      });
-    </script>
+   <script>
+  document.querySelectorAll('.ws-scroll-x').forEach((el) => {
+    let active = false;
+    let moved = false;
+    let startX = 0;
+    let startScrollLeft = 0;
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      active = true;
+      moved = false;
+      startX = e.clientX;
+      startScrollLeft = el.scrollLeft;
+      el.setPointerCapture?.(e.pointerId);
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      const dx = e.clientX - startX;
+      if (Math.abs(dx) > 4) {
+        moved = true;
+        el.scrollLeft = startScrollLeft - dx;
+      }
+    });
+
+    const endDrag = (e) => {
+      if (!active) return;
+      active = false;
+      el.releasePointerCapture?.(e.pointerId);
+      setTimeout(() => { moved = false; }, 0);
+    };
+
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
+
+    // กันไม่ให้คลิกเปลี่ยนแท็บตอนกำลังลาก
+    el.addEventListener('click', (e) => {
+      if (moved) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    // แถม: หมุนล้อเมาส์ขึ้น-ลงบนแถบนี้ แล้วให้เลื่อนซ้าย-ขวาให้อัตโนมัติ
+    el.addEventListener('wheel', (e) => {
+      if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        el.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+  });
+</script>
 
 
     
