@@ -3522,6 +3522,28 @@ function getCampaignStatusBadgeHTML(status) {
             showToast(`สร้างการ์ด ${newId} ใน Kanban Board แล้ว`);
         }
 
+        function preservePickerSearchFocus(containerId, renderFn) {
+            const container = document.getElementById(containerId);
+            const activeEl = document.activeElement;
+            const wasSearchInput = Boolean(container && activeEl && container.contains(activeEl) && activeEl.tagName === 'INPUT');
+            const selStart = wasSearchInput ? activeEl.selectionStart : null;
+            const selEnd = wasSearchInput ? activeEl.selectionEnd : null;
+
+            renderFn();
+
+            if (wasSearchInput && container) {
+                const searchInput = container.querySelector('input[placeholder*="ค้นหา"]')
+                    || container.querySelector('input[type="search"], input[type="text"]');
+                if (searchInput) {
+                    searchInput.focus({ preventScroll: true });
+                    const len = searchInput.value.length;
+                    const start = typeof selStart === 'number' ? Math.min(selStart, len) : len;
+                    const end = typeof selEnd === 'number' ? Math.min(selEnd, len) : start;
+                    try { searchInput.setSelectionRange(start, end); } catch (e) {}
+                }
+            }
+        }
+
         function refreshCampaignProductPicker() {
             renderCascadingProductPicker({
                 containerId: 'campCascadingProductPicker',
@@ -3533,7 +3555,7 @@ function getCampaignStatusBadgeHTML(status) {
                 },
                 onSearchChange: q => {
                     tempCampaignProductSearch = q;
-                    refreshCampaignProductPicker();
+                    preservePickerSearchFocus('campCascadingProductPicker', refreshCampaignProductPicker);
                 },
                 allowQuickAdd: true
             });
@@ -4020,7 +4042,7 @@ function getCampaignStatusBadgeHTML(status) {
                 },
                 onSearchChange: q => {
                     tempMeetingProductSearch = q;
-                    refreshMeetingProductPicker();
+                    preservePickerSearchFocus('mtgCascadingProductPicker', refreshMeetingProductPicker);
                 },
                 allowQuickAdd: true
             });
