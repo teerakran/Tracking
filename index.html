@@ -4367,12 +4367,33 @@ body.ws-hide-products [data-ws-module="product"] {
                                                         ` : ''}
                                                     </div>
 
-                                                    <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between text-[10px]">
-                                                        <span class="font-semibold text-jira-muted">${item.dueDate ? `กำหนดส่ง: ${item.dueDate}` : 'ยังไม่ระบุวันส่ง'}</span>
-                                                        ${item.linkedIssueId
-                                                            ? `<button type="button" onclick="openIssueModal('${item.linkedIssueId}')" class="font-bold text-jira-blue hover:underline">${escapeHTML(item.linkedIssueId)}</button>`
-                                                            : `<button type="button" onclick="sendDeliverableToKanban('${camp.id}', '${slotDef.key}')" class="font-semibold text-indigo-600 hover:underline">+ ส่งเข้า Kanban</button>`
-                                                        }
+                                                    ${(() => {
+                                                        const linkedSubs = (appState.issues || []).filter(i => i.campaignId === camp.id && i.deliverableKey === slotDef.key);
+                                                        if (!linkedSubs.length) return '';
+                                                        return `
+                                                            <div class="pt-1.5 border-t border-slate-100 space-y-1">
+                                                                <div class="text-[10px] font-bold text-jira-subtext">Sub-tasks (${linkedSubs.filter(s => s.status === 'Done').length}/${linkedSubs.length})</div>
+                                                                <div class="space-y-1 max-h-28 overflow-y-auto pr-0.5">
+                                                                    ${linkedSubs.map(sub => `
+                                                                        <div onclick="openIssueModal('${escapeHTML(sub.id)}')" class="flex items-center justify-between gap-1.5 px-2 py-1 rounded bg-slate-50 hover:bg-blue-50/70 border border-slate-200/80 text-[10px] cursor-pointer">
+                                                                            <span class="truncate font-medium ${sub.status === 'Done' ? 'line-through text-jira-muted' : 'text-jira-text'}">${escapeHTML(sub.id)}: ${escapeHTML(sub.summary || 'Untitled')}</span>
+                                                                            <span class="shrink-0 font-bold px-1.5 py-0.5 rounded ${sub.status === 'Done' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${escapeHTML(sub.status || 'To Do')}</span>
+                                                                        </div>
+                                                                    `).join('')}
+                                                                </div>
+                                                            </div>
+                                                        `;
+                                                    })()}
+                                                    <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1.5 text-[10px]">
+                                                        <span class="font-semibold text-jira-muted truncate">${item.dueDate ? `กำหนดส่ง: ${item.dueDate}` : 'ยังไม่ระบุวันส่ง'}</span>
+                                                        <div class="flex items-center gap-2 shrink-0">
+                                                            <button type="button" onclick="openSubtaskGenModal('${camp.id}', '${slotDef.key}')" class="font-semibold text-amber-700 hover:underline">⚡ Gen</button>
+                                                            <button type="button" onclick="openNewSubtaskModal('${camp.id}', '${slotDef.key}')" class="font-bold text-emerald-700 hover:underline">+ Sub-task</button>
+                                                            ${item.linkedIssueId
+                                                                ? `<button type="button" onclick="openIssueModal('${item.linkedIssueId}')" class="font-bold text-jira-blue hover:underline">${escapeHTML(item.linkedIssueId)}</button>`
+                                                                : `<button type="button" onclick="sendDeliverableToKanban('${camp.id}', '${slotDef.key}')" class="font-semibold text-indigo-600 hover:underline">+ Kanban</button>`
+                                                            }
+                                                        </div>
                                                     </div>
                                                 </div>
                                             `;
@@ -4787,15 +4808,61 @@ function getCampaignStatusBadgeHTML(status) {
             showToast(`ลบ ${editId} แล้ว`);
         }
 
+        let __catalogModalDraft = null;
+
+        function renderDeliverableCatalogDraftRows() {
+            const container = document.getElementById('deliverableCatalogFields');
+            if (!container || !Array.isArray(__catalogModalDraft)) return;
+            container.innerHTML = __catalogModalDraft.map((item, idx) => `
+                <div class="flex items-center gap-1.5">
+                    <span class="w-8 text-center text-xs font-bold bg-slate-100 text-jira-subtext py-1.5 rounded-lg shrink-0">#${idx + 1}</span>
+                    <input type="text" data-slot="${idx + 1}" value="${escapeHTML(item.label)}" required
+                        oninput="if (__catalogModalDraft && __catalogModalDraft[${idx}]) __catalogModalDraft[${idx}].label = this.value"
+                        class="catalog-deliv-input flex-1 min-w-0 text-xs sm:text-sm border border-jira-border rounded-lg px-2.5 py-1.5">
+                    <button type="button" onclick="removeDeliverableCatalogSlot(${idx})"
+                        class="px-2 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg shrink-0"
+                        title="ลบ Slot">✕</button>
+                </div>
+            `).join('') + `
+                <div class="sm:col-span-2 pt-1">
+                    <button type="button" onclick="addDeliverableCatalogSlot()"
+                        class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-jira-text rounded-lg border border-jira-border">
+                        + เพิ่ม Slot รายการ
+                    </button>
+                </div>
+            `;
+        }
+
+        function addDeliverableCatalogSlot() {
+            if (!Array.isArray(__catalogModalDraft)) __catalogModalDraft = [];
+            const nextNum = __catalogModalDraft.length + 1;
+            __catalogModalDraft.push({
+                slot: nextNum,
+                key: `slot_${Date.now().toString(36)}_${nextNum}`,
+                label: `รายการใหม่ #${nextNum}`
+            });
+            renderDeliverableCatalogDraftRows();
+        }
+
+        function removeDeliverableCatalogSlot(idx) {
+            if (!Array.isArray(__catalogModalDraft)) return;
+            if (__catalogModalDraft.length <= 1) {
+                if (typeof showToast === 'function') showToast('ต้องมีอย่างน้อย 1 Slot', 'warning');
+                return;
+            }
+            __catalogModalDraft.splice(idx, 1);
+            __catalogModalDraft = __catalogModalDraft.map((item, i) => ({ ...item, slot: i + 1 }));
+            renderDeliverableCatalogDraftRows();
+        }
+
         function openDeliverableCatalogModal() {
             const delivCat = getDeliverableCatalog();
-            document.getElementById('deliverableCatalogFields').innerHTML = delivCat.map(item => `
-                <div class="flex items-center gap-2">
-                    <span class="w-8 text-center text-xs font-bold bg-slate-100 text-jira-subtext py-1.5 rounded-lg shrink-0">#${item.slot}</span>
-                    <input type="text" data-slot="${item.slot}" value="${escapeHTML(item.label)}" required
-                        class="catalog-deliv-input flex-1 text-xs sm:text-sm border border-jira-border rounded-lg px-2.5 py-1.5">
-                </div>
-            `).join('');
+            __catalogModalDraft = delivCat.map((item, idx) => ({
+                slot: idx + 1,
+                key: item.key || `slot_${idx + 1}`,
+                label: item.label || `รายการ ${idx + 1}`
+            }));
+            renderDeliverableCatalogDraftRows();
 
             const stratCat = getStrategyCatalog();
             document.getElementById('strategyCatalogFields').innerHTML = stratCat.map(item => `
@@ -4817,14 +4884,19 @@ function getCampaignStatusBadgeHTML(status) {
         function saveDeliverableCatalog(e) {
             if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
-            const updatedDeliv = getDeliverableCatalog().map(item => ({ ...item }));
-            document.querySelectorAll('.catalog-deliv-input').forEach(inp => {
-                const slot = Number(inp.dataset.slot);
-                const target = updatedDeliv.find(c => Number(c.slot) === slot);
-                if (target && inp.value.trim()) {
-                    target.label = inp.value.trim();
-                }
-            });
+            const inputs = Array.from(document.querySelectorAll('.catalog-deliv-input'));
+            const baseList = Array.isArray(__catalogModalDraft) && __catalogModalDraft.length
+                ? __catalogModalDraft
+                : getDeliverableCatalog();
+            const updatedDeliv = baseList.map((item, idx) => {
+                const inp = inputs[idx];
+                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : (item.label || `รายการ ${idx + 1}`);
+                return {
+                    slot: idx + 1,
+                    key: item.key || `slot_${idx + 1}`,
+                    label: nextLabel
+                };
+            }).filter(item => item.label);
             appState.deliverableCatalog = updatedDeliv;
 
             if (appState.workspaceSettings && Array.isArray(appState.workspaceSettings.catalog)) {
