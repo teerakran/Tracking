@@ -2833,7 +2833,9 @@ body.ws-hide-products [data-ws-module="product"] {
         }
 
         function getDeliverableCatalog() {
-            const raw = Array.isArray(appState.deliverableCatalog) ? appState.deliverableCatalog : DEFAULT_DELIVERABLE_CATALOG;
+            const raw = (typeof appState !== 'undefined' && appState && Array.isArray(appState.deliverableCatalog))
+                ? appState.deliverableCatalog
+                : DEFAULT_DELIVERABLE_CATALOG;
             return DEFAULT_DELIVERABLE_CATALOG.map(base => {
                 const found = raw.find(r => r && (r.slot === base.slot || r.key === base.key));
                 return {
