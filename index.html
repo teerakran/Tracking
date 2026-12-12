@@ -7491,6 +7491,23 @@ function getCampaignStatusBadgeHTML(status) {
             document.getElementById('gantt-kpi-peak').textContent = kpis.peakDateYMD ? `${kpis.peakDateYMD.slice(5)} (${kpis.peakCount} งาน)` : '-';
             document.getElementById('gantt-kpi-peak-sub').textContent = kpis.peakDateYMD ? 'คลิกเพื่อเลื่อนไปดูวันนั้น' : 'ยังไม่มีงานซ้อนทับ';
 
+
+            function diffDaysYMD(startYMD, endYMD) {
+                const parseUTC = (val) => {
+                    const raw = String(val || '').trim();
+                    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                    if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+                    const dt = new Date(raw);
+                    if (Number.isNaN(dt.getTime())) return NaN;
+                    return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
+                };
+                const a = parseUTC(startYMD);
+                const b = parseUTC(endYMD);
+                if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+                return Math.round((b - a) / 86400000);
+            }
+            window.diffDaysYMD = diffDaysYMD;
+    
             const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
             const dayW = getGanttDayWidth();
             const leftW = window.innerWidth < 1400 ? 250 : 290;
