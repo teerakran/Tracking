@@ -9183,14 +9183,30 @@ function saveWorkspaceSettings() {
         });
         // วางโค้ดซิงก์ Preset และอัปเดตหัวข้อต่อตรงนี้ได้เลยครับ
         function syncDeliverableCatalogFromWorkspace() {
+          const fromState = Array.isArray(appState.deliverableCatalog) && appState.deliverableCatalog.length
+            ? appState.deliverableCatalog
+            : null;
           const ws = typeof getWorkspaceSettings === 'function' ? getWorkspaceSettings() : null;
-          if (!ws || !Array.isArray(ws.catalog) || !ws.catalog.length) return;
+          const fromWs = ws && Array.isArray(ws.catalog) && ws.catalog.length ? ws.catalog : null;
 
-          appState.deliverableCatalog = ws.catalog.map((item, idx) => ({
+          const baseList = fromState || fromWs;
+          if (!baseList) return;
+
+          const normalized = baseList.map((item, idx) => ({
             slot: idx + 1,
             key: item.key || `slot_${idx + 1}`,
-            label: item.label || `รายการ ${idx + 1}`
+            label: (item.label && String(item.label).trim()) || `รายการ ${idx + 1}`
           }));
+
+          appState.deliverableCatalog = normalized.map(d => ({ ...d }));
+          if (ws) {
+            ws.catalog = normalized.map(d => ({ ...d }));
+            try {
+              if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
+                localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(ws));
+              }
+            } catch (_) {}
+          }
         }
 
         function refreshDeliverableModalLabels() {
@@ -9207,6 +9223,28 @@ function saveWorkspaceSettings() {
           if (sectionH4) {
             sectionH4.textContent = `รายการ ${delivLabel} (1–${count})`;
           }
+        }
+
+        const _origSaveDeliverableCatalog = typeof saveDeliverableCatalog === 'function' ? saveDeliverableCatalog : null;
+        if (_origSaveDeliverableCatalog) {
+          saveDeliverableCatalog = function(e) {
+            _origSaveDeliverableCatalog(e);
+            const ws = typeof getWorkspaceSettings === 'function' ? getWorkspaceSettings() : null;
+            if (ws && Array.isArray(appState.deliverableCatalog)) {
+              ws.catalog = appState.deliverableCatalog.map((d, idx) => ({
+                slot: idx + 1,
+                key: d.key,
+                label: d.label
+              }));
+              try {
+                if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
+                  localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(ws));
+                }
+              } catch (_) {}
+              if (typeof commitStateChange === 'function') commitStateChange();
+            }
+            refreshDeliverableModalLabels();
+          };
         }
 
         const _origSaveWorkspaceSettings = typeof saveWorkspaceSettings === 'function' ? saveWorkspaceSettings : null;
