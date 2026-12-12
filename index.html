@@ -2023,108 +2023,108 @@
     </div>
     <!-- ==================== MODAL: UNIVERSAL WORKSPACE SETTINGS ==================== -->
     <div id="workspaceSettingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-2 sm:p-4">
-        <div class="bg-white rounded-2xl shadow-2xl border border-jira-border w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden">
-            <div class="px-4 sm:px-5 py-3.5 border-b border-jira-border bg-slate-50 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <h3 class="font-bold text-sm sm:text-base text-jira-text truncate">⚙️ ตั้งค่า Workspace (ปรับใช้ได้ทุกสายงาน)</h3>
-                    <p class="text-[11px] text-jira-subtext">เปลี่ยนคำเรียก เปิด/ปิดโมดูล และจัดการหมวดงานย่อย (เดิม 1–11) โดยไม่เสียฟีเจอร์เดิม</p>
-                </div>
-                <button type="button" onclick="closeWorkspaceSettingsModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-jira-subtext flex items-center justify-center text-lg shrink-0">×</button>
+    <div class="bg-white rounded-2xl shadow-2xl border border-jira-border w-full max-w-2xl max-h-[92dvh] flex flex-col overflow-hidden">
+        <div class="shrink-0 px-4 sm:px-5 py-3.5 border-b border-jira-border bg-slate-50 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <h3 class="font-bold text-sm sm:text-base text-jira-text truncate">⚙️ ตั้งค่า Workspace (ปรับใช้ได้ทุกสายงาน)</h3>
+                <p class="text-[11px] text-jira-subtext">เปลี่ยนคำเรียก เปิด/ปิดโมดูล และจัดการหมวดงานย่อย (เดิม 1–11) โดยไม่เสียฟีเจอร์เดิม</p>
             </div>
+            <button type="button" onclick="closeWorkspaceSettingsModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-jira-subtext flex items-center justify-center text-lg shrink-0">×</button>
+        </div>
 
-            <!-- Tabs -->
-            <div class="px-4 sm:px-5 pt-2.5 border-b border-jira-border bg-white flex gap-1.5 ws-scroll-x">
-                <button type="button" id="wsTabBtn-general" onclick="switchWorkspaceTab('general')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-jira-blue text-jira-blue whitespace-nowrap">1. คำเรียก & โมดูล</button>
-                <button type="button" id="wsTabBtn-catalog" onclick="switchWorkspaceTab('catalog')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-transparent text-jira-subtext hover:text-jira-text whitespace-nowrap">2. หมวดงานย่อย (Workstreams)</button>
-                <button type="button" id="wsTabBtn-share" onclick="switchWorkspaceTab('share')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-transparent text-jira-subtext hover:text-jira-text whitespace-nowrap">3. เวลาทำงาน & แจกเพื่อน</button>
-            </div>
+        <!-- Tabs -->
+        <div class="shrink-0 px-4 sm:px-5 pt-2.5 border-b border-jira-border bg-white flex gap-1.5 ws-scroll-x">
+            <button type="button" id="wsTabBtn-general" onclick="switchWorkspaceTab('general')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-jira-blue text-jira-blue whitespace-nowrap">1. คำเรียก & โมดูล</button>
+            <button type="button" id="wsTabBtn-catalog" onclick="switchWorkspaceTab('catalog')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-transparent text-jira-subtext hover:text-jira-text whitespace-nowrap">2. หมวดงานย่อย (Workstreams)</button>
+            <button type="button" id="wsTabBtn-share" onclick="switchWorkspaceTab('share')" class="ws-tab-btn px-3 py-2 text-xs font-bold border-b-2 border-transparent text-jira-subtext hover:text-jira-text whitespace-nowrap">3. เวลาทำงาน & แจกเพื่อน</button>
+        </div>
 
-            <div class="p-4 sm:p-5 overflow-y-auto space-y-4">
-                <!-- TAB 1: Labels & Modules -->
-                <div id="wsTabPanel-general" class="space-y-4">
-                    <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2">
-                        <div class="text-xs font-bold text-indigo-950">🎯 โหลดชุดตั้งค่าตามสายงาน (Preset ด่วน)</div>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="applyWorkspacePreset('marketing')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">📣 Marketing (ชุดเดิมของคุณ)</button>
-                            <button type="button" onclick="applyWorkspacePreset('general')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">📋 General Project (กลาง)</button>
-                            <button type="button" onclick="applyWorkspacePreset('agency')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">🎨 Agency / Freelance</button>
-                            <button type="button" onclick="applyWorkspacePreset('tech')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">💻 Tech / Product</button>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกงานหลัก (เดิม: Campaign)</label>
-                            <input type="text" id="wsLabelCampaign" placeholder="เช่น Campaign / Project / Client" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกหมวดย่อย (เดิม: Deliverable)</label>
-                            <input type="text" id="wsLabelDeliverable" placeholder="เช่น รายการ 1–11 / Workstream / Phase" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกกลุ่มสินค้า/แท็ก (เดิม: Product)</label>
-                            <input type="text" id="wsLabelProduct" placeholder="เช่น Product / Brand / ทีม" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกนัดรับบรีฟ (เดิม: Get Requirement)</label>
-                            <input type="text" id="wsLabelBrief" placeholder="เช่น Meeting Get Requirement / Kickoff" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
-                        </div>
-                    </div>
-
-                    <div class="border border-jira-border rounded-xl p-3.5 space-y-2.5 bg-slate-50/70">
-                        <div class="text-xs font-bold text-jira-text">เปิด/ปิดโมดูลเสริม</div>
-                        <label class="flex items-start gap-2.5 cursor-pointer">
-                            <input type="checkbox" id="wsEnableProducts" class="mt-0.5 w-4 h-4 rounded text-jira-blue">
-                            <div>
-                                <div class="text-xs font-bold text-jira-text">เปิดใช้งานโมดูล Product / แท็กสินค้า</div>
-                                <div class="text-[11px] text-jira-muted">ถ้าปิด ช่องเลือก Product จะถูกซ่อนออกจากฟอร์มและตัวกรอง ทำให้หน้าจอกลางและคลีนขึ้น</div>
-                            </div>
-                        </label>
+        <div class="flex-1 min-h-0 p-4 sm:p-5 overflow-y-auto space-y-4">
+            <!-- TAB 1: Labels & Modules -->
+            <div id="wsTabPanel-general" class="space-y-4">
+                <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2">
+                    <div class="text-xs font-bold text-indigo-950">🎯 โหลดชุดตั้งค่าตามสายงาน (Preset ด่วน)</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="applyWorkspacePreset('marketing')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">📣 Marketing (ชุดเดิมของคุณ)</button>
+                        <button type="button" onclick="applyWorkspacePreset('general')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">📋 General Project (กลาง)</button>
+                        <button type="button" onclick="applyWorkspacePreset('agency')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">🎨 Agency / Freelance</button>
+                        <button type="button" onclick="applyWorkspacePreset('tech')" class="text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 px-2.5 py-1.5 rounded-lg">💻 Tech / Product</button>
                     </div>
                 </div>
 
-                <!-- TAB 2: Dynamic Deliverable Catalog (Replacing fixed 1-11) -->
-                <div id="wsTabPanel-catalog" class="hidden space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="text-xs text-jira-subtext">เพิ่ม ลบ หรือแก้ชื่อหมวดงานย่อยได้อิสระ (ข้อมูลเก่าที่ผูกไว้จะไม่หาย)</div>
-                        <button type="button" onclick="addWorkspaceCatalogRow()" class="text-xs font-semibold bg-jira-blue hover:bg-jira-blueHover text-white px-3 py-1.5 rounded-lg">+ เพิ่มหมวดงาน</button>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกงานหลัก (เดิม: Campaign)</label>
+                        <input type="text" id="wsLabelCampaign" placeholder="เช่น Campaign / Project / Client" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
                     </div>
-                    <div id="wsCatalogRowsContainer" class="space-y-2"></div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกหมวดย่อย (เดิม: Deliverable)</label>
+                        <input type="text" id="wsLabelDeliverable" placeholder="เช่น รายการ 1–11 / Workstream / Phase" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกกลุ่มสินค้า/แท็ก (เดิม: Product)</label>
+                        <input type="text" id="wsLabelProduct" placeholder="เช่น Product / Brand / ทีม" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-jira-subtext mb-1">ชื่อเรียกนัดรับบรีฟ (เดิม: Get Requirement)</label>
+                        <input type="text" id="wsLabelBrief" placeholder="เช่น Meeting Get Requirement / Kickoff" class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white">
+                    </div>
                 </div>
 
-                <!-- TAB 3: Work Hours & Clean Sharing -->
-                <div id="wsTabPanel-share" class="hidden space-y-4">
-                    <div class="bg-slate-50 border border-jira-border rounded-xl p-3.5 space-y-2">
-                        <label class="block text-xs font-bold text-jira-text">ชั่วโมงทำงานมาตรฐานต่อวัน (ใช้คำนวณตารางเวลา & หัก Meeting)</label>
-                        <div class="flex items-center gap-2">
-                            <input type="number" id="wsWorkHoursPerDay" min="1" max="16" step="0.5" value="8" class="w-24 text-sm text-center font-bold border border-jira-border rounded-lg px-2 py-1.5 bg-white">
-                            <span class="text-xs text-jira-subtext">ชม. / วัน (ค่ามาตรฐาน: 8 ชม.)</span>
+                <div class="border border-jira-border rounded-xl p-3.5 space-y-2.5 bg-slate-50/70">
+                    <div class="text-xs font-bold text-jira-text">เปิด/ปิดโมดูลเสริม</div>
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" id="wsEnableProducts" class="mt-0.5 w-4 h-4 rounded text-jira-blue">
+                        <div>
+                            <div class="text-xs font-bold text-jira-text">เปิดใช้งานโมดูล Product / แท็กสินค้า</div>
+                            <div class="text-[11px] text-jira-muted">ถ้าปิด ช่องเลือก Product จะถูกซ่อนออกจากฟอร์มและตัวกรอง ทำให้หน้าจอกลางและคลีนขึ้น</div>
                         </div>
-                    </div>
-
-                    <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
-                        <div class="text-xs font-bold text-emerald-950">🎁 ส่งแอปให้เพื่อนใช้แบบสะอาด (ไม่ติดข้อมูลงานของคุณ)</div>
-                        <p class="text-[11px] text-emerald-900 leading-relaxed">
-                            กดปุ่มด้านล่างเพื่อดาวน์โหลดไฟล์ <b>Starter JSON</b> (เฉพาะโครงกลาง + ล้างแคมเปญ งาน ประชุม และรายการสินค้าของคุณออกทั้งหมด) หรือส่งไฟล์ <code>index.html</code> เปล่าให้เพื่อนแล้วค่อย Import ไฟล์นี้เพื่อเริ่มต้นทันที
-                        </p>
-                        <div class="flex flex-wrap gap-2 pt-1">
-                            <button type="button" onclick="exportCleanStarterJSON()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg">⬇️ ดาวน์โหลด Clean Starter JSON</button>
-                            <button type="button" onclick="checkHtmlCleanlinessForSharing()" class="text-xs font-semibold bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-2 rounded-lg">🔍 เช็กว่ามีลิงก์ Sheet ค้างอยู่ไหม</button>
-                        </div>
-                        <div id="wsShareCheckResult" class="hidden text-[11px] rounded-lg p-2.5 bg-white border border-emerald-200 text-jira-text"></div>
-                    </div>
+                    </label>
                 </div>
             </div>
 
-            <div class="px-4 sm:px-5 py-3 border-t border-jira-border bg-slate-50 flex items-center justify-between gap-2">
-                <button type="button" onclick="resetWorkspaceSettingsToDefault()" class="text-xs font-semibold text-jira-subtext hover:text-rose-600">คืนค่าเริ่มต้น</button>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="closeWorkspaceSettingsModal()" class="text-xs font-semibold px-3.5 py-2 rounded-lg border border-jira-border bg-white hover:bg-slate-100">ยกเลิก</button>
-                    <button type="button" onclick="saveWorkspaceSettings()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-jira-blue hover:bg-jira-blueHover text-white">บันทึกการตั้งค่า</button>
+            <!-- TAB 2: Dynamic Deliverable Catalog (Replacing fixed 1-11) -->
+            <div id="wsTabPanel-catalog" class="hidden space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs text-jira-subtext">เพิ่ม ลบ หรือแก้ชื่อหมวดงานย่อยได้อิสระ (ข้อมูลเก่าที่ผูกไว้จะไม่หาย)</div>
+                    <button type="button" onclick="addWorkspaceCatalogRow()" class="text-xs font-semibold bg-jira-blue hover:bg-jira-blueHover text-white px-3 py-1.5 rounded-lg">+ เพิ่มหมวดงาน</button>
+                </div>
+                <div id="wsCatalogRowsContainer" class="space-y-2"></div>
+            </div>
+
+            <!-- TAB 3: Work Hours & Clean Sharing -->
+            <div id="wsTabPanel-share" class="hidden space-y-4">
+                <div class="bg-slate-50 border border-jira-border rounded-xl p-3.5 space-y-2">
+                    <label class="block text-xs font-bold text-jira-text">ชั่วโมงทำงานมาตรฐานต่อวัน (ใช้คำนวณตารางเวลา & หัก Meeting)</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="wsWorkHoursPerDay" min="1" max="16" step="0.5" value="8" class="w-24 text-sm text-center font-bold border border-jira-border rounded-lg px-2 py-1.5 bg-white">
+                        <span class="text-xs text-jira-subtext">ชม. / วัน (ค่ามาตรฐาน: 8 ชม.)</span>
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
+                    <div class="text-xs font-bold text-emerald-950">🎁 ส่งแอปให้เพื่อนใช้แบบสะอาด (ไม่ติดข้อมูลงานของคุณ)</div>
+                    <p class="text-[11px] text-emerald-900 leading-relaxed">
+                        กดปุ่มด้านล่างเพื่อดาวน์โหลดไฟล์ <b>Starter JSON</b> (เฉพาะโครงกลาง + ล้างแคมเปญ งาน ประชุม และรายการสินค้าของคุณออกทั้งหมด) หรือส่งไฟล์ <code>index.html</code> เปล่าให้เพื่อนแล้วค่อย Import ไฟล์นี้เพื่อเริ่มต้นทันที
+                    </p>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="button" onclick="exportCleanStarterJSON()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-lg">⬇️ ดาวน์โหลด Clean Starter JSON</button>
+                        <button type="button" onclick="checkHtmlCleanlinessForSharing()" class="text-xs font-semibold bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-2 rounded-lg">🔍 เช็กว่ามีลิงก์ Sheet ค้างอยู่ไหม</button>
+                    </div>
+                    <div id="wsShareCheckResult" class="hidden text-[11px] rounded-lg p-2.5 bg-white border border-emerald-200 text-jira-text"></div>
                 </div>
             </div>
         </div>
+
+        <div class="shrink-0 px-4 sm:px-5 py-3 border-t border-jira-border bg-slate-50 flex items-center justify-between gap-2">
+            <button type="button" onclick="resetWorkspaceSettingsToDefault()" class="text-xs font-semibold text-jira-subtext hover:text-rose-600">คืนค่าเริ่มต้น</button>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="closeWorkspaceSettingsModal()" class="text-xs font-semibold px-3.5 py-2 rounded-lg border border-jira-border bg-white hover:bg-slate-100">ยกเลิก</button>
+                <button type="button" onclick="saveWorkspaceSettings()" class="text-xs font-semibold px-4 py-2 rounded-lg bg-jira-blue hover:bg-jira-blueHover text-white">บันทึกการตั้งค่า</button>
+            </div>
+        </div>
     </div>
+</div>
     
     <script>
         // =========================================================================
