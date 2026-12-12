@@ -7418,6 +7418,23 @@ function getCampaignStatusBadgeHTML(status) {
             };
         };
 
+        function ensureGanttRangeInitialized() {
+            if (typeof ganttRangeStart === 'undefined' || !ganttRangeStart) {
+                const now = new Date();
+                const start = new Date(now.getFullYear(), now.getMonth(), 1);
+                const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                const toYMD = (dt) => {
+                    const y = dt.getFullYear();
+                    const m = String(dt.getMonth() + 1).padStart(2, '0');
+                    const d = String(dt.getDate()).padStart(2, '0');
+                    return `${y}-${m}-${d}`;
+                };
+                window.ganttRangeStart = toYMD(start);
+                window.ganttRangeEnd = toYMD(end);
+            }
+        }
+        
+        
         renderGanttChart = function() {
             const container = document.getElementById('ganttChartContainer');
             if (!container) return;
@@ -7933,7 +7950,19 @@ function getCampaignStatusBadgeHTML(status) {
             const mtgHrs = skipMeetings ? (meetingHoursMap[ymd] || 0) : 0;
             return Math.max(0, Math.round((WORK_HOURS_PER_DAY - mtgHrs) * 100) / 100);
         }
-
+        function addDaysYMD(ymd, deltaDays) {
+            const raw = String(ymd || '').trim();
+            const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            const baseDate = match
+                ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+                : new Date(raw);
+            if (Number.isNaN(baseDate.getTime())) return '';
+            baseDate.setUTCDate(baseDate.getUTCDate() + Number(deltaDays || 0));
+            const y = baseDate.getUTCFullYear();
+            const m = String(baseDate.getUTCMonth() + 1).padStart(2, '0');
+            const d = String(baseDate.getUTCDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
         function findPrevWorkingDayWithHours(startYMD, holidaySet, meetingHoursMap, skipMeetings) {
             let cur = startYMD;
             for (let guard = 0; guard < 120; guard++) {
