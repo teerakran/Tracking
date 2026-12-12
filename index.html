@@ -93,16 +93,16 @@
             if (Math.abs(dx) > 4) {
               dragState.moved = true;
               dragState.el.scrollLeft = dragState.startScrollLeft - dx;
+              dragState.el.dataset.justDragged = 'true';
+              clearTimeout(Number(dragState.el.dataset.dragTimer || 0));
+              dragState.el.dataset.dragTimer = String(setTimeout(() => {
+                delete dragState.el.dataset.justDragged;
+              }, 60));
             }
           });
 
           const finishDrag = () => {
-            if (!dragState) return;
-            const justMoved = dragState.moved;
             dragState = null;
-            if (justMoved) {
-              setTimeout(() => {}, 0);
-            }
           };
 
           document.addEventListener('pointerup', finishDrag);
@@ -116,15 +116,6 @@
               e.stopPropagation();
             }
           }, true);
-
-          document.addEventListener('pointermove', (e) => {
-            if (!dragState || !dragState.moved) return;
-            dragState.el.dataset.justDragged = 'true';
-            clearTimeout(Number(dragState.el.dataset.dragTimer || 0));
-            dragState.el.dataset.dragTimer = String(setTimeout(() => {
-              delete dragState.el.dataset.justDragged;
-            }, 60));
-          });
 
           document.addEventListener('wheel', (e) => {
             const scroller = e.target.closest('.ws-scroll-x');
@@ -178,6 +169,7 @@
       html {
         font-size: 15px;
         -webkit-text-size-adjust: 100%;
+        background-color: var(--bg-app);
       }
 
       body {
@@ -185,6 +177,13 @@
         background-color: var(--bg-app);
         color: var(--text-primary);
         overflow-x: clip;
+      }
+
+      :root[data-theme="dark"] html,
+      :root[data-theme="dark"] body,
+      :root[data-theme="dark"] main {
+        background-color: #0b1120;
+        color: #f8fafc;
       }
 
       main section,
@@ -265,81 +264,49 @@
         border-color: var(--accent);
       }
 
-      /* ==================== CLEAN DARK MODE ==================== */
+      /* ==================== CLEAN DARK MODE (NO COLOR CLASH) ==================== */
       :root[data-theme="dark"] header,
       :root[data-theme="dark"] nav,
       :root[data-theme="dark"] .bg-white {
-        background-color: #111827 !important;
-        color: #f8fafc !important;
-        border-color: #1f2937 !important;
-      }
-
-      :root[data-theme="dark"] .bg-slate-50,
-      :root[data-theme="dark"] .bg-gray-50 {
-        background-color: #162032 !important;
-        color: #f1f5f9 !important;
-        border-color: #263349 !important;
-      }
-
-      :root[data-theme="dark"] .bg-slate-100,
-      :root[data-theme="dark"] .bg-gray-100 {
-        background-color: #1e293b !important;
-        color: #e2e8f0 !important;
-        border-color: #334155 !important;
+        background-color: #111827;
+        color: #f8fafc;
+        border-color: #1f2937;
       }
 
       :root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
       :root[data-theme="dark"] select,
       :root[data-theme="dark"] textarea {
-        background-color: #0f172a !important;
-        color: #f8fafc !important;
-        border-color: #334155 !important;
+        background-color: #0f172a;
+        color: #f8fafc;
+        border-color: #334155;
       }
 
       :root[data-theme="dark"] .text-slate-900,
       :root[data-theme="dark"] .text-slate-800,
       :root[data-theme="dark"] .text-gray-900,
       :root[data-theme="dark"] .text-gray-800 {
-        color: #f8fafc !important;
+        color: #f8fafc;
       }
 
       :root[data-theme="dark"] .text-slate-700,
       :root[data-theme="dark"] .text-slate-600,
       :root[data-theme="dark"] .text-gray-700,
       :root[data-theme="dark"] .text-gray-600 {
-        color: #e2e8f0 !important;
+        color: #e2e8f0;
       }
 
       :root[data-theme="dark"] .text-slate-500,
       :root[data-theme="dark"] .text-slate-400,
       :root[data-theme="dark"] .text-gray-500,
       :root[data-theme="dark"] .text-gray-400 {
-        color: #94a3b8 !important;
+        color: #94a3b8;
       }
 
       :root[data-theme="dark"] .border-slate-200,
       :root[data-theme="dark"] .border-slate-100,
       :root[data-theme="dark"] .border-gray-200,
       :root[data-theme="dark"] .border-gray-100 {
-        border-color: #1e293b !important;
-      }
-
-      :root[data-theme="dark"] main .rounded-xl,
-      :root[data-theme="dark"] main .rounded-2xl {
-        background-color: #111827;
         border-color: #1e293b;
-      }
-
-      :root[data-theme="dark"] main .rounded-lg,
-      :root[data-theme="dark"] main [class*="rounded-"] [class*="bg-"] {
-        background-color: #182234 !important;
-        border-color: #293852 !important;
-      }
-
-      :root[data-theme="dark"] button.bg-blue-600,
-      :root[data-theme="dark"] [class*="bg-blue-600"] {
-        background-color: #2563eb !important;
-        color: #ffffff !important;
       }
 
       /* ==================== SCROLLBAR & WIDGETS ==================== */
@@ -363,8 +330,8 @@
         transform: rotate(1deg);
       }
       .drag-over {
-        background-color: color-mix(in srgb, var(--accent) 12%, transparent) !important;
-        border: 2px dashed var(--accent) !important;
+        background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+        border: 2px dashed var(--accent);
       }
       .kanban-col {
         min-height: calc(100vh - 280px);
@@ -401,7 +368,7 @@
         transition: box-shadow 0.15s ease, transform 0.15s ease, z-index 0.1s;
       }
       .cal-event-block:hover {
-        z-index: 25 !important;
+        z-index: 25;
         box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
       }
 
@@ -429,7 +396,7 @@
         transform: translateY(-1px);
         box-shadow: 0 4px 10px -2px rgba(15, 23, 42, 0.18);
         filter: brightness(0.97);
-        z-index: 25 !important;
+        z-index: 25;
       }
       .gantt-diamond {
         width: 12px;
@@ -455,13 +422,13 @@
           max-height: calc(100dvh - 260px);
         }
         main {
-          padding-left: 0.75rem !important;
-          padding-right: 0.75rem !important;
+          padding-left: 0.75rem;
+          padding-right: 0.75rem;
         }
       }
 
       body.ws-hide-products [data-ws-module="product"] {
-        display: none !important;
+        display: none;
       }
 
       /* Jira Text Hierarchy */
@@ -486,10 +453,7 @@
         color: #94a3b8;
       }
     </style>
-
-    
 </head>
-
 
 
 
