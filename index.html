@@ -126,27 +126,51 @@
     min-width: 0;
   }
 
-  /* บีบระยะปุ่มแท็บด้านบนให้กระชับขึ้น เพื่อไม่ให้คำว่า Timeline ตกขอบ */
+  /* แถบนำทางและตัวกรอง: ห่อแถวได้สวยงามและปุ่มไม่บีบตัวอักษรขาด */
   .top-nav-row,
-  .filter-bar,
-  .ws-scroll-x {
+  .filter-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     max-width: 100%;
+    overflow-x: visible;
   }
 
   .top-nav-row button,
   .top-nav-row a,
-  .filter-bar button,
+  .filter-bar button {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 6px 10px;
+    font-size: 13px;
+    line-height: 1.25;
+    gap: 6px;
+    border-radius: 8px;
+  }
+
+  /* แถบแท็บ: เรียงเป็นแถวเดียวลื่นๆ และเลื่อนแนวนอนได้เมื่อจอแคบ */
+  .ws-scroll-x {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
   .ws-scroll-x button,
   .ws-scroll-x a {
     flex-shrink: 0;
     white-space: nowrap;
     padding: 5px 9px;
     font-size: 12.5px;
+    line-height: 1.25;
     gap: 5px;
+    border-radius: 8px;
   }
 
   /* ตัวเลือกธีม Light / Dark / System ในเมนู Settings */
@@ -173,15 +197,14 @@
   /* ==================== DARK MODE THEME ADAPTATION ==================== */
   :root[data-theme="dark"] body {
     background-color: #0b1120;
-    color: #f1f5f9;
+    color: #f8fafc;
   }
 
-  /* พื้นผิวหลักและกล่องการ์ด/โมดอล */
   :root[data-theme="dark"] header,
   :root[data-theme="dark"] nav,
   :root[data-theme="dark"] .bg-white {
     background-color: #111827 !important;
-    color: #f1f5f9 !important;
+    color: #f8fafc !important;
     border-color: #1f2937 !important;
   }
 
@@ -194,7 +217,6 @@
     border-color: #334155 !important;
   }
 
-  /* Input และ Select ให้พื้นเข้ม ตัวหนังสือสว่างอ่านชัด */
   :root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
   :root[data-theme="dark"] select,
   :root[data-theme="dark"] textarea {
@@ -203,7 +225,6 @@
     border-color: #334155 !important;
   }
 
-  /* ตัวหนังสือหลักใน Dark Mode */
   :root[data-theme="dark"] .text-slate-900,
   :root[data-theme="dark"] .text-slate-800,
   :root[data-theme="dark"] .text-gray-900,
@@ -215,17 +236,23 @@
   :root[data-theme="dark"] .text-slate-600,
   :root[data-theme="dark"] .text-gray-700,
   :root[data-theme="dark"] .text-gray-600 {
-    color: #cbd5e1 !important;
+    color: #e2e8f0 !important;
   }
 
   :root[data-theme="dark"] .text-slate-500,
   :root[data-theme="dark"] .text-slate-400,
   :root[data-theme="dark"] .text-gray-500,
   :root[data-theme="dark"] .text-gray-400 {
-    color: #94a3b8 !important;
+    color: #cbd5e1 !important;
   }
 
-  /* เส้นขอบใน Dark Mode */
+  :root[data-theme="dark"] [class*="bg-"][class*="-900"] p,
+  :root[data-theme="dark"] [class*="bg-"][class*="-950"] p,
+  :root[data-theme="dark"] [class*="bg-"][class*="-900"] span:not([class*="bg-"]),
+  :root[data-theme="dark"] [class*="bg-"][class*="-950"] span:not([class*="bg-"]) {
+    color: #e2e8f0;
+  }
+
   :root[data-theme="dark"] .border-slate-200,
   :root[data-theme="dark"] .border-slate-100,
   :root[data-theme="dark"] .border-gray-200,
