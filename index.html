@@ -5877,13 +5877,13 @@ function getCampaignStatusBadgeHTML(status) {
             const startOffset = (firstDay.getDay() + 6) % 7;
             const gridStart = new Date(year, month, 1 - startOffset);
             const trackFilter = appState.trackFilter || 'ALL';
-            const dayHeaders = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+            const dayHeaders = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
             const MAX_VISIBLE_PILLS = 4;
 
             let html = `
                 <div class="cal-grid-month bg-slate-50 border-b border-jira-border">
                     ${dayHeaders.map((d, idx) => `
-                        <div class="py-2.5 text-center text-xs font-bold uppercase min-w-0 truncate ${idx >= 5 ? 'text-rose-500' : 'text-jira-subtext'}">${d}</div>
+                        <div class="py-2.5 text-center text-xs font-bold uppercase min-w-0 truncate ${(idx === 0 || idx === 6) ? 'text-rose-500' : 'text-jira-subtext'}">${d}</div>
                     `).join('')}
                 </div>
                 <div class="cal-grid-month divide-x divide-y divide-slate-200/80">
@@ -5958,7 +5958,7 @@ function getCampaignStatusBadgeHTML(status) {
         }
 // -------------------- WEEK VIEW (FULL 24 HOURS + FIXED 7 COLUMNS) --------------------
         function renderWeeklyCalendar(anchorDate, visibleItems) {
-            const offset = (anchorDate.getDay() + 6) % 7;
+            const offset = anchorDate.getDay();
             const weekStart = new Date(anchorDate);
             weekStart.setDate(anchorDate.getDate() - offset);
             const weekDays = Array.from({ length: 7 }, (_, i) => {
