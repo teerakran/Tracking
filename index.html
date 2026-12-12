@@ -295,6 +295,34 @@
 :root[data-theme="dark"] .border-gray-100 {
   border-color: #1e293b !important;
 }
+    /* แก้ส่วนหัวการ์ดที่เด้งเป็นสีเทาสว่างใน Dark Mode ให้กลับเป็นโทนเข้มเข้ากับหน้า */
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] [class*="bg-slate-"],
+:root[data-theme="dark"] [class*="bg-gray-"] {
+  background-color: #111827 !important;
+  border-color: #1e293b !important;
+}
+
+/* ให้ตัวการ์ดแคมเปญและโซนด้านในไล่ระดับความเข้มแบบเนียนๆ */
+:root[data-theme="dark"] main .rounded-xl,
+:root[data-theme="dark"] main .rounded-2xl {
+  background-color: #111827;
+  border-color: #1e293b;
+}
+
+/* ปรับกล่องย่อยด้านใน (เช่น BASE LEAD CRITERIA / กล่อง Request) ให้เป็นพื้นเข้มอมเทา-น้ำเงินสะอาดตา */
+:root[data-theme="dark"] main .rounded-lg,
+:root[data-theme="dark"] main [class*="rounded-"] [class*="bg-"] {
+  background-color: #182234 !important;
+  border-color: #293852 !important;
+}
+
+/* คงสีป้ายสถานะ / ปุ่มสำคัญ (เช่น ปุ่มน้ำเงิน / ป้ายสถานะ) ให้อ่านง่ายไม่จม */
+:root[data-theme="dark"] button.bg-blue-600,
+:root[data-theme="dark"] [class*="bg-blue-600"] {
+  background-color: #2563eb !important;
+  color: #ffffff !important;
+}
 
   /* ==================== SCROLLBAR & WIDGETS ==================== */
   ::-webkit-scrollbar {
