@@ -7461,8 +7461,490 @@ function getCampaignStatusBadgeHTML(status) {
                 window.ganttRangeEnd = toYMD(end);
             }
         }
+
+        /* =========================================================
+         * GANTT & TIMELINE UNIFIED CONTROLLER (ALL-IN-ONE FIX)
+         * ========================================================= */
         
+        function getLocalTodayYMD() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+        window.getLocalTodayYMD = getLocalTodayYMD;
         
+        function parseYMDToUTC(ymd) {
+            if (!ymd) return NaN;
+            const raw = String(ymd).trim();
+            const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (m) {
+                return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+            }
+            const dt = new Date(raw);
+            if (Number.isNaN(dt.getTime())) return NaN;
+            return Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        }
+        
+        function formatUTCtoYMD(utcMs) {
+            const dt = new Date(utcMs);
+            const y = dt.getUTCFullYear();
+            const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+            const d = String(dt.getUTCDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+        
+        function addDaysYMD(ymd, deltaDays) {
+            const base = parseYMDToUTC(ymd);
+            const startUtc = Number.isNaN(base) ? parseYMDToUTC(getLocalTodayYMD()) : base;
+            return formatUTCtoYMD(startUtc + (Number(deltaDays) || 0) * 86400000);
+        }
+        window.addDaysYMD = addDaysYMD;
+        
+        function diffDaysYMD(startYMD, endYMD) {
+            const a = parseYMDToUTC(startYMD);
+            const b = parseYMDToUTC(endYMD);
+            if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+            return Math.round((b - a) / 86400000);
+        }
+        window.diffDaysYMD = diffDaysYMD;
+        
+        if (typeof window.ganttState === 'undefined' || !window.ganttState) {
+            window.ganttState = {};
+        }
+        var ganttState = window.ganttState;
+        
+        if (typeof ganttState.zoom !== 'string' || !ganttState.zoom) {
+            ganttState.zoom = 'day';
+        }
+        if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
+            ganttState.collapsed = {};
+        }
+        
+        function normalizeGanttZoom(mode) {
+            const val = String(mode || '').toLowerCase().trim();
+            if (val === 'week' || val === 'กลาง' || val.includes('กลาง')) return 'week';
+            if (val === 'month' || val === 'overview' || val === 'ภาพรวม' || val.includes('ภาพรวม')) return 'month';
+            return 'day';
+        }
+        
+        function getGanttDayWidth() {
+            const z = normalizeGanttZoom(ganttState.zoom);
+            if (z === 'week') return 22;
+            if (z === 'month') return 12;
+            return 44;
+        }
+        window.getGanttDayWidth = getGanttDayWidth;
+        
+        function syncGanttRangeVars(startYMD, endYMD) {
+            ganttState.startDate = startYMD;
+            ganttState.endDate = endYMD;
+            window.ganttRangeStart = startYMD;
+            window.ganttRangeEnd = endYMD;
+        }
+        
+        function ensureGanttRangeInitialized(forceResetToToday = false) {
+            const today = getLocalTodayYMD();
+            const z = normalizeGanttZoom(ganttState.zoom);
+            const spanByZoom = z === 'month' ? 60 : (z === 'week' ? 28 : 18);
+        
+            if (forceResetToToday || !ganttState.startDate || !ganttState.endDate) {
+                const start = addDaysYMD(today, -3);
+                const end = addDaysYMD(start, spanByZoom - 1);
+                syncGanttRangeVars(start, end);
+                return;
+            }
+        
+            const currentSpan = diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1;
+            if (currentSpan < 7 || currentSpan > 240) {
+                const start = addDaysYMD(today, -3);
+                const end = addDaysYMD(start, spanByZoom - 1);
+                syncGanttRangeVars(start, end);
+            } else {
+                syncGanttRangeVars(ganttState.startDate, ganttState.endDate);
+            }
+        }
+        window.ensureGanttRangeInitialized = ensureGanttRangeInitialized;
+        
+        function shiftGanttRange(deltaDays) {
+            ensureGanttRangeInitialized(false);
+            const days = Number(deltaDays) || 0;
+            const nextStart = addDaysYMD(ganttState.startDate, days);
+            const nextEnd = addDaysYMD(ganttState.endDate, days);
+            syncGanttRangeVars(nextStart, nextEnd);
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+        }
+        window.shiftGanttRange = shiftGanttRange;
+        
+        function jumpGanttToToday() {
+            const today = getLocalTodayYMD();
+            const z = normalizeGanttZoom(ganttState.zoom);
+            const spanByZoom = z === 'month' ? 60 : (z === 'week' ? 28 : 18);
+            const start = addDaysYMD(today, -3);
+            const end = addDaysYMD(start, spanByZoom - 1);
+            syncGanttRangeVars(start, end);
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+            if (typeof scrollGanttToDate === 'function') scrollGanttToDate(today);
+        }
+        window.jumpGanttToToday = jumpGanttToToday;
+        
+        function setGanttZoomMode(mode) {
+            ganttState.zoom = normalizeGanttZoom(mode);
+            const today = getLocalTodayYMD();
+            const spanByZoom = ganttState.zoom === 'month' ? 60 : (ganttState.zoom === 'week' ? 28 : 18);
+            const anchor = (ganttState.startDate && diffDaysYMD(ganttState.startDate, today) >= 0 && diffDaysYMD(today, ganttState.endDate || '') >= 0)
+                ? ganttState.startDate
+                : addDaysYMD(today, -3);
+            syncGanttRangeVars(anchor, addDaysYMD(anchor, spanByZoom - 1));
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+            updateGanttZoomButtonsUI();
+        }
+        window.setGanttZoomMode = setGanttZoomMode;
+        
+        function updateGanttZoomButtonsUI() {
+            const activeZoom = normalizeGanttZoom(ganttState.zoom);
+            document.querySelectorAll('button, [role="button"]').forEach(btn => {
+                const txt = (btn.textContent || '').trim();
+                const dataZoom = btn.getAttribute('data-zoom') || btn.dataset.zoom || '';
+                let btnMode = null;
+                if (dataZoom) btnMode = normalizeGanttZoom(dataZoom);
+                else if (txt.includes('ละเอียด') || txt === 'วัน') btnMode = 'day';
+                else if (txt === 'กลาง' || txt.includes('กลาง')) btnMode = 'week';
+                else if (txt.includes('ภาพรวม')) btnMode = 'month';
+        
+                if (btnMode) {
+                    const isActive = btnMode === activeZoom;
+                    btn.classList.toggle('active', isActive);
+                    btn.classList.toggle('is-active', isActive);
+                    btn.setAttribute('aria-pressed', String(isActive));
+                }
+            });
+        }
+        
+        function setAllGanttCollapsed(collapsedState, modelData) {
+            const target = Boolean(collapsedState);
+            ganttState.collapsed = {};
+        
+            const sourceModel = modelData || window.lastGanttModel || window.ganttModel;
+            if (sourceModel && Array.isArray(sourceModel.campaignGroups)) {
+                sourceModel.campaignGroups.forEach(group => {
+                    const campId = group?.campaign?.id || group?.id;
+                    if (campId) {
+                        ganttState.collapsed[campId] = target;
+                        ganttState.collapsed[`camp_${campId}`] = target;
+                    }
+                    if (Array.isArray(group?.deliverables)) {
+                        group.deliverables.forEach(deliv => {
+                            const dId = deliv?.id || deliv?.code;
+                            if (dId) {
+                                ganttState.collapsed[dId] = target;
+                                ganttState.collapsed[`deliv_${dId}`] = target;
+                                if (campId) ganttState.collapsed[`${campId}__${dId}`] = target;
+                            }
+                        });
+                    }
+                });
+            }
+        
+            if (!target) {
+                ganttState.collapsed = {};
+            }
+        
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+        }
+        window.setAllGanttCollapsed = setAllGanttCollapsed;
+        
+        function calcGanttBarRect(startYMD, endYMD, totalDays, dayW) {
+            ensureGanttRangeInitialized(false);
+            const safeTotal = Math.max(1, Number(totalDays) || 18);
+            const safeW = Math.max(8, Number(dayW) || getGanttDayWidth());
+            const rangeStart = ganttState.startDate || getLocalTodayYMD();
+        
+            if (!startYMD && !endYMD) {
+                return { left: 0, width: 0, visible: false };
+            }
+            const s = startYMD || endYMD;
+            const e = endYMD || startYMD;
+            const startOffset = diffDaysYMD(rangeStart, s);
+            const spanDays = Math.max(1, diffDaysYMD(s, e) + 1);
+        
+            const clampedStart = Math.max(0, Math.min(safeTotal - 1, startOffset));
+            const clampedEnd = Math.max(clampedStart, Math.min(safeTotal - 1, startOffset + spanDays - 1));
+            const visibleDays = clampedEnd - clampedStart + 1;
+        
+            return {
+                left: clampedStart * safeW,
+                width: Math.max(Math.min(safeW, 24), visibleDays * safeW),
+                visible: (startOffset + spanDays > 0) && (startOffset < safeTotal)
+            };
+        }
+        window.calcGanttBarRect = calcGanttBarRect;
+        
+        function scrollGanttToDate(targetYMD) {
+            ensureGanttRangeInitialized(false);
+            const container =
+                document.getElementById('ganttScrollContainer') ||
+                document.getElementById('ganttTimelineScroll') ||
+                document.querySelector('[data-gantt-scroll]') ||
+                document.querySelector('.gantt-scroll-container') ||
+                document.querySelector('.gantt-timeline-scroll') ||
+                document.querySelector('.gantt-chart-scroll');
+        
+            if (!container) return;
+        
+            const dayW = getGanttDayWidth();
+            const rangeStart = ganttState.startDate || getLocalTodayYMD();
+            const ymd = targetYMD || getLocalTodayYMD();
+            const offsetDays = Math.max(0, diffDaysYMD(rangeStart, ymd));
+            const targetLeft = Math.max(0, offsetDays * dayW - Math.floor(container.clientWidth * 0.25));
+        
+            if (typeof container.scrollTo === 'function') {
+                container.scrollTo({ left: targetLeft, behavior: 'smooth' });
+            } else {
+                container.scrollLeft = targetLeft;
+            }
+        }
+        window.scrollGanttToDate = scrollGanttToDate;
+        
+        function computePeakWorkloadRange(tasksOrItems = []) {
+            const activeItems = (Array.isArray(tasksOrItems) ? tasksOrItems : []).filter(item => {
+                if (!item) return false;
+                const status = String(item.status || item.state || '').toLowerCase();
+                const isDone = item.done === true || status === 'done' || status === 'completed' || status.includes('เสร็จ');
+                const isMeeting = String(item.type || item.kind || '').toLowerCase().includes('meet');
+                return !isDone && !isMeeting;
+            });
+        
+            const dayCounts = new Map();
+            activeItems.forEach(item => {
+                const start = item.startDate || item.start || item.dueDate || item.due;
+                const end = item.endDate || item.end || item.dueDate || item.due || start;
+                if (!start) return;
+                const days = Math.min(31, Math.max(1, diffDaysYMD(start, end) + 1));
+                for (let i = 0; i < days; i++) {
+                    const d = addDaysYMD(start, i);
+                    dayCounts.set(d, (dayCounts.get(d) || 0) + 1);
+                }
+            });
+        
+            let bestStart = null;
+            let bestEnd = null;
+            let maxCount = 0;
+        
+            const sortedDays = Array.from(dayCounts.keys()).sort();
+            sortedDays.forEach(day => {
+                const cnt = dayCounts.get(day) || 0;
+                if (cnt > maxCount) {
+                    maxCount = cnt;
+                    bestStart = day;
+                    bestEnd = day;
+                } else if (cnt === maxCount && maxCount > 0 && bestEnd && diffDaysYMD(bestEnd, day) === 1) {
+                    bestEnd = day;
+                }
+            });
+        
+            return {
+                startDate: bestStart,
+                endDate: bestEnd,
+                count: maxCount,
+                label: maxCount > 0
+                    ? (bestStart === bestEnd ? `${bestStart} (${maxCount} งานค้าง)` : `${bestStart.slice(5)}–${bestEnd.slice(5)} (${maxCount} งานค้าง)`)
+                    : 'ไม่มีงานค้างชนกัน'
+            };
+        }
+        window.computePeakWorkloadRange = computePeakWorkloadRange;
+        
+        /* Auto-bind Timeline controls safely without duplicating handlers */
+        if (!window.__ganttUnifiedControlsBound) {
+            window.__ganttUnifiedControlsBound = true;
+            document.addEventListener('click', (e) => {
+                const btn = e.target.closest('button, [role="button"]');
+                if (!btn) return;
+                const txt = (btn.textContent || '').trim();
+                const aria = (btn.getAttribute('aria-label') || '').trim();
+                const title = (btn.getAttribute('title') || '').trim();
+        
+                // Zoom buttons
+                if (txt.includes('ละเอียด') || btn.dataset.zoom === 'day') {
+                    e.preventDefault();
+                    setGanttZoomMode('day');
+                    return;
+                }
+                if (txt === 'กลาง' || btn.dataset.zoom === 'week') {
+                    e.preventDefault();
+                    setGanttZoomMode('week');
+                    return;
+                }
+                if (txt.includes('ภาพรวม') || btn.dataset.zoom === 'month') {
+                    e.preventDefault();
+                    setGanttZoomMode('month');
+                    return;
+                }
+        
+                // Expand / Collapse all
+                if (txt.includes('กางทั้งหมด')) {
+                    e.preventDefault();
+                    setAllGanttCollapsed(false);
+                    return;
+                }
+                if (txt.includes('พับทั้งหมด')) {
+                    e.preventDefault();
+                    setAllGanttCollapsed(true);
+                    return;
+                }
+        
+                // Today / Prev / Next range
+                if (txt === 'วันนี้' || title.includes('วันนี้')) {
+                    e.preventDefault();
+                    jumpGanttToToday();
+                    return;
+                }
+                if (txt === '◀' || txt === '‹' || aria.includes('ก่อนหน้า') || title.includes('ก่อนหน้า')) {
+                    e.preventDefault();
+                    const step = normalizeGanttZoom(ganttState.zoom) === 'month' ? -14 : -7;
+                    shiftGanttRange(step);
+                    return;
+                }
+                if (txt === '▶' || txt === '›' || aria.includes('ถัดไป') || title.includes('ถัดไป')) {
+                    e.preventDefault();
+                    const step = normalizeGanttZoom(ganttState.zoom) === 'month' ? 14 : 7;
+                    shiftGanttRange(step);
+                    return;
+                }
+            });
+        }
+            
+        /* =========================================================
+         * DIRECT ONCLICK HANDLERS FOR TIMELINE & GANTT CONTROLS
+         * ========================================================= */
+        
+        function setGanttZoom(mode) {
+            if (typeof setGanttZoomMode === 'function') {
+                setGanttZoomMode(mode);
+                return;
+            }
+            ganttState.zoom = normalizeGanttZoom(mode);
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+            if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
+        }
+        window.setGanttZoom = setGanttZoom;
+        
+        function focusGanttToday() {
+            if (typeof jumpGanttToToday === 'function') {
+                jumpGanttToToday();
+                return;
+            }
+            const today = typeof getLocalTodayYMD === 'function' ? getLocalTodayYMD() : '';
+            if (today && typeof scrollGanttToDate === 'function') scrollGanttToDate(today);
+        }
+        window.focusGanttToday = focusGanttToday;
+        
+        function autoFitGanttRange() {
+            ensureGanttRangeInitialized(false);
+            const today = typeof getLocalTodayYMD === 'function' ? getLocalTodayYMD() : '';
+            const dates = [];
+        
+            const collectDates = (obj) => {
+                if (!obj || typeof obj !== 'object') return;
+                ['startDate', 'endDate', 'dueDate', 'start', 'end', 'due', 'barStart', 'barEnd'].forEach(k => {
+                    if (typeof obj[k] === 'string' && /^\d{4}-\d{2}-\d{2}/.test(obj[k])) {
+                        dates.push(obj[k].slice(0, 10));
+                    }
+                });
+            };
+        
+            const sourceModel = window.lastGanttModel || window.ganttModel;
+            if (sourceModel && Array.isArray(sourceModel.campaignGroups)) {
+                sourceModel.campaignGroups.forEach(grp => {
+                    collectDates(grp);
+                    collectDates(grp.campaign);
+                    (grp.deliverables || []).forEach(d => {
+                        collectDates(d);
+                        (d.tasks || d.subtasks || []).forEach(collectDates);
+                    });
+                    (grp.directTasks || []).forEach(collectDates);
+                    (grp.meetings || []).forEach(collectDates);
+                });
+            }
+        
+            if (Array.isArray(window.tasks)) window.tasks.forEach(collectDates);
+            if (Array.isArray(window.campaigns)) window.campaigns.forEach(collectDates);
+        
+            if (dates.length > 0) {
+                dates.sort();
+                const minD = addDaysYMD(dates[0], -2);
+                const maxD = addDaysYMD(dates[dates.length - 1], 4);
+                const span = Math.max(14, Math.min(120, diffDaysYMD(minD, maxD) + 1));
+                syncGanttRangeVars(minD, addDaysYMD(minD, span - 1));
+            } else if (today) {
+                syncGanttRangeVars(addDaysYMD(today, -3), addDaysYMD(today, 14));
+            }
+        
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+        }
+        window.autoFitGanttRange = autoFitGanttRange;
+        
+        function expandAllGantt(expand = true) {
+            // รองรับทั้ง expandAllGantt(true) = กางทั้งหมด และ expandAllGantt(false) = พับทั้งหมด
+            const shouldCollapse = !Boolean(expand);
+            if (typeof setAllGanttCollapsed === 'function') {
+                setAllGanttCollapsed(shouldCollapse);
+            } else {
+                ganttState.collapsed = {};
+                if (typeof renderGanttChart === 'function') renderGanttChart();
+            }
+        }
+        window.expandAllGantt = expandAllGantt;
+        
+        function toggleGanttGroup(groupKey) {
+            if (!groupKey) return;
+            if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
+                ganttState.collapsed = {};
+            }
+            ganttState.collapsed[groupKey] = !Boolean(ganttState.collapsed[groupKey]);
+            if (typeof renderGanttChart === 'function') renderGanttChart();
+        }
+        window.toggleGanttGroup = toggleGanttGroup;
+        
+        function scrollGanttToPeakDay() {
+            ensureGanttRangeInitialized(false);
+            const items = [];
+            if (Array.isArray(window.tasks)) items.push(...window.tasks);
+            if (Array.isArray(window.subtasks)) items.push(...window.subtasks);
+        
+            const sourceModel = window.lastGanttModel || window.ganttModel;
+            if (items.length === 0 && sourceModel && Array.isArray(sourceModel.campaignGroups)) {
+                sourceModel.campaignGroups.forEach(grp => {
+                    (grp.deliverables || []).forEach(d => {
+                        if (Array.isArray(d.tasks)) items.push(...d.tasks);
+                        if (Array.isArray(d.subtasks)) items.push(...d.subtasks);
+                    });
+                    if (Array.isArray(grp.directTasks)) items.push(...grp.directTasks);
+                });
+            }
+        
+            const peak = typeof computePeakWorkloadRange === 'function'
+                ? computePeakWorkloadRange(items)
+                : null;
+        
+            const targetDate = (peak && peak.startDate) || (typeof getLocalTodayYMD === 'function' ? getLocalTodayYMD() : '');
+            if (!targetDate) return;
+        
+            if (diffDaysYMD(ganttState.startDate, targetDate) < 0 || diffDaysYMD(targetDate, ganttState.endDate) < 0) {
+                const start = addDaysYMD(targetDate, -3);
+                const end = addDaysYMD(start, 17);
+                syncGanttRangeVars(start, end);
+                if (typeof renderGanttChart === 'function') renderGanttChart();
+            }
+        
+            if (typeof scrollGanttToDate === 'function') {
+                scrollGanttToDate(targetDate);
+            }
+        }
+        window.scrollGanttToPeakDay = scrollGanttToPeakDay;
+
+    
         renderGanttChart = function() {
             const container = document.getElementById('ganttChartContainer');
             if (!container) return;
