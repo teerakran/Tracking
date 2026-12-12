@@ -3152,12 +3152,16 @@ body.ws-hide-products [data-ws-module="product"] {
             updateSyncIndicator('Syncing...', 'syncing');
 
             try {
+                const nowIso = new Date().toISOString();
+                appState.updatedAt = nowIso;
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+
                 const localSig = getProductTreeSignature(getProductTree());
                 const lastSyncedSig = localStorage.getItem(PRODUCTS_SYNC_SIG_KEY) || '';
                 const shouldSyncProducts = Boolean(forceSyncProducts) || !lastSyncedSig || (localSig !== lastSyncedSig);
 
                 const payload = {
-                    updatedAt: appState.updatedAt || new Date().toISOString(),
+                    updatedAt: nowIso,
                     syncProducts: shouldSyncProducts,
                     data: appState
                 };
@@ -3168,6 +3172,10 @@ body.ws-hide-products [data-ws-module="product"] {
                 });
                 const json = await res.json();
                 if (!json.ok) throw new Error(json.error || 'Push failed');
+
+                const confirmedUpdatedAt = json.updatedAt || nowIso;
+                appState.updatedAt = confirmedUpdatedAt;
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
 
                 if (json.productsWritten) {
                     localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, localSig);
@@ -3213,32 +3221,33 @@ body.ws-hide-products [data-ws-module="product"] {
                 const lastSyncedSig = localStorage.getItem(PRODUCTS_SYNC_SIG_KEY) || '';
                 const sheetSig = hasSheetProducts ? getProductTreeSignature(json.productsFromSheet) : '';
 
+                const cloudTs = Date.parse(json.updatedAt || (json.data && json.data.updatedAt) || 0) || 0;
+                const localTs = Date.parse(appState.updatedAt || 0) || 0;
+
                 let stateApplied = false;
-                if (json.data && (Array.isArray(json.data.campaigns) || Array.isArray(json.data.issues))) {
-                    const cloudTs = Date.parse(json.updatedAt || json.data.updatedAt || 0) || 0;
-                    const localTs = Date.parse(appState.updatedAt || 0) || 0;
+                if (json.data && typeof json.data === 'object') {
                     if (notifyUser || cloudTs >= localTs) {
-                        appState = normalizeStateShape(json.data);
+                        const normalized = normalizeStateShape(json.data);
+                        normalized.updatedAt = json.updatedAt || json.data.updatedAt || new Date().toISOString();
+                        appState = normalized;
                         stateApplied = true;
                     }
                 }
 
-                // Two-way Product Sync Logic
                 if (hasSheetProducts) {
-                    if (notifyUser || !lastSyncedSig || localSig === lastSyncedSig) {
-                        // กรณี Pull เอง หรือเว็บไม่ได้แก้ Product -> ใช้ค่าจากแท็บ Products ตรงๆ (รองรับการลบ/เปลี่ยนชื่อใน Sheet)
+                    if (notifyUser || !lastSyncedSig || localSig === lastSyncedSig || stateApplied) {
                         appState.productTree = normalizeProductTree(json.productsFromSheet);
                         appState.productCatalog = flattenProductTreeNames(appState.productTree);
                         localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, sheetSig);
+                        stateApplied = true;
                     } else if (sheetSig !== lastSyncedSig && sheetSig !== localSig) {
-                        // กรณีแก้พร้อมกันทั้ง 2 ฝั่ง -> รวมรายชื่อเข้าด้วยกันไม่ให้ข้อมูลหาย แล้ว Push กลับ
                         const merged = mergeProductTrees(json.productsFromSheet, getProductTree());
                         appState.productTree = merged;
                         appState.productCatalog = flattenProductTreeNames(merged);
                         localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, '');
+                        stateApplied = true;
                         setTimeout(() => pushStateToGoogleSheet(false, true), 500);
                     }
-                    stateApplied = true;
                 }
 
                 if (stateApplied) {
