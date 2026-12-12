@@ -7563,9 +7563,8 @@ function getCampaignStatusBadgeHTML(status) {
             ganttState.zoom = normalizeGanttZoom(mode);
             const today = getLocalTodayYMD();
             const spanByZoom = ganttState.zoom === 'week' ? 60 : (ganttState.zoom === 'compact' ? 28 : 18);
-            const anchor = (ganttState.startDate && diffDaysYMD(ganttState.startDate, today) >= 0 && diffDaysYMD(today, ganttState.endDate || '') >= 0)
-                ? ganttState.startDate
-                : addDaysYMD(today, -3);
+            // รีเซ็ตกลับมาอิงจากวันนี้ -3 วันเสมอ เพื่อให้สลับกลับขนาดปกติได้ทันทีหลังใช้ "พอดีงาน"
+            const anchor = addDaysYMD(today, -3);
             syncGanttRangeVars(anchor, addDaysYMD(anchor, spanByZoom - 1));
             if (typeof renderGanttChart === 'function') renderGanttChart();
             updateGanttZoomButtonsUI();
@@ -7727,7 +7726,7 @@ function getCampaignStatusBadgeHTML(status) {
         window.computePeakWorkloadRange = computePeakWorkloadRange;
         
         /* Auto-bind Timeline controls safely without duplicating handlers */
-        if (!window.__ganttUnifiedControlsBound) {
+        /*if (!window.__ganttUnifiedControlsBound) {
             window.__ganttUnifiedControlsBound = true;
             document.addEventListener('click', (e) => {
                 const btn = e.target.closest('button, [role="button"]');
@@ -7784,7 +7783,7 @@ function getCampaignStatusBadgeHTML(status) {
                     return;
                 }
             });
-        }
+        }*/
             
         /* =========================================================
          * DIRECT ONCLICK HANDLERS FOR TIMELINE & GANTT CONTROLS
@@ -7825,34 +7824,27 @@ function getCampaignStatusBadgeHTML(status) {
                 });
             };
         
-            const sourceModel = window.lastGanttModel || window.ganttModel;
-            if (sourceModel && Array.isArray(sourceModel.campaignGroups)) {
-                sourceModel.campaignGroups.forEach(grp => {
-                    collectDates(grp);
-                    collectDates(grp.campaign);
-                    (grp.deliverables || []).forEach(d => {
-                        collectDates(d);
-                        (d.tasks || d.subtasks || []).forEach(collectDates);
-                    });
-                    (grp.directTasks || []).forEach(collectDates);
-                    (grp.meetings || []).forEach(collectDates);
-                });
-            }
-        
-            if (Array.isArray(window.tasks)) window.tasks.forEach(collectDates);
-            if (Array.isArray(window.campaigns)) window.campaigns.forEach(collectDates);
+            const allTasks = (typeof appState !== 'undefined' && Array.isArray(appState.tasks)) ? appState.tasks : (window.tasks || []);
+            const allCamps = (typeof appState !== 'undefined' && Array.isArray(appState.campaigns)) ? appState.campaigns : (window.campaigns || []);
+            allTasks.forEach(collectDates);
+            allCamps.forEach(collectDates);
         
             if (dates.length > 0) {
                 dates.sort();
                 const minD = addDaysYMD(dates[0], -2);
                 const maxD = addDaysYMD(dates[dates.length - 1], 4);
                 const span = Math.max(14, Math.min(120, diffDaysYMD(minD, maxD) + 1));
+        
+                // ปรับ Zoom ให้เหมาะกับจำนวนวันอัตโนมัติ ป้องกันหน้าจอค้าง
+                ganttState.zoom = span > 45 ? 'week' : (span > 22 ? 'compact' : 'day');
                 syncGanttRangeVars(minD, addDaysYMD(minD, span - 1));
             } else if (today) {
+                ganttState.zoom = 'day';
                 syncGanttRangeVars(addDaysYMD(today, -3), addDaysYMD(today, 14));
             }
         
             if (typeof renderGanttChart === 'function') renderGanttChart();
+            if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
         }
         window.autoFitGanttRange = autoFitGanttRange;
         
@@ -7948,9 +7940,14 @@ function getCampaignStatusBadgeHTML(status) {
             ensureGanttRangeInitialized();
         
             const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
-            const dayW = getGanttDayWidth();
-            const leftW = window.innerWidth < 1400 ? 250 : 290;
-            const timelineW = totalDays * dayW;
+            const minDayW = getGanttDayWidth();
+            const leftW = window.innerWidth < 640 ? 168 : (window.innerWidth < 1400 ? 250 : 290);
+            
+            // ขยายความกว้างต่อวันให้เต็มกล่องเสมอ แต่ถ้าวันเยอะกว่าจอให้คง minDayW ไว้เพื่อ Scroll ซ้าย-ขวาได้
+            const containerW = container.clientWidth || (window.innerWidth - 48);
+            const availableTimelineW = Math.max(320, containerW - leftW);
+            const dayW = Math.max(minDayW, availableTimelineW / totalDays);
+            const timelineW = Math.round(totalDays * dayW);
             const totalW = leftW + timelineW;
 
             const rangeBadge = document.getElementById('ganttRangeBadge');
