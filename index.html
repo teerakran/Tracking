@@ -2615,7 +2615,7 @@ body.ws-hide-products [data-ws-module="product"] {
             ]
         };
 
-        let appState = loadLocalState();
+        let appState = {};
         let tempCampaignSelection = { groups: [], subGroups: [], products: [] };
         let tempCampaignProductSearch = '';
         let tempCampaignDeliverables = {};
@@ -3045,6 +3045,7 @@ body.ws-hide-products [data-ws-module="product"] {
             }
             return normalizeStateShape(DEFAULT_STATE);
         }
+        appState = loadLocalState();
 
         function saveLocalState() {
             appState.updatedAt = new Date().toISOString();
