@@ -840,7 +840,7 @@ body.ws-hide-products [data-ws-module="product"] {
                 <div class="flex flex-wrap items-center gap-2">
                     <div class="relative w-full sm:w-64">
                         <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
-                        <input type="text" id="searchInput" oninput="renderCurrentView()" placeholder="ค้นหารหัสงาน (ME-101) หรือชื่องาน..."
+                        <input type="text" id="searchInput" oninput="debounceUI('mainSearch', renderCurrentView, 160)" placeholder="ค้นหารหัสงาน (ME-101) หรือชื่องาน..."
                             class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:border-jira-blue focus:bg-white">
                     </div>
 
@@ -917,7 +917,7 @@ body.ws-hide-products [data-ws-module="product"] {
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="relative w-full sm:w-64">
                             <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="campaignSearchInput" oninput="renderCampaignHub()" placeholder="ค้นหา CMP-101, ชื่อแคมเปญ, Product, Criteria..."
+                            <input type="text" id="campaignSearchInput" oninput="debounceUI('campaignSearch', renderCampaignHub, 160)" placeholder="ค้นหา CMP-101, ชื่อแคมเปญ, Product, Criteria..."
                                 class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:border-jira-blue focus:bg-white">
                         </div>
 
@@ -1004,7 +1004,7 @@ body.ws-hide-products [data-ws-module="product"] {
                     <div class="flex flex-wrap items-center gap-2">
                         <div class="relative w-full sm:w-64">
                             <i data-lucide="search" class="w-4 h-4 text-jira-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
-                            <input type="text" id="meetingSearchInput" oninput="renderMeetingsHub()" placeholder="ค้นหาหัวข้อประชุม, Product, แคมเปญ..."
+                            <input type="text" id="meetingSearchInput" oninput="debounceUI('meetingSearch', renderMeetingsHub, 160)" placeholder="ค้นหาหัวข้อประชุม, Product, แคมเปญ..."
                                 class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg focus:outline-none focus:border-amber-500 focus:bg-white">
                         </div>
 
@@ -1207,7 +1207,7 @@ body.ws-hide-products [data-ws-module="product"] {
                     <!-- Filters & Layer Toggles -->
                     <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
                         <div class="flex flex-wrap items-center gap-2">
-                            <input type="text" id="ganttSearchInput" oninput="renderGanttChart()"
+                            <input type="text" id="ganttSearchInput" oninput="debounceUI('ganttSearch', renderGanttChart, 180)"
                                 placeholder="ค้นหา Campaign, งาน, รายการ 1–11..."
                                 class="text-xs bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 w-52 sm:w-60 focus:outline-none focus:bg-white focus:border-jira-blue">
     
@@ -2218,6 +2218,59 @@ body.ws-hide-products [data-ws-module="product"] {
     
     <script>
         // =========================================================================
+        // 0. CORE STABILITY, SAFE STORAGE & PERFORMANCE HELPERS (OPTIMIZED v0037)
+        // =========================================================================
+        function safeSetLocalStorage(key, value) {
+            try {
+                localStorage.setItem(key, value);
+                return true;
+            } catch (err) {
+                console.warn('[Storage] Failed to save key:', key, err);
+                if (typeof showToast === 'function') {
+                    showToast('พื้นที่จัดเก็บเบราว์เซอร์เต็ม หรือไม่สามารถบันทึกข้อมูลได้ กรุณา Export สำรองข้อมูล', 'error');
+                }
+                return false;
+            }
+        }
+        window.safeSetLocalStorage = safeSetLocalStorage;
+
+        const __uiDebounceTimers = new Map();
+        function debounceUI(key, fn, wait = 180) {
+            if (__uiDebounceTimers.has(key)) clearTimeout(__uiDebounceTimers.get(key));
+            __uiDebounceTimers.set(key, setTimeout(() => {
+                __uiDebounceTimers.delete(key);
+                try { fn(); } catch (err) { console.error('[debounceUI]', key, err); }
+            }, wait));
+        }
+        window.debounceUI = debounceUI;
+
+        let __lucideRafId = null;
+        function scheduleLucideIcons() {
+            if (__lucideRafId) return;
+            __lucideRafId = requestAnimationFrame(() => {
+                __lucideRafId = null;
+                try {
+                    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                        window.lucide.createIcons();
+                    }
+                } catch (err) {
+                    console.warn('[Lucide] Icon render warning:', err);
+                }
+            });
+        }
+        window.scheduleLucideIcons = scheduleLucideIcons;
+
+        if (!window.__globalErrorGuardInstalled) {
+            window.__globalErrorGuardInstalled = true;
+            window.addEventListener('error', (evt) => {
+                console.error('[App Error Guard]', evt.message || evt.error);
+            });
+            window.addEventListener('unhandledrejection', (evt) => {
+                console.error('[App Promise Guard]', evt.reason);
+            });
+        }
+
+        // =========================================================================
         // 1. STORAGE KEYS & 3-LEVEL PRODUCT TREE DEFAULTS
         // =========================================================================
         const STORAGE_KEY = 'personal_jira_tracker_state_v4';
@@ -3044,7 +3097,7 @@ body.ws-hide-products [data-ws-module="product"] {
                     const legacyRaw = localStorage.getItem(legacyKey);
                     if (legacyRaw) {
                         const migrated = normalizeStateShape(JSON.parse(legacyRaw));
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+                        safeSetLocalStorage(STORAGE_KEY, JSON.stringify(migrated));
                         return migrated;
                     }
                 }
@@ -3058,7 +3111,7 @@ body.ws-hide-products [data-ws-module="product"] {
         function saveLocalState() {
             appState.updatedAt = new Date().toISOString();
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                safeSetLocalStorage(STORAGE_KEY, JSON.stringify(appState));
             } catch (err) {
                 updateSyncIndicator('Storage error', 'error');
             }
@@ -3145,8 +3198,8 @@ body.ws-hide-products [data-ws-module="product"] {
             const normalized = normalizeProductTree(sheetTree);
             appState.productTree = normalized;
             appState.productCatalog = flattenProductTreeNames(normalized);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-            localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, sig || getProductTreeSignature(normalized));
+            safeSetLocalStorage(STORAGE_KEY, JSON.stringify(appState));
+            safeSetLocalStorage(PRODUCTS_SYNC_SIG_KEY, sig || getProductTreeSignature(normalized));
             renderCurrentView();
             if (typeof refreshCampaignProductPicker === 'function' && !document.getElementById('campaignModal')?.classList.contains('hidden')) {
                 refreshCampaignProductPicker();
@@ -3177,7 +3230,7 @@ body.ws-hide-products [data-ws-module="product"] {
             try {
                 const nowIso = new Date().toISOString();
                 appState.updatedAt = nowIso;
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+                try { safeSetLocalStorage(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
 
                 const localSig = getProductTreeSignature(getProductTree());
                 const lastSyncedSig = localStorage.getItem(PRODUCTS_SYNC_SIG_KEY) || '';
@@ -3198,17 +3251,17 @@ body.ws-hide-products [data-ws-module="product"] {
 
                 const confirmedUpdatedAt = json.updatedAt || nowIso;
                 appState.updatedAt = confirmedUpdatedAt;
-                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+                try { safeSetLocalStorage(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
 
                 if (json.productsWritten) {
-                    localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, localSig);
+                    safeSetLocalStorage(PRODUCTS_SYNC_SIG_KEY, localSig);
                 } else if (Array.isArray(json.productsFromSheet) && json.productsFromSheet.length > 0) {
                     const sheetSig = getProductTreeSignature(json.productsFromSheet);
                     if (sheetSig !== localSig) {
                         applyProductTreeFromSheet(json.productsFromSheet, sheetSig);
                         showToast('อัปเดตรายชื่อ Product จากแท็บ Products แล้ว');
                     } else {
-                        localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, sheetSig);
+                        safeSetLocalStorage(PRODUCTS_SYNC_SIG_KEY, sheetSig);
                     }
                 }
 
@@ -3261,20 +3314,20 @@ body.ws-hide-products [data-ws-module="product"] {
                     if (notifyUser || !lastSyncedSig || localSig === lastSyncedSig || stateApplied) {
                         appState.productTree = normalizeProductTree(json.productsFromSheet);
                         appState.productCatalog = flattenProductTreeNames(appState.productTree);
-                        localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, sheetSig);
+                        safeSetLocalStorage(PRODUCTS_SYNC_SIG_KEY, sheetSig);
                         stateApplied = true;
                     } else if (sheetSig !== lastSyncedSig && sheetSig !== localSig) {
                         const merged = mergeProductTrees(json.productsFromSheet, getProductTree());
                         appState.productTree = merged;
                         appState.productCatalog = flattenProductTreeNames(merged);
-                        localStorage.setItem(PRODUCTS_SYNC_SIG_KEY, '');
+                        safeSetLocalStorage(PRODUCTS_SYNC_SIG_KEY, '');
                         stateApplied = true;
                         setTimeout(() => pushStateToGoogleSheet(false, true), 500);
                     }
                 }
 
                 if (stateApplied) {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    safeSetLocalStorage(STORAGE_KEY, JSON.stringify(appState));
                     renderCurrentView();
                     updateSyncIndicator('Synced from Sheet', 'cloud');
                     if (notifyUser) showToast('Pull ข้อมูลและแท็บ Products ล่าสุดสำเร็จ');
@@ -3308,13 +3361,13 @@ body.ws-hide-products [data-ws-module="product"] {
 
         function saveSyncSettings() {
             const url = document.getElementById('sheetWebAppUrlInput').value.trim();
-            localStorage.setItem(SYNC_URL_KEY, url);
+            safeSetLocalStorage(SYNC_URL_KEY, url);
             showToast('บันทึก Google Sheet Web App URL เรียบร้อย');
             if (url && isAutoSyncEnabled()) pullStateFromGoogleSheet(false);
         }
 
         function toggleAutoSyncSetting(checked) {
-            localStorage.setItem(AUTO_SYNC_KEY, String(Boolean(checked)));
+            safeSetLocalStorage(AUTO_SYNC_KEY, String(Boolean(checked)));
             showToast(checked ? 'เปิด Auto-Sync แล้ว' : 'ปิด Auto-Sync แล้ว');
         }
 
@@ -3640,7 +3693,7 @@ body.ws-hide-products [data-ws-module="product"] {
         function openProductCatalogModal() {
             renderProductTreeEditor();
             document.getElementById('productCatalogModal').classList.remove('hidden');
-            lucide.createIcons();
+            scheduleLucideIcons();
         }
 
         function closeProductCatalogModal() {
@@ -4120,7 +4173,7 @@ body.ws-hide-products [data-ws-module="product"] {
             }
             else if (appState.currentView === 'analytics') renderAnalytics();
 
-            lucide.createIcons();
+            scheduleLucideIcons();
         }
 
         // =========================================================================
@@ -4580,7 +4633,7 @@ function getCampaignStatusBadgeHTML(status) {
             renderDeliverablesEditorGrid();
             renderModalCriteriaHistory();
             modal.classList.remove('hidden');
-            lucide.createIcons();
+            scheduleLucideIcons();
 
             if (focusCriteria) {
                 setTimeout(() => document.getElementById('campCurrentCriteria')?.focus(), 80);
@@ -4922,81 +4975,12 @@ function getCampaignStatusBadgeHTML(status) {
             renderStrategyCatalogDraftRows();
         
             document.getElementById('deliverableCatalogModal').classList.remove('hidden');
-            if (window.lucide) lucide.createIcons();
+            scheduleLucideIcons();
         }
         
         function closeDeliverableCatalogModal() {
-            document.getElementById('deliverableCatalogModal').classList.add('hidden');
-        }
-        
-        function saveDeliverableCatalog(e) {
-            if (e && typeof e.preventDefault === 'function') e.preventDefault();
-        
-            const inputs = Array.from(document.querySelectorAll('.catalog-deliv-input'));
-            const baseList = Array.isArray(__catalogModalDraft) && __catalogModalDraft.length
-                ? __catalogModalDraft
-                : getDeliverableCatalog();
-            const updatedDeliv = baseList.map((item, idx) => {
-                const inp = inputs[idx];
-                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : (item.label || `รายการ ${idx + 1}`);
-                return {
-                    slot: idx + 1,
-                    key: item.key || `slot_${idx + 1}`,
-                    label: nextLabel
-                };
-            }).filter(item => item.label);
-            appState.deliverableCatalog = updatedDeliv;
-        
-            if (appState.workspaceSettings && Array.isArray(appState.workspaceSettings.catalog)) {
-                appState.workspaceSettings.catalog = updatedDeliv.map((c, idx) => ({
-                    slot: idx + 1,
-                    key: c.key,
-                    label: c.label
-                }));
-                try {
-                    if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
-                        localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(appState.workspaceSettings));
-                    }
-                } catch (_) {}
-            }
-        
-            const updatedStrat = getStrategyCatalog().map(item => ({ ...item }));
-            document.querySelectorAll('.catalog-strat-input').forEach(inp => {
-                const slot = Number(inp.dataset.slot);
-                const target = updatedStrat.find(c => Number(c.slot) === slot);
-                if (target && inp.value.trim()) {
-                    target.label = inp.value.trim();
-                }
-            });
-            appState.strategyCatalog = updatedStrat;
-        
-            if (typeof commitStateChange === 'function') commitStateChange();
-            if (typeof closeDeliverableCatalogModal === 'function') closeDeliverableCatalogModal();
-        
-            const campModal = document.getElementById('campaignModal');
-            if (campModal && !campModal.classList.contains('hidden') && typeof renderDeliverablesEditorGrid === 'function') {
-                renderDeliverablesEditorGrid();
-            }
-            if (typeof renderCurrentView === 'function') renderCurrentView();
-            if (typeof showToast === 'function') showToast('บันทึกชื่อรายการและ Strategy เรียบร้อย');
-        }
-        
-        function resetCatalogDefaults() {
-            const defaults = JSON.parse(JSON.stringify(DEFAULT_DELIVERABLE_CATALOG));
-            appState.deliverableCatalog = defaults;
-            appState.strategyCatalog = JSON.parse(JSON.stringify(DEFAULT_STRATEGY_CATALOG));
-            if (appState.workspaceSettings && typeof appState.workspaceSettings === 'object') {
-                appState.workspaceSettings.catalog = defaults.map((d, idx) => ({ slot: idx + 1, key: d.key, label: d.label }));
-                try { if (typeof WS_SETTINGS_LS_KEY !== 'undefined') localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(appState.workspaceSettings)); } catch (_) {}
-            }
-            if (typeof applyWorkspaceSettingsToUI === 'function') applyWorkspaceSettingsToUI();
-            if (typeof commitStateChange === 'function') commitStateChange();
-            openDeliverableCatalogModal();
-            if (typeof showToast === 'function') showToast('คืนค่าชื่อเริ่มต้นแล้ว');
-        }
-
-        function closeDeliverableCatalogModal() {
-            document.getElementById('deliverableCatalogModal').classList.add('hidden');
+            const modal = document.getElementById('deliverableCatalogModal');
+            if (modal) modal.classList.add('hidden');
         }
 
         function saveDeliverableCatalog(e) {
@@ -5005,40 +4989,39 @@ function getCampaignStatusBadgeHTML(status) {
             const delivInputs = Array.from(document.querySelectorAll('.catalog-deliv-input'));
             const delivBaseList = (typeof __deliverableModalDraft !== 'undefined' && Array.isArray(__deliverableModalDraft) && __deliverableModalDraft.length)
                 ? __deliverableModalDraft
-                : getDeliverableCatalog();
-            
+                : ((typeof __catalogModalDraft !== 'undefined' && Array.isArray(__catalogModalDraft) && __catalogModalDraft.length)
+                    ? __catalogModalDraft
+                    : getDeliverableCatalog());
+
             const updatedDeliv = delivBaseList.map((item, idx) => {
                 const inp = delivInputs[idx] || document.querySelector(`.catalog-deliv-input[data-slot="${item.slot}"]`);
-                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : String(item.label || '').trim();
+                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : (String(item.label || '').trim() || `รายการ ${idx + 1}`);
                 return {
                     slot: idx + 1,
                     key: item.key || `slot_${idx + 1}`,
                     label: nextLabel
                 };
             }).filter(item => item.label);
-            
             appState.deliverableCatalog = updatedDeliv;
 
-            if (appState.workspaceSettings && Array.isArray(appState.workspaceSettings.catalog)) {
+            if (appState.workspaceSettings && typeof appState.workspaceSettings === 'object') {
                 appState.workspaceSettings.catalog = updatedDeliv.map((c, idx) => ({
                     slot: idx + 1,
                     key: c.key,
                     label: c.label
                 }));
-                try {
-                    if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
-                        localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(appState.workspaceSettings));
-                    }
-                } catch (_) {}
+                if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
+                    safeSetLocalStorage(WS_SETTINGS_LS_KEY, JSON.stringify(appState.workspaceSettings));
+                }
             }
 
             const stratInputs = Array.from(document.querySelectorAll('.catalog-strat-input'));
-            const stratBaseList = Array.isArray(__strategyModalDraft) && __strategyModalDraft.length
+            const stratBaseList = (typeof __strategyModalDraft !== 'undefined' && Array.isArray(__strategyModalDraft) && __strategyModalDraft.length)
                 ? __strategyModalDraft
                 : getStrategyCatalog();
             const updatedStrat = stratBaseList.map((item, idx) => {
-                const inp = stratInputs[idx];
-                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : (item.label || `Strategy ${idx + 1}`);
+                const inp = stratInputs[idx] || document.querySelector(`.catalog-strat-input[data-slot="${item.slot}"]`);
+                const nextLabel = (inp && inp.value.trim()) ? inp.value.trim() : (String(item.label || '').trim() || `Strategy ${idx + 1}`);
                 return {
                     slot: idx + 1,
                     key: item.key || `strategy_${idx + 1}`,
@@ -5047,22 +5030,32 @@ function getCampaignStatusBadgeHTML(status) {
             }).filter(item => item.label);
             appState.strategyCatalog = updatedStrat;
 
+            if (typeof applyWorkspaceSettingsToUI === 'function') applyWorkspaceSettingsToUI();
             if (typeof commitStateChange === 'function') commitStateChange();
-            if (typeof closeDeliverableCatalogModal === 'function') closeDeliverableCatalogModal();
+            closeDeliverableCatalogModal();
 
             const campModal = document.getElementById('campaignModal');
             if (campModal && !campModal.classList.contains('hidden') && typeof renderDeliverablesEditorGrid === 'function') {
                 renderDeliverablesEditorGrid();
             }
             if (typeof renderCurrentView === 'function') renderCurrentView();
-            if (typeof showToast === 'function') showToast('บันทึกชื่อรายการ 1–11 และ Strategy เรียบร้อย');
+            if (typeof showToast === 'function') showToast('บันทึกชื่อรายการและ Strategy เรียบร้อย');
         }
 
         function resetCatalogDefaults() {
-            appState.deliverableCatalog = JSON.parse(JSON.stringify(DEFAULT_DELIVERABLE_CATALOG));
+            const defaults = JSON.parse(JSON.stringify(DEFAULT_DELIVERABLE_CATALOG));
+            appState.deliverableCatalog = defaults;
             appState.strategyCatalog = JSON.parse(JSON.stringify(DEFAULT_STRATEGY_CATALOG));
+            if (appState.workspaceSettings && typeof appState.workspaceSettings === 'object') {
+                appState.workspaceSettings.catalog = defaults.map((d, idx) => ({ slot: idx + 1, key: d.key, label: d.label }));
+                if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
+                    safeSetLocalStorage(WS_SETTINGS_LS_KEY, JSON.stringify(appState.workspaceSettings));
+                }
+            }
+            if (typeof applyWorkspaceSettingsToUI === 'function') applyWorkspaceSettingsToUI();
+            if (typeof commitStateChange === 'function') commitStateChange();
             openDeliverableCatalogModal();
-            showToast('คืนค่าชื่อเริ่มต้นแล้ว');
+            if (typeof showToast === 'function') showToast('คืนค่าชื่อเริ่มต้นแล้ว');
         }
 // =========================================================================
         // 7. MEETINGS & IMPACT HUB + MODAL
@@ -5259,7 +5252,7 @@ function getCampaignStatusBadgeHTML(status) {
             renderMeetingMultiChannelsBox();
             previewMeetingAutoImpact();
             modal.classList.remove('hidden');
-            lucide.createIcons();
+            scheduleLucideIcons();
         }
 
         function closeMeetingModal() {
@@ -5856,7 +5849,7 @@ function getCampaignStatusBadgeHTML(status) {
             else if (mode === 'week') renderWeeklyCalendar(anchorDate, visibleItems);
             else renderDailyCalendar(anchorDate, visibleItems);
 
-            lucide.createIcons();
+            scheduleLucideIcons();
 
             if (mode === 'week' || mode === 'day') {
                 const scrollKey = `${mode}:${appState.calendarDate}`;
@@ -6407,7 +6400,7 @@ function getCampaignStatusBadgeHTML(status) {
             }
             recalculateIssueBackwardStart();
             modal.classList.remove('hidden');
-            lucide.createIcons();
+            scheduleLucideIcons();
         }
 
         function closeIssueModal() {
@@ -6482,7 +6475,7 @@ function getCampaignStatusBadgeHTML(status) {
             }
 
             document.getElementById('busyBlockModal').classList.remove('hidden');
-            lucide.createIcons();
+            scheduleLucideIcons();
         }
         function closeBusyBlockModal() {
             document.getElementById('busyBlockModal').classList.add('hidden');
@@ -6664,7 +6657,7 @@ function getCampaignStatusBadgeHTML(status) {
         function persistDeliverableTemplates() {
             const map = getDeliverableTemplatesMap();
             try {
-                localStorage.setItem(DELIVERABLE_TPL_LS_KEY, JSON.stringify(map));
+                safeSetLocalStorage(DELIVERABLE_TPL_LS_KEY, JSON.stringify(map));
             } catch (e) {}
             commitStateChange();
         }
@@ -6676,7 +6669,7 @@ function getCampaignStatusBadgeHTML(status) {
                 const res = _origNormalizeStateShape(raw);
                 if (raw && raw.deliverableTemplates && typeof raw.deliverableTemplates === 'object') {
                     res.deliverableTemplates = raw.deliverableTemplates;
-                    try { localStorage.setItem(DELIVERABLE_TPL_LS_KEY, JSON.stringify(raw.deliverableTemplates)); } catch (e) {}
+                    try { safeSetLocalStorage(DELIVERABLE_TPL_LS_KEY, JSON.stringify(raw.deliverableTemplates)); } catch (e) {}
                 } else {
                     try {
                         const localTpls = JSON.parse(localStorage.getItem(DELIVERABLE_TPL_LS_KEY) || '{}');
@@ -7236,20 +7229,6 @@ function getCampaignStatusBadgeHTML(status) {
             };
 
             const dailyLoad = {};
-            function diffDaysYMD(startYMD, endYMD) {
-                const parseUTC = (val) => {
-                    const raw = String(val || '').trim();
-                    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-                    if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-                    const dt = new Date(raw);
-                    if (Number.isNaN(dt.getTime())) return NaN;
-                    return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
-                };
-                const a = parseUTC(startYMD);
-                const b = parseUTC(endYMD);
-                if (Number.isNaN(a) || Number.isNaN(b)) return 0;
-                return Math.round((b - a) / 86400000);
-            }
             const addLoadRange = (sYMD, eYMD) => {
                 if (!sYMD && !eYMD) return;
                 const s = sYMD || eYMD;
@@ -7446,21 +7425,6 @@ function getCampaignStatusBadgeHTML(status) {
             };
         }
     
-        function ensureGanttRangeInitialized() {
-            if (typeof ganttRangeStart === 'undefined' || !ganttRangeStart) {
-                const now = new Date();
-                const start = new Date(now.getFullYear(), now.getMonth(), 1);
-                const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                const toYMD = (dt) => {
-                    const y = dt.getFullYear();
-                    const m = String(dt.getMonth() + 1).padStart(2, '0');
-                    const d = String(dt.getDate()).padStart(2, '0');
-                    return `${y}-${m}-${d}`;
-                };
-                window.ganttRangeStart = toYMD(start);
-                window.ganttRangeEnd = toYMD(end);
-            }
-        }
 
         /* =========================================================
          * GANTT & TIMELINE UNIFIED CONTROLLER (ALL-IN-ONE FIX)
@@ -7974,49 +7938,7 @@ function getCampaignStatusBadgeHTML(status) {
             document.getElementById('gantt-kpi-peak-sub').textContent = kpis.peakDateYMD ? 'คลิกเพื่อเลื่อนไปดูวันนั้น' : 'ยังไม่มีงานซ้อนทับ';
 
 
-            function diffDaysYMD(startYMD, endYMD) {
-                const parseUTC = (val) => {
-                    const raw = String(val || '').trim();
-                    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-                    if (m) return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-                    const dt = new Date(raw);
-                    if (Number.isNaN(dt.getTime())) return NaN;
-                    return Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate());
-                };
-                const a = parseUTC(startYMD);
-                const b = parseUTC(endYMD);
-                if (Number.isNaN(a) || Number.isNaN(b)) return 0;
-                return Math.round((b - a) / 86400000);
-            }
-            window.diffDaysYMD = diffDaysYMD;
-
-            function getGanttDayWidth() {
-                const zoom = (typeof ganttState !== 'undefined' && ganttState && ganttState.zoom)
-                    ? String(ganttState.zoom)
-                    : 'day';
-                if (zoom === 'week' || zoom === 'กลาง') return 18;
-                if (zoom === 'month' || zoom === 'overview' || zoom === 'ภาพรวม') return 8;
-                return 36;
-            }
-            window.getGanttDayWidth = getGanttDayWidth;
-
-            function ensureGanttRangeInitialized() {
-                if (typeof ganttState === 'undefined' || !ganttState) return;
-                const toYMD = (dt) => {
-                    const y = dt.getFullYear();
-                    const m = String(dt.getMonth() + 1).padStart(2, '0');
-                    const d = String(dt.getDate()).padStart(2, '0');
-                    return `${y}-${m}-${d}`;
-                };
-                if (!ganttState.startDate || !ganttState.endDate) {
-                    const anchor = ganttState.anchorDate ? new Date(ganttState.anchorDate) : new Date();
-                    const base = Number.isNaN(anchor.getTime()) ? new Date() : anchor;
-                    const start = new Date(base.getFullYear(), base.getMonth(), base.getDate() - 3);
-                    const end = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 10);
-                    ganttState.startDate = ganttState.startDate || toYMD(start);
-                    ganttState.endDate = ganttState.endDate || toYMD(end);
-                }
-            }
+            ensureGanttRangeInitialized();
         
             const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
             const dayW = getGanttDayWidth();
@@ -8159,33 +8081,6 @@ function getCampaignStatusBadgeHTML(status) {
                 `;
             };
 
-            function calcGanttBarRect(startYMD, endYMD, totalDays, dayW) {
-                const safeTotalDays = Math.max(1, Number(totalDays) || 14);
-                const safeDayW = Math.max(4, Number(dayW) || 36);
-                const rangeStart = (typeof ganttState !== 'undefined' && ganttState && ganttState.startDate)
-                    ? ganttState.startDate
-                    : (typeof ganttRangeStart !== 'undefined' ? ganttRangeStart : '');
-            
-                if (!startYMD && !endYMD) {
-                    return { left: 0, width: 0, visible: false };
-                }
-            
-                const s = startYMD || endYMD;
-                const e = endYMD || startYMD;
-                const rawStartOffset = rangeStart && typeof diffDaysYMD === 'function' ? diffDaysYMD(rangeStart, s) : 0;
-                const spanDays = typeof diffDaysYMD === 'function' ? Math.max(1, diffDaysYMD(s, e) + 1) : 1;
-            
-                const startIdx = Math.max(0, Math.min(safeTotalDays - 1, rawStartOffset));
-                const endIdx = Math.max(startIdx, Math.min(safeTotalDays - 1, rawStartOffset + spanDays - 1));
-                const visibleSpan = endIdx - startIdx + 1;
-            
-                return {
-                    left: startIdx * safeDayW,
-                    width: Math.max(safeDayW * 0.6, visibleSpan * safeDayW),
-                    visible: rawStartOffset + spanDays > 0 && rawStartOffset < safeTotalDays
-                };
-            }
-            window.calcGanttBarRect = calcGanttBarRect;
 
         
                 const rowsHTML = [];
@@ -8413,31 +8308,6 @@ function getCampaignStatusBadgeHTML(status) {
                 container.innerHTML = `<div style="width:${totalW}px;">${headerHTML}${rowsHTML.join('')}</div>`;
             }
 
-            function scrollGanttToDate(targetYMD) {
-                const container =
-                    document.getElementById('ganttScrollContainer') ||
-                    document.querySelector('[data-gantt-scroll]') ||
-                    document.querySelector('.gantt-scroll-container') ||
-                    document.querySelector('.gantt-body');
-                if (!container) return;
-            
-                const dayW = typeof getGanttDayWidth === 'function' ? getGanttDayWidth() : 36;
-                const rangeStart =
-                    (typeof ganttState !== 'undefined' && ganttState && (ganttState.startDate || ganttState.anchorDate)) ||
-                    (typeof ganttRangeStart !== 'undefined' && ganttRangeStart) ||
-                    '';
-            
-                if (targetYMD && rangeStart && typeof diffDaysYMD === 'function') {
-                    const offsetDays = Math.max(0, diffDaysYMD(rangeStart, targetYMD));
-                    container.scrollTo({
-                        left: Math.max(0, offsetDays * dayW - container.clientWidth * 0.25),
-                        behavior: 'smooth'
-                    });
-                } else if (!targetYMD) {
-                    container.scrollTo({ left: 0, behavior: 'smooth' });
-                }
-            }
-            window.scrollGanttToDate = scrollGanttToDate;
             
             const scrollKey = `${ganttState.startDate}:${ganttState.zoom}`;
             if (hasToday && ganttState.lastAutoScrollKey !== scrollKey) {
@@ -8446,358 +8316,6 @@ function getCampaignStatusBadgeHTML(status) {
             }
         };
 
-        /* =========================================================
- * GANTT & TIMELINE UNIFIED CONTROLLER (ALL-IN-ONE FIX)
- * ========================================================= */
-
-function getLocalTodayYMD() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-window.getLocalTodayYMD = getLocalTodayYMD;
-
-function parseYMDToUTC(ymd) {
-    if (!ymd) return NaN;
-    const raw = String(ymd).trim();
-    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (m) {
-        return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-    }
-    const dt = new Date(raw);
-    if (Number.isNaN(dt.getTime())) return NaN;
-    return Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate());
-}
-
-function formatUTCtoYMD(utcMs) {
-    const dt = new Date(utcMs);
-    const y = dt.getUTCFullYear();
-    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
-    const d = String(dt.getUTCDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-}
-
-function addDaysYMD(ymd, deltaDays) {
-    const base = parseYMDToUTC(ymd);
-    const startUtc = Number.isNaN(base) ? parseYMDToUTC(getLocalTodayYMD()) : base;
-    return formatUTCtoYMD(startUtc + (Number(deltaDays) || 0) * 86400000);
-}
-window.addDaysYMD = addDaysYMD;
-
-function diffDaysYMD(startYMD, endYMD) {
-    const a = parseYMDToUTC(startYMD);
-    const b = parseYMDToUTC(endYMD);
-    if (Number.isNaN(a) || Number.isNaN(b)) return 0;
-    return Math.round((b - a) / 86400000);
-}
-window.diffDaysYMD = diffDaysYMD;
-
-if (typeof window.ganttState === 'undefined' || !window.ganttState) {
-    window.ganttState = {};
-}
-var ganttState = window.ganttState;
-
-if (typeof ganttState.zoom !== 'string' || !ganttState.zoom) {
-    ganttState.zoom = 'day';
-}
-if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
-    ganttState.collapsed = {};
-}
-
-function normalizeGanttZoom(mode) {
-    const val = String(mode || '').toLowerCase().trim();
-    if (val === 'week' || val === 'กลาง' || val.includes('กลาง')) return 'week';
-    if (val === 'month' || val === 'overview' || val === 'ภาพรวม' || val.includes('ภาพรวม')) return 'month';
-    return 'day';
-}
-
-function getGanttDayWidth() {
-    const z = normalizeGanttZoom(ganttState.zoom);
-    if (z === 'week') return 22;
-    if (z === 'month') return 12;
-    return 44;
-}
-window.getGanttDayWidth = getGanttDayWidth;
-
-function syncGanttRangeVars(startYMD, endYMD) {
-    ganttState.startDate = startYMD;
-    ganttState.endDate = endYMD;
-    window.ganttRangeStart = startYMD;
-    window.ganttRangeEnd = endYMD;
-}
-
-function ensureGanttRangeInitialized(forceResetToToday = false) {
-    const today = getLocalTodayYMD();
-    const z = normalizeGanttZoom(ganttState.zoom);
-    const spanByZoom = z === 'month' ? 60 : (z === 'week' ? 28 : 18);
-
-    if (forceResetToToday || !ganttState.startDate || !ganttState.endDate) {
-        const start = addDaysYMD(today, -3);
-        const end = addDaysYMD(start, spanByZoom - 1);
-        syncGanttRangeVars(start, end);
-        return;
-    }
-
-    const currentSpan = diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1;
-    if (currentSpan < 7 || currentSpan > 240) {
-        const start = addDaysYMD(today, -3);
-        const end = addDaysYMD(start, spanByZoom - 1);
-        syncGanttRangeVars(start, end);
-    } else {
-        syncGanttRangeVars(ganttState.startDate, ganttState.endDate);
-    }
-}
-window.ensureGanttRangeInitialized = ensureGanttRangeInitialized;
-
-function shiftGanttRange(deltaDays) {
-    ensureGanttRangeInitialized(false);
-    const days = Number(deltaDays) || 0;
-    const nextStart = addDaysYMD(ganttState.startDate, days);
-    const nextEnd = addDaysYMD(ganttState.endDate, days);
-    syncGanttRangeVars(nextStart, nextEnd);
-    if (typeof renderGanttChart === 'function') renderGanttChart();
-}
-window.shiftGanttRange = shiftGanttRange;
-
-function jumpGanttToToday() {
-    const today = getLocalTodayYMD();
-    const z = normalizeGanttZoom(ganttState.zoom);
-    const spanByZoom = z === 'month' ? 60 : (z === 'week' ? 28 : 18);
-    const start = addDaysYMD(today, -3);
-    const end = addDaysYMD(start, spanByZoom - 1);
-    syncGanttRangeVars(start, end);
-    if (typeof renderGanttChart === 'function') renderGanttChart();
-    if (typeof scrollGanttToDate === 'function') scrollGanttToDate(today);
-}
-window.jumpGanttToToday = jumpGanttToToday;
-
-function setGanttZoomMode(mode) {
-    ganttState.zoom = normalizeGanttZoom(mode);
-    const today = getLocalTodayYMD();
-    const spanByZoom = ganttState.zoom === 'month' ? 60 : (ganttState.zoom === 'week' ? 28 : 18);
-    const anchor = (ganttState.startDate && diffDaysYMD(ganttState.startDate, today) >= 0 && diffDaysYMD(today, ganttState.endDate || '') >= 0)
-        ? ganttState.startDate
-        : addDaysYMD(today, -3);
-    syncGanttRangeVars(anchor, addDaysYMD(anchor, spanByZoom - 1));
-    if (typeof renderGanttChart === 'function') renderGanttChart();
-    updateGanttZoomButtonsUI();
-}
-window.setGanttZoomMode = setGanttZoomMode;
-
-function updateGanttZoomButtonsUI() {
-    const activeZoom = normalizeGanttZoom(ganttState.zoom);
-    document.querySelectorAll('button, [role="button"]').forEach(btn => {
-        const txt = (btn.textContent || '').trim();
-        const dataZoom = btn.getAttribute('data-zoom') || btn.dataset.zoom || '';
-        let btnMode = null;
-        if (dataZoom) btnMode = normalizeGanttZoom(dataZoom);
-        else if (txt.includes('ละเอียด') || txt === 'วัน') btnMode = 'day';
-        else if (txt === 'กลาง' || txt.includes('กลาง')) btnMode = 'week';
-        else if (txt.includes('ภาพรวม')) btnMode = 'month';
-
-        if (btnMode) {
-            const isActive = btnMode === activeZoom;
-            btn.classList.toggle('active', isActive);
-            btn.classList.toggle('is-active', isActive);
-            btn.setAttribute('aria-pressed', String(isActive));
-        }
-    });
-}
-
-function setAllGanttCollapsed(collapsedState, modelData) {
-    const target = Boolean(collapsedState);
-    ganttState.collapsed = {};
-
-    const sourceModel = modelData || window.lastGanttModel || window.ganttModel;
-    if (sourceModel && Array.isArray(sourceModel.campaignGroups)) {
-        sourceModel.campaignGroups.forEach(group => {
-            const campId = group?.campaign?.id || group?.id;
-            if (campId) {
-                ganttState.collapsed[campId] = target;
-                ganttState.collapsed[`camp_${campId}`] = target;
-            }
-            if (Array.isArray(group?.deliverables)) {
-                group.deliverables.forEach(deliv => {
-                    const dId = deliv?.id || deliv?.code;
-                    if (dId) {
-                        ganttState.collapsed[dId] = target;
-                        ganttState.collapsed[`deliv_${dId}`] = target;
-                        if (campId) ganttState.collapsed[`${campId}__${dId}`] = target;
-                    }
-                });
-            }
-        });
-    }
-
-    if (!target) {
-        ganttState.collapsed = {};
-    }
-
-    if (typeof renderGanttChart === 'function') renderGanttChart();
-}
-window.setAllGanttCollapsed = setAllGanttCollapsed;
-
-function calcGanttBarRect(startYMD, endYMD, totalDays, dayW) {
-    ensureGanttRangeInitialized(false);
-    const safeTotal = Math.max(1, Number(totalDays) || 18);
-    const safeW = Math.max(8, Number(dayW) || getGanttDayWidth());
-    const rangeStart = ganttState.startDate || getLocalTodayYMD();
-
-    if (!startYMD && !endYMD) {
-        return { left: 0, width: 0, visible: false };
-    }
-    const s = startYMD || endYMD;
-    const e = endYMD || startYMD;
-    const startOffset = diffDaysYMD(rangeStart, s);
-    const spanDays = Math.max(1, diffDaysYMD(s, e) + 1);
-
-    const clampedStart = Math.max(0, Math.min(safeTotal - 1, startOffset));
-    const clampedEnd = Math.max(clampedStart, Math.min(safeTotal - 1, startOffset + spanDays - 1));
-    const visibleDays = clampedEnd - clampedStart + 1;
-
-    return {
-        left: clampedStart * safeW,
-        width: Math.max(Math.min(safeW, 24), visibleDays * safeW),
-        visible: (startOffset + spanDays > 0) && (startOffset < safeTotal)
-    };
-}
-window.calcGanttBarRect = calcGanttBarRect;
-
-function scrollGanttToDate(targetYMD) {
-    ensureGanttRangeInitialized(false);
-    const container =
-        document.getElementById('ganttScrollContainer') ||
-        document.getElementById('ganttTimelineScroll') ||
-        document.querySelector('[data-gantt-scroll]') ||
-        document.querySelector('.gantt-scroll-container') ||
-        document.querySelector('.gantt-timeline-scroll') ||
-        document.querySelector('.gantt-chart-scroll');
-
-    if (!container) return;
-
-    const dayW = getGanttDayWidth();
-    const rangeStart = ganttState.startDate || getLocalTodayYMD();
-    const ymd = targetYMD || getLocalTodayYMD();
-    const offsetDays = Math.max(0, diffDaysYMD(rangeStart, ymd));
-    const targetLeft = Math.max(0, offsetDays * dayW - Math.floor(container.clientWidth * 0.25));
-
-    if (typeof container.scrollTo === 'function') {
-        container.scrollTo({ left: targetLeft, behavior: 'smooth' });
-    } else {
-        container.scrollLeft = targetLeft;
-    }
-}
-window.scrollGanttToDate = scrollGanttToDate;
-
-function computePeakWorkloadRange(tasksOrItems = []) {
-    const activeItems = (Array.isArray(tasksOrItems) ? tasksOrItems : []).filter(item => {
-        if (!item) return false;
-        const status = String(item.status || item.state || '').toLowerCase();
-        const isDone = item.done === true || status === 'done' || status === 'completed' || status.includes('เสร็จ');
-        const isMeeting = String(item.type || item.kind || '').toLowerCase().includes('meet');
-        return !isDone && !isMeeting;
-    });
-
-    const dayCounts = new Map();
-    activeItems.forEach(item => {
-        const start = item.startDate || item.start || item.dueDate || item.due;
-        const end = item.endDate || item.end || item.dueDate || item.due || start;
-        if (!start) return;
-        const days = Math.min(31, Math.max(1, diffDaysYMD(start, end) + 1));
-        for (let i = 0; i < days; i++) {
-            const d = addDaysYMD(start, i);
-            dayCounts.set(d, (dayCounts.get(d) || 0) + 1);
-        }
-    });
-
-    let bestStart = null;
-    let bestEnd = null;
-    let maxCount = 0;
-
-    const sortedDays = Array.from(dayCounts.keys()).sort();
-    sortedDays.forEach(day => {
-        const cnt = dayCounts.get(day) || 0;
-        if (cnt > maxCount) {
-            maxCount = cnt;
-            bestStart = day;
-            bestEnd = day;
-        } else if (cnt === maxCount && maxCount > 0 && bestEnd && diffDaysYMD(bestEnd, day) === 1) {
-            bestEnd = day;
-        }
-    });
-
-    return {
-        startDate: bestStart,
-        endDate: bestEnd,
-        count: maxCount,
-        label: maxCount > 0
-            ? (bestStart === bestEnd ? `${bestStart} (${maxCount} งานค้าง)` : `${bestStart.slice(5)}–${bestEnd.slice(5)} (${maxCount} งานค้าง)`)
-            : 'ไม่มีงานค้างชนกัน'
-    };
-}
-window.computePeakWorkloadRange = computePeakWorkloadRange;
-
-/* Auto-bind Timeline controls safely without duplicating handlers */
-if (!window.__ganttUnifiedControlsBound) {
-    window.__ganttUnifiedControlsBound = true;
-    document.addEventListener('click', (e) => {
-        const btn = e.target.closest('button, [role="button"]');
-        if (!btn) return;
-        const txt = (btn.textContent || '').trim();
-        const aria = (btn.getAttribute('aria-label') || '').trim();
-        const title = (btn.getAttribute('title') || '').trim();
-
-        // Zoom buttons
-        if (txt.includes('ละเอียด') || btn.dataset.zoom === 'day') {
-            e.preventDefault();
-            setGanttZoomMode('day');
-            return;
-        }
-        if (txt === 'กลาง' || btn.dataset.zoom === 'week') {
-            e.preventDefault();
-            setGanttZoomMode('week');
-            return;
-        }
-        if (txt.includes('ภาพรวม') || btn.dataset.zoom === 'month') {
-            e.preventDefault();
-            setGanttZoomMode('month');
-            return;
-        }
-
-        // Expand / Collapse all
-        if (txt.includes('กางทั้งหมด')) {
-            e.preventDefault();
-            setAllGanttCollapsed(false);
-            return;
-        }
-        if (txt.includes('พับทั้งหมด')) {
-            e.preventDefault();
-            setAllGanttCollapsed(true);
-            return;
-        }
-
-        // Today / Prev / Next range
-        if (txt === 'วันนี้' || title.includes('วันนี้')) {
-            e.preventDefault();
-            jumpGanttToToday();
-            return;
-        }
-        if (txt === '◀' || txt === '‹' || aria.includes('ก่อนหน้า') || title.includes('ก่อนหน้า')) {
-            e.preventDefault();
-            const step = normalizeGanttZoom(ganttState.zoom) === 'month' ? -14 : -7;
-            shiftGanttRange(step);
-            return;
-        }
-        if (txt === '▶' || txt === '›' || aria.includes('ถัดไป') || title.includes('ถัดไป')) {
-            e.preventDefault();
-            const step = normalizeGanttZoom(ganttState.zoom) === 'month' ? 14 : 7;
-            shiftGanttRange(step);
-            return;
-        }
-    });
-}
 
 
 
@@ -8920,19 +8438,6 @@ if (!window.__ganttUnifiedControlsBound) {
             if (holidaySet.has(ymd)) return 0;
             const mtgHrs = skipMeetings ? (meetingHoursMap[ymd] || 0) : 0;
             return Math.max(0, Math.round((WORK_HOURS_PER_DAY - mtgHrs) * 100) / 100);
-        }
-        function addDaysYMD(ymd, deltaDays) {
-            const raw = String(ymd || '').trim();
-            const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
-            const baseDate = match
-                ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
-                : new Date(raw);
-            if (Number.isNaN(baseDate.getTime())) return '';
-            baseDate.setUTCDate(baseDate.getUTCDate() + Number(deltaDays || 0));
-            const y = baseDate.getUTCFullYear();
-            const m = String(baseDate.getUTCMonth() + 1).padStart(2, '0');
-            const d = String(baseDate.getUTCDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
         }
         function findPrevWorkingDayWithHours(startYMD, holidaySet, meetingHoursMap, skipMeetings) {
             let cur = startYMD;
@@ -9927,7 +9432,7 @@ if (!window.__ganttUnifiedControlsBound) {
                 const res = _prevNormalizeState16(raw);
                 if (raw && raw.workspaceSettings && typeof raw.workspaceSettings === 'object') {
                     res.workspaceSettings = cloneWorkspaceSettings(raw.workspaceSettings);
-                    try { localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(res.workspaceSettings)); } catch (e) {}
+                    try { safeSetLocalStorage(WS_SETTINGS_LS_KEY, JSON.stringify(res.workspaceSettings)); } catch (e) {}
                 } else {
                     try {
                         const localWs = JSON.parse(localStorage.getItem(WS_SETTINGS_LS_KEY) || 'null');
@@ -10051,11 +9556,11 @@ if (!window.__ganttUnifiedControlsBound) {
           }
         
           try {
-            localStorage.setItem(
+            safeSetLocalStorage(
               WORKSPACE_ACCENT_KEY,
               JSON.stringify({ accent: accentHex, hover: resolvedHover, soft: resolvedSoft })
             );
-            localStorage.setItem('ws_accent_color', accentHex);
+            safeSetLocalStorage('ws_accent_color', accentHex);
           } catch (e) {}
         }
         
@@ -10193,7 +9698,7 @@ function saveWorkspaceSettings() {
                 key: item.key || `slot_${idx + 1}`,
                 label: item.label
             }));
-            try { localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(cleaned)); } catch (e) {}
+            try { safeSetLocalStorage(WS_SETTINGS_LS_KEY, JSON.stringify(cleaned)); } catch (e) {}
 
             applyWorkspaceSettingsToUI();
             if (typeof populateDeliverableKeyDropdown === 'function') populateDeliverableKeyDropdown();
@@ -10400,7 +9905,7 @@ function saveWorkspaceSettings() {
             injectResponsiveStabilizerCSSAndHeaderBtn();
             applyWorkspaceSettingsToUI();
             if (window.lucide && typeof lucide.createIcons === 'function') {
-                lucide.createIcons();
+                scheduleLucideIcons();
             }
         }
 
@@ -10448,7 +9953,7 @@ function saveWorkspaceSettings() {
             ws.catalog = normalized.map(d => ({ ...d }));
             try {
               if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
-                localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(ws));
+                safeSetLocalStorage(WS_SETTINGS_LS_KEY, JSON.stringify(ws));
               }
             } catch (_) {}
           }
@@ -10483,7 +9988,7 @@ function saveWorkspaceSettings() {
               }));
               try {
                 if (typeof WS_SETTINGS_LS_KEY !== 'undefined') {
-                  localStorage.setItem(WS_SETTINGS_LS_KEY, JSON.stringify(ws));
+                  safeSetLocalStorage(WS_SETTINGS_LS_KEY, JSON.stringify(ws));
                 }
               } catch (_) {}
               if (typeof commitStateChange === 'function') commitStateChange();
@@ -10542,7 +10047,7 @@ function saveWorkspaceSettings() {
         
             if (persist) {
               try {
-                localStorage.setItem(STORAGE_KEY, currentMode);
+                safeSetLocalStorage(STORAGE_KEY, currentMode);
               } catch (e) {}
             }
         
@@ -10560,7 +10065,7 @@ function saveWorkspaceSettings() {
             document.documentElement.style.setProperty('--accent', hexColor);
             if (persist) {
               try {
-                localStorage.setItem(ACCENT_KEY, hexColor);
+                safeSetLocalStorage(ACCENT_KEY, hexColor);
               } catch (e) {}
             }
           }
