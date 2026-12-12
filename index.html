@@ -195,70 +195,70 @@
   }
 
   /* ==================== DARK MODE THEME ADAPTATION ==================== */
-  :root[data-theme="dark"] body {
-    background-color: #0b1120;
-    color: #f8fafc;
-  }
+  /* ==================== CLEAN DARK MODE (NO COLOR CLASH) ==================== */
+:root[data-theme="dark"] body {
+  background-color: #0b1120;
+  color: #f8fafc;
+}
 
-  :root[data-theme="dark"] header,
-  :root[data-theme="dark"] nav,
-  :root[data-theme="dark"] .bg-white {
-    background-color: #111827 !important;
-    color: #f8fafc !important;
-    border-color: #1f2937 !important;
-  }
+:root[data-theme="dark"] header,
+:root[data-theme="dark"] nav,
+:root[data-theme="dark"] .bg-white {
+  background-color: #111827 !important;
+  color: #f8fafc !important;
+  border-color: #1f2937 !important;
+}
 
-  :root[data-theme="dark"] .bg-slate-50,
-  :root[data-theme="dark"] .bg-gray-50,
-  :root[data-theme="dark"] .bg-slate-100,
-  :root[data-theme="dark"] .bg-gray-100 {
-    background-color: #1e293b !important;
-    color: #e2e8f0 !important;
-    border-color: #334155 !important;
-  }
+:root[data-theme="dark"] .bg-slate-50,
+:root[data-theme="dark"] .bg-gray-50 {
+  background-color: #162032 !important;
+  color: #f1f5f9 !important;
+  border-color: #263349 !important;
+}
 
-  :root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
-  :root[data-theme="dark"] select,
-  :root[data-theme="dark"] textarea {
-    background-color: #0f172a !important;
-    color: #f8fafc !important;
-    border-color: #334155 !important;
-  }
+:root[data-theme="dark"] .bg-slate-100,
+:root[data-theme="dark"] .bg-gray-100 {
+  background-color: #1e293b !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
 
-  :root[data-theme="dark"] .text-slate-900,
-  :root[data-theme="dark"] .text-slate-800,
-  :root[data-theme="dark"] .text-gray-900,
-  :root[data-theme="dark"] .text-gray-800 {
-    color: #f8fafc !important;
-  }
+:root[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]),
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
 
-  :root[data-theme="dark"] .text-slate-700,
-  :root[data-theme="dark"] .text-slate-600,
-  :root[data-theme="dark"] .text-gray-700,
-  :root[data-theme="dark"] .text-gray-600 {
-    color: #e2e8f0 !important;
-  }
+/* ปรับตัวอักษรในกล่องย่อยให้สว่างอ่านออกง่าย ไม่กลืนกับพื้น */
+:root[data-theme="dark"] .text-slate-900,
+:root[data-theme="dark"] .text-slate-800,
+:root[data-theme="dark"] .text-gray-900,
+:root[data-theme="dark"] .text-gray-800 {
+  color: #f8fafc !important;
+}
 
-  :root[data-theme="dark"] .text-slate-500,
-  :root[data-theme="dark"] .text-slate-400,
-  :root[data-theme="dark"] .text-gray-500,
-  :root[data-theme="dark"] .text-gray-400 {
-    color: #cbd5e1 !important;
-  }
+:root[data-theme="dark"] .text-slate-700,
+:root[data-theme="dark"] .text-slate-600,
+:root[data-theme="dark"] .text-gray-700,
+:root[data-theme="dark"] .text-gray-600 {
+  color: #e2e8f0 !important;
+}
 
-  :root[data-theme="dark"] [class*="bg-"][class*="-900"] p,
-  :root[data-theme="dark"] [class*="bg-"][class*="-950"] p,
-  :root[data-theme="dark"] [class*="bg-"][class*="-900"] span:not([class*="bg-"]),
-  :root[data-theme="dark"] [class*="bg-"][class*="-950"] span:not([class*="bg-"]) {
-    color: #e2e8f0;
-  }
+:root[data-theme="dark"] .text-slate-500,
+:root[data-theme="dark"] .text-slate-400,
+:root[data-theme="dark"] .text-gray-500,
+:root[data-theme="dark"] .text-gray-400 {
+  color: #94a3b8 !important;
+}
 
-  :root[data-theme="dark"] .border-slate-200,
-  :root[data-theme="dark"] .border-slate-100,
-  :root[data-theme="dark"] .border-gray-200,
-  :root[data-theme="dark"] .border-gray-100 {
-    border-color: #1e293b !important;
-  }
+:root[data-theme="dark"] .border-slate-200,
+:root[data-theme="dark"] .border-slate-100,
+:root[data-theme="dark"] .border-gray-200,
+:root[data-theme="dark"] .border-gray-100 {
+  border-color: #1e293b !important;
+}
 
   /* ==================== SCROLLBAR & WIDGETS ==================== */
   ::-webkit-scrollbar {
@@ -8868,4 +8868,12 @@ function getCampaignStatusBadgeHTML(status) {
         ThemeManager.init();
     </script>
 </body>
+
+<footer class="mt-10 border-t border-slate-200 dark:border-slate-800 py-4 px-4 text-xs text-slate-500 dark:text-slate-400">
+  <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+    <div>© 2026 Work &amp; Requirement Hub. All rights reserved.</div>
+    <div>Internal Workspace • รองรับการใช้งานบนเบราว์เซอร์สมัยใหม่ทุกขนาดหน้าจอ</div>
+  </div>
+</footer>
+    
 </html>
