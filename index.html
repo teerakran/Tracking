@@ -7507,6 +7507,16 @@ function getCampaignStatusBadgeHTML(status) {
                 return Math.round((b - a) / 86400000);
             }
             window.diffDaysYMD = diffDaysYMD;
+
+            function getGanttDayWidth() {
+                const zoom = (typeof ganttState !== 'undefined' && ganttState && ganttState.zoom)
+                    ? String(ganttState.zoom)
+                    : 'day';
+                if (zoom === 'week' || zoom === 'กลาง') return 18;
+                if (zoom === 'month' || zoom === 'overview' || zoom === 'ภาพรวม') return 8;
+                return 36;
+            }
+            window.getGanttDayWidth = getGanttDayWidth;
     
             const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
             const dayW = getGanttDayWidth();
