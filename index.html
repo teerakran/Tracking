@@ -270,7 +270,27 @@
                 .btn-primary:hover {
                   background: var(--accent-hover);
                 }
+        /* คอนเทนเนอร์แถบนำทาง + ตัวกรองด้านบน */
+        .top-nav-row,
+        .filter-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          max-width: 100%;
+          overflow-x: visible;
+        }
         
+        /* ป้องกันปุ่ม/แท็บในแถบโดนบีบจนตัวอักษรขาดกลางคำ และลดระยะให้กระชับขึ้น */
+        .top-nav-row button,
+        .top-nav-row a,
+        .filter-bar button {
+          flex-shrink: 0;
+          white-space: nowrap;
+          padding: 6px 10px;
+          font-size: 13px;
+          gap: 6px;
+        }
     </style>
 </head>
 <body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
