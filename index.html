@@ -6648,8 +6648,6 @@ function getCampaignStatusBadgeHTML(status) {
                 document.getElementById('fieldStatus').value = iss.status || 'To Do';
                 document.getElementById('fieldPriority').value = iss.priority || 'Medium';
                 document.getElementById('fieldPoints').value = String(iss.points || 3);
-                document.getElementById('fieldWorkingDays').value = String(iss.workingDays || 2);
-                document.getElementById('fieldSkipMeetings').checked = iss.skipMeetings !== false;
                 document.getElementById('fieldStartDate').value = iss.startDate || '';
                 document.getElementById('fieldDueDate').value = iss.dueDate || '';
                 document.getElementById('fieldScheduledStart').value = iss.scheduledStart || '';
@@ -6662,10 +6660,10 @@ function getCampaignStatusBadgeHTML(status) {
                 document.getElementById('issueForm').reset();
                 setModalTrack(appState.trackFilter === 'Life' ? 'Life' : 'Work');
                 document.getElementById('fieldStatus').value = defaultStatus;
-                document.getElementById('fieldDueDate').value = defaultDueDate;
-                document.getElementById('fieldScheduledStart').value = defaultStart;
-                document.getElementById('fieldScheduledEnd').value = defaultEnd;
-                document.getElementById('fieldSkipMeetings').checked = true;
+                document.getElementById('fieldStartDate').value = defaultDueDate || '';
+                document.getElementById('fieldDueDate').value = defaultDueDate || '';
+                document.getElementById('fieldScheduledStart').value = defaultStart || '';
+                document.getElementById('fieldScheduledEnd').value = defaultEnd || '';
                 deleteBtn.classList.add('hidden');
             }
             refreshIssueDateTimeSummary();
@@ -6689,14 +6687,14 @@ function getCampaignStatusBadgeHTML(status) {
                 status: document.getElementById('fieldStatus').value,
                 priority: document.getElementById('fieldPriority').value,
                 points: Number(document.getElementById('fieldPoints').value || 3),
-                workingDays: Number(document.getElementById('fieldWorkingDays').value || 2),
-                skipMeetings: document.getElementById('fieldSkipMeetings').checked,
-                startDate: document.getElementById('fieldStartDate').value,
-                dueDate: document.getElementById('fieldDueDate').value,
+                workingDays: 1,
+                skipMeetings: false,
+                startDate: document.getElementById('fieldStartDate').value || document.getElementById('fieldDueDate').value,
+                dueDate: document.getElementById('fieldDueDate').value || document.getElementById('fieldStartDate').value,
                 scheduledStart: document.getElementById('fieldScheduledStart').value,
                 scheduledEnd: document.getElementById('fieldScheduledEnd').value
             };
-
+        
             if (editId) {
                 const idx = appState.issues.findIndex(i => i.id === editId);
                 if (idx !== -1) appState.issues[idx] = { ...appState.issues[idx], ...payload };
