@@ -1717,7 +1717,7 @@
                 </div>
             </div>
 
-            <form id="issueForm" onsubmit="saveIssue(event)" class="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+            <form id="issueForm" onsubmit="saveIssue(event)" class="p-5 space-y-3 max-h-[82vh] overflow-y-auto">
                 <input type="hidden" id="editIssueId">
 
                 <!-- Track Selector -->
@@ -1889,6 +1889,9 @@
                       </button>
                     </div>
                   </div>
+                <div class="sticky bottom-0 z-10 -mx-5 -mb-5 px-5 py-3 border-t border-jira-border bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs flex justify-end gap-2.5">
+                    <button type="button" onclick="closeIssueModal()" class="px-4 py-2 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-jira-blue hover:bg-jira-blueHover text-white rounded-lg shadow-xs">บันทึกงาน</button>
                 </div>
             </form>
         </div>
