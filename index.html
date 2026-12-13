@@ -1799,48 +1799,94 @@
                     </div>
                 </div>
 
-                <!-- Backward Working Day + Meeting Skip Box -->
-                <div class="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200/80 space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-xs font-bold text-amber-900">Backward Working Day & Meeting Skip</span>
-                        <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-950 cursor-pointer">
-                            <input type="checkbox" id="fieldSkipMeetings" checked onchange="recalculateIssueBackwardStart()" class="rounded text-amber-700">
-                            <span>คำนวณวันย้อนหลังแบบข้ามวันหยุด/ช่วงเวลาติด Meeting สำหรับรายการนี้ด้วย</span>
+                <!-- Date & Time Picker Field + Popover -->
+                <div class="relative space-y-2" id="issueDateTimePickerWrap">
+                  <label class="block text-xs font-semibold text-jira-subtext uppercase">วันและเวลา (Start / End Date & Time)</label>
+                  <button type="button" id="issueDateTimeTrigger" onclick="toggleIssueDateTimePopover(event)"
+                    class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-jira-border bg-white hover:bg-slate-50 text-left transition-colors">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <i data-lucide="calendar-clock" class="w-4 h-4 text-jira-blue shrink-0"></i>
+                      <span id="issueDateTimeSummary" class="text-sm font-medium text-jira-text truncate">ยังไม่ระบุวันและเวลา</span>
+                    </div>
+                    <span class="text-xs text-jira-muted shrink-0">เลือก</span>
+                  </button>
+                
+                  <!-- Hidden inputs kept compatible with existing saveIssue / openIssueModal -->
+                  <input type="date" id="fieldStartDate" class="hidden">
+                  <input type="date" id="fieldDueDate" class="hidden">
+                  <input type="time" id="fieldScheduledStart" class="hidden">
+                  <input type="time" id="fieldScheduledEnd" class="hidden">
+                
+                  <!-- Popover -->
+                  <div id="issueDateTimePopover"
+                    class="hidden fixed sm:absolute z-50 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-700 bg-[#1e1f22] text-slate-100 shadow-2xl p-3 space-y-3 select-none"
+                    onclick="event.stopPropagation()">
+                
+                    <!-- Start Row -->
+                    <div id="pickerRowStart" onclick="setPickerActiveTarget('start')"
+                      class="flex items-center justify-between rounded-lg px-2.5 py-1.5 cursor-pointer bg-[#2b2d31] ring-2 ring-blue-500 transition">
+                      <input type="text" id="pickerDisplayStartDate" readonly placeholder="วันเริ่ม"
+                        class="w-28 bg-transparent text-xs font-medium text-slate-100 focus:outline-none cursor-pointer">
+                      <span class="text-slate-600">|</span>
+                      <input type="time" id="pickerInputStartTime" onchange="syncPickerFromInputs()"
+                        class="bg-transparent text-xs font-medium text-slate-100 focus:outline-none">
+                    </div>
+                
+                    <!-- End Row -->
+                    <div id="pickerRowEnd" onclick="setPickerActiveTarget('end')"
+                      class="flex items-center justify-between rounded-lg px-2.5 py-1.5 cursor-pointer bg-[#2b2d31] border border-transparent hover:border-slate-600 transition">
+                      <input type="text" id="pickerDisplayEndDate" readonly placeholder="วันสิ้นสุด"
+                        class="w-28 bg-transparent text-xs font-medium text-slate-100 focus:outline-none cursor-pointer">
+                      <span class="text-slate-600">|</span>
+                      <input type="time" id="pickerInputEndTime" onchange="syncPickerFromInputs()"
+                        class="bg-transparent text-xs font-medium text-slate-100 focus:outline-none">
+                    </div>
+                
+                    <!-- Calendar Header -->
+                    <div class="flex items-center justify-between px-1 pt-0.5">
+                      <div id="pickerMonthLabel" class="text-sm font-bold text-slate-100"></div>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="pickerJumpToday()"
+                          class="px-2 py-0.5 text-xs rounded-md text-slate-300 hover:bg-slate-700/70">ตอนนี้</button>
+                        <button type="button" onclick="pickerShiftMonth(-1)"
+                          class="p-1 rounded-md text-slate-300 hover:bg-slate-700/70">&lsaquo;</button>
+                        <button type="button" onclick="pickerShiftMonth(1)"
+                          class="p-1 rounded-md text-slate-300 hover:bg-slate-700/70">&rsaquo;</button>
+                      </div>
+                    </div>
+                
+                    <!-- Weekdays (TH) -->
+                    <div class="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400">
+                      <span>อา.</span><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span>ส.</span>
+                    </div>
+                
+                    <!-- Calendar Days -->
+                    <div id="pickerDaysGrid" class="grid grid-cols-7 gap-y-1 text-center text-xs"></div>
+                
+                    <!-- Toggles -->
+                    <div class="border-t border-slate-700/80 pt-2.5 space-y-2.5 text-xs">
+                      <div class="flex items-center justify-between px-1">
+                        <span class="text-slate-200 font-medium">วันที่สิ้นสุด</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                          <input type="checkbox" id="pickerToggleEndDate" checked onchange="handlePickerEndDateToggle()" class="sr-only peer">
+                          <div class="w-9 h-5 bg-slate-600 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
                         </label>
+                      </div>
+                
+                      <div class="flex items-center justify-between px-1">
+                        <span class="text-slate-200 font-medium">รวมเวลา</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                          <input type="checkbox" id="pickerToggleIncludeTime" checked onchange="handlePickerIncludeTimeToggle()" class="sr-only peer">
+                          <div class="w-9 h-5 bg-slate-600 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
+                        </label>
+                      </div>
+                
+                      <button type="button" onclick="clearPickerDateTime()"
+                        class="w-full text-left px-1 pt-1 text-slate-300 hover:text-white font-medium">
+                        ล้าง
+                      </button>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-                        <div>
-                            <label class="block text-[11px] font-semibold text-amber-900 mb-1">จำนวนวันทำงาน</label>
-                            <input type="number" id="fieldWorkingDays" min="1" max="90" value="2" oninput="recalculateIssueBackwardStart()"
-                                class="w-full text-sm bg-white border border-amber-300 rounded-lg px-3 py-1.5">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-amber-900 mb-1">วันเริ่มงาน (Start Date)</label>
-                            <input type="date" id="fieldStartDate" class="w-full text-sm bg-white border border-amber-300 rounded-lg px-3 py-1.5">
-                        </div>
-                        <div>
-                            <label class="block text-[11px] font-semibold text-amber-900 mb-1">วันกำหนดส่ง (Due Date)</label>
-                            <input type="date" id="fieldDueDate" oninput="recalculateIssueBackwardStart()" class="w-full text-sm bg-white border border-amber-300 rounded-lg px-3 py-1.5">
-                        </div>
-                    </div>
-                    <p id="backwardCalcSummary" class="text-[11px] text-amber-900"></p>
-                </div>
-
-                <!-- Time Block -->
-                <div class="bg-blue-50/50 p-3.5 rounded-xl border border-blue-100 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาเริ่ม (Start Time)</label>
-                        <input type="time" id="fieldScheduledStart" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-jira-subtext uppercase mb-1">เวลาจบ (End Time)</label>
-                        <input type="time" id="fieldScheduledEnd" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white">
-                    </div>
-                </div>
-
-                <div class="pt-3 border-t border-jira-border flex justify-end gap-2.5">
-                    <button type="button" onclick="closeIssueModal()" class="px-4 py-2 text-sm font-medium text-jira-subtext hover:bg-slate-100 rounded-lg">ยกเลิก</button>
-                    <button type="submit" class="px-5 py-2 text-sm font-medium bg-jira-blue hover:bg-jira-blueHover text-white rounded-lg shadow-xs">บันทึกงาน</button>
+                  </div>
                 </div>
             </form>
         </div>
@@ -6340,18 +6386,247 @@ function getCampaignStatusBadgeHTML(status) {
             }
         }
 
+        const pickerState = {
+          activeTarget: 'start', // 'start' | 'end'
+          viewYear: new Date().getFullYear(),
+          viewMonth: new Date().getMonth(), // 0-11
+          startDate: '',
+          endDate: '',
+          startTime: '',
+          endTime: '',
+          hasEndDate: true,
+          includeTime: true
+        };
+        
+        function formatThaiShortDate(ymd) {
+          if (!ymd) return '';
+          const [y, m, d] = ymd.split('-').map(Number);
+          if (!y || !m || !d) return ymd;
+          return `${d}/${m}/${y + 543}`;
+        }
+        
         function recalculateIssueBackwardStart() {
-            const due = document.getElementById('fieldDueDate').value;
-            const days = parseInt(document.getElementById('fieldWorkingDays').value, 10) || 1;
-            const skipMtg = document.getElementById('fieldSkipMeetings').checked;
-            const sumEl = document.getElementById('backwardCalcSummary');
-            if (!due) {
-                sumEl.textContent = 'เลือกวันกำหนดส่ง (Due Date) เพื่อคำนวณวันเริ่มงานย้อนหลัง';
-                return;
+          // ปิดการทับ startDate อัตโนมัติ ให้ยึดค่า startDate / dueDate ที่ผู้ใช้เลือกโดยตรง
+          refreshIssueDateTimeSummary();
+        }
+        
+        function toggleIssueDateTimePopover(e) {
+          if (e) e.stopPropagation();
+          const pop = document.getElementById('issueDateTimePopover');
+          if (!pop) return;
+          const isHidden = pop.classList.contains('hidden');
+          if (isHidden) {
+            syncPickerStateFromHiddenInputs();
+            pop.classList.remove('hidden');
+          } else {
+            pop.classList.add('hidden');
+          }
+        }
+        
+        document.addEventListener('click', (e) => {
+          const wrap = document.getElementById('issueDateTimePickerWrap');
+          const pop = document.getElementById('issueDateTimePopover');
+          if (wrap && pop && !pop.classList.contains('hidden') && !wrap.contains(e.target)) {
+            pop.classList.add('hidden');
+          }
+        });
+        
+        function setPickerActiveTarget(target) {
+          pickerState.activeTarget = target;
+          const rowStart = document.getElementById('pickerRowStart');
+          const rowEnd = document.getElementById('pickerRowEnd');
+          if (target === 'start') {
+            rowStart.classList.add('ring-2', 'ring-blue-500');
+            rowEnd.classList.remove('ring-2', 'ring-blue-500');
+          } else {
+            rowEnd.classList.add('ring-2', 'ring-blue-500');
+            rowStart.classList.remove('ring-2', 'ring-blue-500');
+          }
+        }
+        
+        function syncPickerStateFromHiddenInputs() {
+          const sDate = document.getElementById('fieldStartDate').value || '';
+          const dDate = document.getElementById('fieldDueDate').value || '';
+          const sTime = document.getElementById('fieldScheduledStart').value || '';
+          const eTime = document.getElementById('fieldScheduledEnd').value || '';
+        
+          pickerState.startDate = sDate || dDate || '';
+          pickerState.endDate = dDate || sDate || '';
+          pickerState.startTime = sTime;
+          pickerState.endTime = eTime;
+          pickerState.hasEndDate = Boolean(sDate && dDate && sDate !== dDate) || document.getElementById('pickerToggleEndDate').checked;
+          pickerState.includeTime = Boolean(sTime || eTime) || document.getElementById('pickerToggleIncludeTime').checked;
+        
+          const baseDate = pickerState.startDate || pickerState.endDate || TODAY_STR;
+          const [by, bm] = baseDate.split('-').map(Number);
+          pickerState.viewYear = by || new Date().getFullYear();
+          pickerState.viewMonth = (bm ? bm - 1 : new Date().getMonth());
+        
+          document.getElementById('pickerToggleEndDate').checked = pickerState.hasEndDate;
+          document.getElementById('pickerToggleIncludeTime').checked = pickerState.includeTime;
+        
+          renderPickerControls();
+        }
+        
+        function renderPickerControls() {
+          const rowEnd = document.getElementById('pickerRowEnd');
+          const inpStartTime = document.getElementById('pickerInputStartTime');
+          const inpEndTime = document.getElementById('pickerInputEndTime');
+        
+          rowEnd.classList.toggle('hidden', !pickerState.hasEndDate);
+          if (!pickerState.hasEndDate && pickerState.activeTarget === 'end') {
+            setPickerActiveTarget('start');
+          }
+        
+          inpStartTime.classList.toggle('hidden', !pickerState.includeTime);
+          inpEndTime.classList.toggle('hidden', !pickerState.includeTime);
+        
+          document.getElementById('pickerDisplayStartDate').value = formatThaiShortDate(pickerState.startDate);
+          document.getElementById('pickerDisplayEndDate').value = formatThaiShortDate(pickerState.endDate);
+          inpStartTime.value = pickerState.startTime || '';
+          inpEndTime.value = pickerState.endTime || '';
+        
+          renderPickerCalendar();
+          writePickerToHiddenInputs();
+        }
+        
+        function renderPickerCalendar() {
+          const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+          const y = pickerState.viewYear;
+          const m = pickerState.viewMonth;
+          document.getElementById('pickerMonthLabel').textContent = `${thaiMonths[m]} ${y + 543}`;
+        
+          const firstDay = new Date(y, m, 1);
+          const startDow = firstDay.getDay(); // 0 = Sun
+          const daysInMonth = new Date(y, m + 1, 0).getDate();
+          const prevMonthDays = new Date(y, m, 0).getDate();
+        
+          const cells = [];
+          for (let i = startDow - 1; i >= 0; i--) {
+            const d = prevMonthDays - i;
+            cells.push(`<button type="button" class="py-1.5 rounded-lg text-slate-600 cursor-default">${d}</button>`);
+          }
+        
+          for (let d = 1; d <= daysInMonth; d++) {
+            const ymd = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const isSelected = ymd === pickerState.startDate || (pickerState.hasEndDate && ymd === pickerState.endDate);
+            const inRange = pickerState.hasEndDate && pickerState.startDate && pickerState.endDate &&
+              ymd > pickerState.startDate && ymd < pickerState.endDate;
+        
+            let cls = 'text-slate-200 hover:bg-slate-700/70';
+            if (isSelected) cls = 'bg-blue-600 text-white font-semibold';
+            else if (inRange) cls = 'bg-blue-600/25 text-blue-200';
+        
+            cells.push(`<button type="button" onclick="pickerSelectDate('${ymd}')" class="py-1.5 rounded-lg transition ${cls}">${d}</button>`);
+          }
+        
+          const remainder = cells.length % 7;
+          if (remainder !== 0) {
+            for (let nextD = 1; nextD <= 7 - remainder; nextD++) {
+              cells.push(`<button type="button" class="py-1.5 rounded-lg text-slate-600 cursor-default">${nextD}</button>`);
             }
-            const res = calculateBackwardSchedule({ dueDateYMD: due, workingDaysCount: days, skipMeetings: skipMtg });
-            document.getElementById('fieldStartDate').value = res.startDate;
-            sumEl.textContent = `เริ่มทำ ${res.startDate} (ข้ามเสาร์-อาทิตย์/วันหยุด ${res.skippedDays.length} วัน${skipMtg ? `, หัก Meeting ${res.meetingHoursLost} ชม.` : ''})`;
+          }
+        
+          document.getElementById('pickerDaysGrid').innerHTML = cells.join('');
+        }
+        
+        function pickerSelectDate(ymd) {
+          if (pickerState.activeTarget === 'end' && pickerState.hasEndDate) {
+            pickerState.endDate = ymd;
+            if (!pickerState.startDate) pickerState.startDate = ymd;
+            if (pickerState.endDate < pickerState.startDate) {
+              const tmp = pickerState.startDate;
+              pickerState.startDate = pickerState.endDate;
+              pickerState.endDate = tmp;
+            }
+          } else {
+            pickerState.startDate = ymd;
+            if (!pickerState.hasEndDate || !pickerState.endDate || pickerState.endDate < ymd) {
+              pickerState.endDate = ymd;
+            }
+            if (pickerState.hasEndDate) setPickerActiveTarget('end');
+          }
+          renderPickerControls();
+        }
+        
+        function pickerShiftMonth(delta) {
+          const dt = new Date(pickerState.viewYear, pickerState.viewMonth + delta, 1);
+          pickerState.viewYear = dt.getFullYear();
+          pickerState.viewMonth = dt.getMonth();
+          renderPickerCalendar();
+        }
+        
+        function pickerJumpToday() {
+          const [y, m] = TODAY_STR.split('-').map(Number);
+          pickerState.viewYear = y;
+          pickerState.viewMonth = m - 1;
+          pickerSelectDate(TODAY_STR);
+        }
+        
+        function handlePickerEndDateToggle() {
+          pickerState.hasEndDate = document.getElementById('pickerToggleEndDate').checked;
+          if (!pickerState.hasEndDate && pickerState.startDate) {
+            pickerState.endDate = pickerState.startDate;
+          }
+          renderPickerControls();
+        }
+        
+        function handlePickerIncludeTimeToggle() {
+          pickerState.includeTime = document.getElementById('pickerToggleIncludeTime').checked;
+          if (!pickerState.includeTime) {
+            pickerState.startTime = '';
+            pickerState.endTime = '';
+          }
+          renderPickerControls();
+        }
+        
+        function syncPickerFromInputs() {
+          pickerState.startTime = document.getElementById('pickerInputStartTime').value || '';
+          pickerState.endTime = document.getElementById('pickerInputEndTime').value || '';
+          writePickerToHiddenInputs();
+        }
+        
+        function clearPickerDateTime() {
+          pickerState.startDate = '';
+          pickerState.endDate = '';
+          pickerState.startTime = '';
+          pickerState.endTime = '';
+          renderPickerControls();
+        }
+        
+        function writePickerToHiddenInputs() {
+          const startVal = pickerState.startDate || '';
+          const endVal = pickerState.hasEndDate ? (pickerState.endDate || startVal) : startVal;
+        
+          document.getElementById('fieldStartDate').value = startVal;
+          document.getElementById('fieldDueDate').value = endVal;
+          document.getElementById('fieldScheduledStart').value = pickerState.includeTime ? (pickerState.startTime || '') : '';
+          document.getElementById('fieldScheduledEnd').value = pickerState.includeTime ? (pickerState.endTime || '') : '';
+          refreshIssueDateTimeSummary();
+        }
+        
+        function refreshIssueDateTimeSummary() {
+          const el = document.getElementById('issueDateTimeSummary');
+          if (!el) return;
+          const sDate = document.getElementById('fieldStartDate')?.value || '';
+          const eDate = document.getElementById('fieldDueDate')?.value || '';
+          const sTime = document.getElementById('fieldScheduledStart')?.value || '';
+          const eTime = document.getElementById('fieldScheduledEnd')?.value || '';
+        
+          if (!sDate && !eDate && !sTime && !eTime) {
+            el.textContent = 'ยังไม่ระบุวันและเวลา';
+            return;
+          }
+        
+          const datePart = (sDate && eDate && sDate !== eDate)
+            ? `${formatThaiShortDate(sDate)} → ${formatThaiShortDate(eDate)}`
+            : formatThaiShortDate(eDate || sDate);
+        
+          const timePart = (sTime || eTime)
+            ? ` (${sTime || '--:--'} – ${eTime || '--:--'})`
+            : '';
+        
+          el.textContent = `${datePart}${timePart}`;
         }
 
         function openIssueModal(issueId = null, defaultStatus = 'To Do', defaultDueDate = '', defaultStart = '', defaultEnd = '') {
@@ -6393,7 +6668,7 @@ function getCampaignStatusBadgeHTML(status) {
                 document.getElementById('fieldSkipMeetings').checked = true;
                 deleteBtn.classList.add('hidden');
             }
-            recalculateIssueBackwardStart();
+            refreshIssueDateTimeSummary();
             modal.classList.remove('hidden');
             scheduleLucideIcons();
         }
