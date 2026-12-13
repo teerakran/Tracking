@@ -6490,7 +6490,7 @@ function getCampaignStatusBadgeHTML(status) {
           writePickerToHiddenInputs();
         }
         
-        function renderPickerCalendar() {
+       function renderPickerCalendar() {
           const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
           const y = pickerState.viewYear;
           const m = pickerState.viewMonth;
@@ -6509,13 +6509,22 @@ function getCampaignStatusBadgeHTML(status) {
         
           for (let d = 1; d <= daysInMonth; d++) {
             const ymd = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-            const isSelected = ymd === pickerState.startDate || (pickerState.hasEndDate && ymd === pickerState.endDate);
-            const inRange = pickerState.hasEndDate && pickerState.startDate && pickerState.endDate &&
-              ymd > pickerState.startDate && ymd < pickerState.endDate;
+            const isStart = Boolean(pickerState.startDate) && ymd === pickerState.startDate;
+            const isEnd = Boolean(pickerState.hasEndDate && pickerState.endDate) && ymd === pickerState.endDate;
+            const inRange = Boolean(
+              pickerState.hasEndDate &&
+              pickerState.startDate &&
+              pickerState.endDate &&
+              ymd > pickerState.startDate &&
+              ymd < pickerState.endDate
+            );
         
             let cls = 'text-slate-200 hover:bg-slate-700/70';
-            if (isSelected) cls = 'bg-blue-600 text-white font-semibold';
-            else if (inRange) cls = 'bg-blue-600/25 text-blue-200';
+            if (isStart || isEnd) {
+              cls = 'bg-blue-600 text-white font-semibold';
+            } else if (inRange) {
+              cls = 'bg-blue-600/20 text-blue-200';
+            }
         
             cells.push(`<button type="button" onclick="pickerSelectDate('${ymd}')" class="py-1.5 rounded-lg transition ${cls}">${d}</button>`);
           }
