@@ -1717,7 +1717,7 @@
                 </div>
             </div>
 
-            <form id="issueForm" onsubmit="saveIssue(event)" class="p-5 space-y-3 max-h-[82vh] overflow-y-auto">
+            <form id="issueForm" onsubmit="saveIssue(event)" class="p-5 space-y-3 max-h-[78vh] overflow-y-auto">
                 <input type="hidden" id="editIssueId">
 
                 <!-- Track Selector -->
@@ -1900,7 +1900,7 @@
     <!-- ======================================================================= -->
     <!-- MODAL 4: CUSTOMIZE 1-11 DELIVERABLE LABELS & STRATEGY SLOTS             -->
     <!-- ======================================================================= -->
-    <div id="deliverableCatalogModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div id="deliverableCatalogModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-[70] flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-2xl overflow-hidden my-6">
             <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-slate-50">
                 <div class="flex items-center gap-2">
@@ -1934,7 +1934,7 @@
     <!-- ======================================================================= -->
     <!-- MODAL 4B: 3-LEVEL PRODUCT CATALOG TREE MANAGER                          -->
     <!-- ======================================================================= -->
-    <div id="productCatalogModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-50 flex items-center justify-center p-4 overflow-y-auto">
+    <div id="productCatalogModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-2xs z-[70] flex items-center justify-center p-4 overflow-y-auto">
         <div class="bg-white rounded-2xl shadow-xl border border-jira-border w-full max-w-4xl overflow-hidden my-6">
             <div class="px-6 py-4 border-b border-jira-border flex items-center justify-between bg-emerald-50/70">
                 <div class="flex items-center gap-2">
@@ -10733,9 +10733,37 @@ function saveWorkspaceSettings() {
         }
     }
 })();
-</script>
 <!-- ==================== END CALENDAR PATCH ==================== -->
+(function hardenCatalogModals() {
+  const origDelivOpen = window.openDeliverableCatalogModal;
+  if (typeof origDelivOpen === 'function') {
+    window.openDeliverableCatalogModal = function() {
+      try {
+        origDelivOpen.apply(this, arguments);
+      } catch (err) {
+        console.error('openDeliverableCatalogModal error:', err);
+      }
+      const m = document.getElementById('deliverableCatalogModal');
+      if (m) m.classList.remove('hidden');
+      if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
+    };
+  }
 
+  const origProdOpen = window.openProductCatalogModal;
+  if (typeof origProdOpen === 'function') {
+    window.openProductCatalogModal = function() {
+      try {
+        origProdOpen.apply(this, arguments);
+      } catch (err) {
+        console.error('openProductCatalogModal error:', err);
+      }
+      const m = document.getElementById('productCatalogModal');
+      if (m) m.classList.remove('hidden');
+      if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
+    };
+  }
+})();
+</script>
 </body>
 
 <footer class="mt-4 border-t border-slate-300 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/70 py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
