@@ -628,7 +628,7 @@
 
     <div class="min-h-screen flex flex-col">
         <!-- Top Navigation Bar -->
-        <header class="bg-jira-surface border-b border-jira-border sticky top-0 z-30">
+       <header class="bg-jira-surface border-b border-jira-border sticky top-0 z-50">
             <div class="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
                 <!-- Brand -->
                 <div class="flex items-center gap-2.5 shrink-0">
@@ -703,7 +703,7 @@
                         <button type="button" onclick="toggleDataMenu()" class="p-2 text-jira-subtext hover:text-jira-text hover:bg-slate-100 rounded-lg border border-transparent hover:border-slate-200 transition-colors" title="Sync, Config & Backup">
                             <i data-lucide="settings" class="w-5 h-5"></i>
                         </button>
-                        <div id="dataMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-50 text-sm">
+                        <div id="dataMenu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-[60] text-sm">
                             <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">Google Sheet Sync</div>
                             <button type="button" onclick="closeDataMenu(); toggleSyncBar(true);" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-jira-text">
                                 <i data-lucide="cloud" class="w-4 h-4 text-jira-blue"></i>
