@@ -10808,5 +10808,212 @@ function saveWorkspaceSettings() {
     <div>Internal Workspace</div>
   </div>
 </footer>
+<style id="wsProCSS">
+#wsPal{position:fixed;inset:0;z-index:200;display:none;align-items:flex-start;justify-content:center;padding:12vh 12px 0;background:rgba(15,23,42,.5);backdrop-filter:blur(2px)}
+#wsPal.open{display:flex}
+#wsPal .box{width:100%;max-width:560px;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+#wsPal input{width:100%;padding:14px 16px;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;color:inherit;font-size:15px;outline:none}
+#wsPal ul{list-style:none;margin:0;padding:6px;max-height:50vh;overflow:auto}
+#wsPal li{padding:9px 12px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;font-size:14px}
+#wsPal li small{color:var(--text-muted);white-space:nowrap}
+#wsPal li.sel{background:var(--accent-soft);color:var(--accent-text)}
+#wsDigest{position:fixed;right:14px;bottom:14px;z-index:90;width:min(340px,calc(100vw - 28px));background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--shadow-card),0 10px 30px rgba(0,0,0,.2);padding:12px 14px;font-size:13px}
+#wsDigest h4{margin:0 0 6px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+#wsDigest button{background:none;border:0;color:var(--text-muted);cursor:pointer;font-size:18px;line-height:1}
+#wsDigest div{padding:3px 0;color:var(--text-secondary)}
+#wsKbd{position:fixed;left:14px;bottom:14px;z-index:80;padding:6px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--bg-surface);color:var(--text-muted);font-size:12px;cursor:pointer}
+</style>
+<script id="wsProJS">
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => (typeof escapeHTML === 'function' ? escapeHTML(String(v ?? '')) : String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])));
+  const toast = (m, t) => typeof showToast === 'function' && showToast(m, t);
+  const pad = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const DONE = /done|complete|cancel|closed|เสร็จ|ยกเลิก/i;
+  const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  const strip = (j) => j.replace(/"updatedAt":"[^"]*"/, '');
+
+  /* ---------- 1) Undo / Redo (wraps the app's own save) ---------- */
+  let last = null; const undo = [], redo = [];
+  const origSave = saveLocalState;
+  saveLocalState = function () {
+    const r = origSave.apply(this, arguments);
+    try {
+      const cur = JSON.stringify(appState);
+      if (last !== null && strip(cur) !== strip(last)) { undo.push(last); if (undo.length > 30) undo.shift(); redo.length = 0; scheduleBackup(); }
+      last = cur;
+    } catch (e) { console.warn('[undo]', e); }
+    return r;
+  };
+  function applySnapshot(json) {
+    const data = JSON.parse(json);
+    appState = typeof normalizeStateShape === 'function' ? normalizeStateShape(data) : data;
+    last = JSON.stringify(appState);
+    origSave(); renderCurrentView();
+  }
+  function doUndo() { if (!undo.length) return toast('ไม่มีรายการให้ย้อนกลับ', 'error'); redo.push(last); applySnapshot(undo.pop()); toast('ย้อนกลับแล้ว (Ctrl+Y เพื่อทำซ้ำ)'); }
+  function doRedo() { if (!redo.length) return toast('ไม่มีรายการให้ทำซ้ำ', 'error'); undo.push(last); applySnapshot(redo.pop()); toast('ทำซ้ำแล้ว'); }
+
+  /* ---------- 2) Auto-backup in IndexedDB (keeps 10, max 1 per 5 min) ---------- */
+  const idb = () => new Promise((res, rej) => { const r = indexedDB.open('ws_backups', 1); r.onupgradeneeded = () => r.result.createObjectStore('b', { keyPath: 't' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = async (mode, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('b', mode); const out = fn(t.objectStore('b')); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+  let bkTimer = null, lastBk = 0;
+  function scheduleBackup() { clearTimeout(bkTimer); bkTimer = setTimeout(() => makeBackup(false), 20000); }
+  async function makeBackup(force) {
+    if (!force && Date.now() - lastBk < 300000) return;
+    try {
+      lastBk = Date.now();
+      await tx('readwrite', s => s.put({ t: lastBk, json: JSON.stringify(appState) }));
+      const all = await tx('readonly', s => s.getAllKeys());
+      const old = (all || []).sort((a, b) => b - a).slice(10);
+      if (old.length) await tx('readwrite', s => old.forEach(k => s.delete(k)));
+      if (force) toast('สำรองข้อมูลแล้ว');
+    } catch (e) { console.warn('[backup]', e); }
+  }
+  async function listBackups() { try { return ((await tx('readonly', s => s.getAll())) || []).sort((a, b) => b.t - a.t); } catch (e) { return []; } }
+  window.addEventListener('beforeunload', () => { try { makeBackup(true); } catch (e) {} });
+
+  /* ---------- 3) Export CSV / ICS ---------- */
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const csvCell = (v) => '"' + String(Array.isArray(v) ? v.join(' / ') : (v ?? '')).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
+  function exportCSV() {
+    const rows = [['Type', 'ID', 'Title', 'Status', 'Owner', 'Start', 'End', 'Products']];
+    (appState.campaigns || []).forEach(c => rows.push(['Campaign', c.id, c.name, c.status, c.owner, c.startDate, c.endDate, c.products]));
+    (appState.meetings || []).forEach(m => rows.push(['Meeting', m.id, m.title, '', '', (m.date || '') + ' ' + (m.startTime || ''), (m.date || '') + ' ' + (m.endTime || ''), m.selectedProducts]));
+    download('tracker-' + ymd(new Date()) + '.csv', '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+    toast('ส่งออก CSV แล้ว (เปิดใน Excel ได้เลย)');
+  }
+  const icsEsc = (t) => String(t || '').replace(/[\\;,]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
+  const compact = (d) => String(d).replace(/-/g, '');
+  function exportICS() {
+    const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Personal Tracker//TH', 'CALSCALE:GREGORIAN'];
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    (appState.meetings || []).forEach(m => {
+      if (!m.date) return;
+      L.push('BEGIN:VEVENT', 'UID:' + m.id + '@tracker', 'DTSTAMP:' + stamp, 'SUMMARY:' + icsEsc(m.title));
+      if (m.startTime) { L.push('DTSTART:' + compact(m.date) + 'T' + m.startTime.replace(':', '') + '00', 'DTEND:' + compact(m.date) + 'T' + (m.endTime || m.startTime).replace(':', '') + '00'); }
+      else L.push('DTSTART;VALUE=DATE:' + compact(m.date));
+      L.push('END:VEVENT');
+    });
+    (appState.campaigns || []).forEach(c => {
+      if (!c.endDate || DONE.test(c.status || '')) return;
+      L.push('BEGIN:VEVENT', 'UID:' + c.id + '-end@tracker', 'DTSTAMP:' + stamp, 'SUMMARY:' + icsEsc('Deadline: ' + c.name), 'DTSTART;VALUE=DATE:' + compact(c.endDate), 'END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    download('tracker-' + ymd(new Date()) + '.ics', L.join('\r\n'), 'text/calendar;charset=utf-8');
+    toast('ส่งออก .ics แล้ว นำเข้า Google Calendar / Outlook ได้');
+  }
+
+  /* ---------- 4) Today digest + browser reminders ---------- */
+  function digestItems() {
+    const t = new Date(), today = ymd(t), tm = ymd(new Date(t.getTime() + 864e5));
+    const soon = ymd(new Date(t.getTime() + 3 * 864e5)), out = [];
+    (appState.meetings || []).filter(m => m.date === today || m.date === tm).sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime))
+      .forEach(m => out.push('📅 ' + (m.date === today ? 'วันนี้ ' : 'พรุ่งนี้ ') + (m.startTime || '') + ' ' + m.title));
+    (appState.campaigns || []).filter(c => c.endDate && !DONE.test(c.status || '') && c.endDate <= soon)
+      .forEach(c => out.push((c.endDate < today ? '🔴 เลยกำหนด ' : '⏰ ครบกำหนด ' + c.endDate + ' ') + c.name));
+    return out;
+  }
+  function showDigest() {
+    const key = 'ws_digest_day'; try { if (localStorage.getItem(key) === ymd(new Date())) return; } catch (e) {}
+    const items = digestItems(); if (!items.length || $('wsDigest')) return;
+    const el = document.createElement('div'); el.id = 'wsDigest'; el.setAttribute('role', 'status');
+    el.innerHTML = '<h4>สรุปวันนี้ <button aria-label="ปิด">×</button></h4>' + items.slice(0, 8).map(i => '<div>' + esc(i) + '</div>').join('') + (items.length > 8 ? '<div>…และอีก ' + (items.length - 8) + ' รายการ</div>' : '');
+    el.querySelector('button').onclick = () => { el.remove(); try { localStorage.setItem(key, ymd(new Date())); } catch (e) {} };
+    document.body.appendChild(el);
+  }
+  const notified = new Set();
+  function askNotify() {
+    if (!('Notification' in window)) return toast('เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน', 'error');
+    Notification.requestPermission().then(p => toast(p === 'granted' ? 'เปิดการแจ้งเตือนแล้ว (ต้องเปิดแท็บนี้ค้างไว้)' : 'ยังไม่ได้อนุญาตการแจ้งเตือน', p === 'granted' ? 'success' : 'error'));
+  }
+  setInterval(() => {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const now = new Date(), today = ymd(now);
+    (appState.meetings || []).forEach(m => {
+      if (m.date !== today || !m.startTime || notified.has(m.id)) return;
+      const [h, mi] = m.startTime.split(':').map(Number), diff = (h * 60 + mi) - (now.getHours() * 60 + now.getMinutes());
+      if (diff >= 0 && diff <= 15) { notified.add(m.id); new Notification('ประชุมอีก ' + diff + ' นาที', { body: m.startTime + ' · ' + m.title }); }
+    });
+  }, 60000);
+
+  /* ---------- 5) Command palette (Ctrl/Cmd+K) ---------- */
+  let pal, inp, list, cmds = [], shown = [], sel = 0;
+  function buildCommands() {
+    const c = [];
+    const seen = new Set();
+    document.querySelectorAll('[onclick^="switchView("]').forEach(b => {
+      const v = (b.getAttribute('onclick').match(/switchView\('([^']+)'\)/) || [])[1];
+      if (!v || seen.has(v)) return; seen.add(v);
+      c.push({ t: 'ไปที่ ' + b.textContent.trim().replace(/\s+/g, ' '), k: 'หน้า', run: () => switchView(v) });
+    });
+    c.push({ t: 'สร้างแคมเปญใหม่', k: 'สร้าง', run: () => openCampaignModal() });
+    c.push({ t: 'สร้างการประชุมใหม่', k: 'สร้าง', run: () => openMeetingModal() });
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    c.push({ t: dark ? 'สลับเป็น Light mode' : 'สลับเป็น Dark mode', k: 'ธีม', run: () => applyTheme(dark ? 'light' : 'dark') });
+    c.push({ t: 'ย้อนกลับ (Undo)', k: 'Ctrl+Z', run: doUndo }, { t: 'ทำซ้ำ (Redo)', k: 'Ctrl+Y', run: doRedo });
+    c.push({ t: 'ส่งออก CSV (Excel)', k: 'ส่งออก', run: exportCSV }, { t: 'ส่งออกปฏิทิน .ics', k: 'ส่งออก', run: exportICS });
+    c.push({ t: 'สำรองข้อมูลตอนนี้', k: 'สำรอง', run: () => makeBackup(true) });
+    c.push({ t: 'กู้คืนข้อมูลจากที่สำรองไว้…', k: 'สำรอง', run: async () => {
+      const bk = await listBackups(); if (!bk.length) return toast('ยังไม่มีข้อมูลสำรอง', 'error');
+      openPal(); cmds = bk.map(b => { let n = ''; try { const d = JSON.parse(b.json); n = ' · ' + (d.campaigns || []).length + ' แคมเปญ / ' + (d.meetings || []).length + ' ประชุม'; } catch (e) {} return { t: 'กู้คืนเวอร์ชัน ' + new Date(b.t).toLocaleString('th-TH') + n, k: 'กู้คืน', run: () => window.wsPro.restore(b.t) }; }); inp.value = ''; filter();
+    } });
+    c.push({ t: 'เปิดการแจ้งเตือนประชุม', k: 'แจ้งเตือน', run: askNotify });
+    c.push({ t: 'แสดงสรุปวันนี้', k: 'สรุป', run: () => { try { localStorage.removeItem('ws_digest_day'); } catch (e) {} showDigest(); } });
+    (appState.campaigns || []).forEach(x => c.push({ t: x.name, k: 'แคมเปญ ' + (x.id || ''), run: () => openCampaignModal(x.id) }));
+    (appState.meetings || []).forEach(x => c.push({ t: x.title, k: 'ประชุม ' + (x.date || ''), run: () => openMeetingModal(x.id) }));
+    return c;
+  }
+  function paint() {
+    list.innerHTML = shown.length ? shown.map((x, i) => '<li role="option" data-i="' + i + '" class="' + (i === sel ? 'sel' : '') + '"><span>' + esc(x.t) + '</span><small>' + esc(x.k) + '</small></li>').join('') : '<li>ไม่พบรายการ</li>';
+    const s = list.querySelector('.sel'); if (s) s.scrollIntoView({ block: 'nearest' });
+  }
+  function filter() {
+    const q = inp.value.trim().toLowerCase();
+    shown = (q ? cmds.filter(x => (x.t + ' ' + x.k).toLowerCase().includes(q)) : cmds).slice(0, 40); sel = 0; paint();
+  }
+  function openPal() {
+    if (!pal) {
+      pal = document.createElement('div'); pal.id = 'wsPal';
+      pal.innerHTML = '<div class="box" role="dialog" aria-modal="true" aria-label="Command palette"><input placeholder="พิมพ์ค้นหางาน แคมเปญ ประชุม หรือคำสั่ง…" aria-label="ค้นหา"><ul role="listbox"></ul></div>';
+      document.body.appendChild(pal); inp = pal.querySelector('input'); list = pal.querySelector('ul');
+      pal.addEventListener('mousedown', e => { if (e.target === pal) closePal(); });
+      inp.addEventListener('input', filter);
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, shown.length - 1); paint(); e.preventDefault(); }
+        else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); paint(); e.preventDefault(); }
+        else if (e.key === 'Enter') { runSel(sel); e.preventDefault(); }
+        else if (e.key === 'Escape') { closePal(); e.stopPropagation(); }
+      });
+      list.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) runSel(+li.dataset.i); });
+    }
+    cmds = buildCommands(); inp.value = ''; filter(); pal.classList.add('open'); inp.focus();
+  }
+  function closePal() { if (pal) pal.classList.remove('open'); }
+  function runSel(i) { const x = shown[i]; if (!x) return; closePal(); setTimeout(() => { try { x.run(); } catch (e) { console.error(e); } if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons(); }, 0); }
+
+  document.addEventListener('keydown', e => {
+    const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (mod && k === 'k') { e.preventDefault(); pal && pal.classList.contains('open') ? closePal() : openPal(); }
+    else if (mod && !isTyping(e) && k === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); }
+    else if (mod && !isTyping(e) && k === 'y') { e.preventDefault(); doRedo(); }
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+      last = JSON.stringify(appState);
+      makeBackup(false); showDigest();
+      const b = document.createElement('button'); b.id = 'wsKbd'; b.type = 'button'; b.textContent = 'Ctrl+K · คำสั่งด่วน'; b.onclick = openPal; document.body.appendChild(b);
+    }, 600);
+  });
+  window.wsPro = { undo: doUndo, redo: doRedo, backup: () => makeBackup(true), listBackups, restore: (t) => listBackups().then(a => { const x = a.find(y => y.t === t); if (x) { undo.push(last); applySnapshot(x.json); toast('กู้คืนข้อมูลแล้ว'); } }), exportCSV, exportICS };
+})();
+</script>
 </body>
 </html>
