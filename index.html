@@ -10783,6 +10783,28 @@ function saveWorkspaceSettings() {
     };
   }
 })();
+
+    function mountModalToBody(modalId) {
+  const modal = document.getElementById(modalId);
+  if (modal && modal.parentElement !== document.body) {
+    document.body.appendChild(modal);
+  }
+  return modal;
+}
+
+    function openDeliverableCatalogModal() {
+  // ... โค้ดเตรียม draft และ render rows เดิม ...
+  const modal = mountModalToBody('deliverableCatalogModal');
+  if (modal) modal.classList.remove('hidden');
+  if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
+}
+
+function openProductCatalogModal() {
+  if (typeof renderProductTreeEditor === 'function') renderProductTreeEditor();
+  const modal = mountModalToBody('productCatalogModal');
+  if (modal) modal.classList.remove('hidden');
+  if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
+}
 </script>
 </body>
 
