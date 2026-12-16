@@ -956,6 +956,13 @@
                             <input type="checkbox" id="campaignHideDoneFilter" onchange="onToggleHideDeliveredCampaigns()" class="rounded">
                             <span>ซ่อนที่ส่งมอบครบ 100%<span id="campaignHideDoneCount" class="text-jira-muted ml-1"></span></span>
                         </label>
+
+                        <select id="campaignPersonFilter" onchange="renderCampaignHub()" aria-label="กรองตามผู้รับผิดชอบ" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกคน</option>
+                        </select>
+                        <select id="campaignPersonRoleFilter" onchange="renderCampaignHub()" aria-label="กรองตามตำแหน่ง" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
+                            <option value="ALL">ทุกตำแหน่ง</option>
+                        </select>
                     </div>
 
                     <button type="button" onclick="resetCampaignFilters()" id="clearCampFilterBtn" class="hidden text-xs font-semibold text-jira-blue hover:underline px-2 py-1">
@@ -1256,6 +1263,12 @@
                                     <input type="checkbox" id="ganttHideDone" onchange="onToggleGanttHideDelivered()" class="rounded">
                                     <span>ซ่อนที่ครบ 100%<span id="ganttHideDoneCount" class="opacity-60 ml-1"></span></span>
                                 </label>
+                                <select id="ganttPersonFilter" onchange="renderGanttChart()" aria-label="กรองตามผู้รับผิดชอบ" class="text-[11px] bg-slate-50 border border-jira-border rounded-lg px-2 py-1">
+                                    <option value="ALL">ทุกคน</option>
+                                </select>
+                                <select id="ganttPersonRoleFilter" onchange="renderGanttChart()" aria-label="กรองตามตำแหน่ง" class="text-[11px] bg-slate-50 border border-jira-border rounded-lg px-2 py-1">
+                                    <option value="ALL">ทุกตำแหน่ง</option>
+                                </select>
                             </div>
                         </div>
 
@@ -1515,6 +1528,15 @@
                         <input type="text" id="campOwner" placeholder="เช่น MKT Growth / คุณเอ"
                             class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
                     </div>
+                </div>
+
+                <!-- Row 2.5: Monthly responsible persons -->
+                <div class="bg-sky-50/60 p-4 rounded-xl border border-sky-200/80 space-y-2">
+                    <div>
+                        <h4 class="text-sm font-bold text-sky-900">ผู้รับผิดชอบรายเดือน</h4>
+                        <p class="text-[11px] text-sky-800/80">กรอกเฉพาะเดือนที่มีการเปลี่ยนตัว ช่องที่เว้นว่างจะใช้ค่าของเดือนก่อนหน้าอัตโนมัติ (แสดงเป็นตัวอักษรจาง)</p>
+                    </div>
+                    <div id="campOwnersByMonthBox" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
                 </div>
 
                 <!-- Row 3: Product Offer (3-Level Cascading Multi-Select) -->
@@ -3034,6 +3056,163 @@
             return DEFAULT_STRATEGY_CATALOG.map((base, idx) => ({ ...base, slot: idx + 1 }));
         }
 
+        // ---------- Monthly responsible persons (ownersByMonth) ----------
+        const OWNER_ROLES = [
+            { key: 'productOwner', label: 'Product Owner', short: 'PO' },
+            { key: 'campaignSolution', label: 'Campaign Solution', short: 'CS' },
+            { key: 'segment', label: 'MKT / Product / Segment', short: 'Seg' }
+        ];
+        let tempCampaignOwners = {};
+
+        function normalizeOwnersByMonth(raw) {
+            const out = {};
+            if (!raw || typeof raw !== 'object') return out;
+            Object.keys(raw).forEach(ym => {
+                if (!/^\d{4}-\d{2}$/.test(ym) || !raw[ym] || typeof raw[ym] !== 'object') return;
+                const row = {};
+                OWNER_ROLES.forEach(r => { const v = String(raw[ym][r.key] || '').trim(); if (v) row[r.key] = v; });
+                if (Object.keys(row).length) out[ym] = row;
+            });
+            return out;
+        }
+
+        // Latest non-empty value at or before `ym`, per role (empty months inherit the previous one).
+        function resolveCampaignOwners(camp, ym, source) {
+            const map = source || (camp && camp.ownersByMonth) || {};
+            const months = Object.keys(map).filter(k => k <= ym).sort();
+            const res = {};
+            OWNER_ROLES.forEach(r => {
+                for (let i = months.length - 1; i >= 0; i--) {
+                    const v = map[months[i]] && map[months[i]][r.key];
+                    if (v) { res[r.key] = v; break; }
+                }
+            });
+            return res;
+        }
+
+        function campaignOwnersDisplayMonth(camp) {
+            let ym = TODAY_STR.slice(0, 7);
+            const a = (camp.startDate || '').slice(0, 7), b = (camp.endDate || '').slice(0, 7);
+            if (a && ym < a) ym = a;
+            if (b && ym > b) ym = b;
+            return ym;
+        }
+
+        function campaignOwnersSearchText(camp) {
+            return Object.values(camp.ownersByMonth || {}).map(row => Object.values(row).join(' ')).join(' ');
+        }
+
+        function renderCampaignOwnersChips(camp) {
+            const map = camp.ownersByMonth || {};
+            if (!Object.keys(map).length) return '';
+            const ym = campaignOwnersDisplayMonth(camp);
+            const cur = resolveCampaignOwners(camp, ym);
+            const chips = OWNER_ROLES.filter(r => cur[r.key])
+                .map(r => `<span class="text-xs text-jira-muted">• ${r.short}: <strong>${escapeHTML(cur[r.key])}</strong></span>`).join(' ');
+            const history = Object.keys(map).sort().map(m => {
+                const rs = resolveCampaignOwners(camp, m);
+                return m + ' — ' + OWNER_ROLES.map(r => `${r.short}: ${rs[r.key] || '-'}`).join(' | ');
+            }).join('\n');
+            return chips ? `<span title="${escapeHTML('ผู้รับผิดชอบรายเดือน (เดือน ' + ym + ')\n' + history)}" class="inline-flex flex-wrap gap-x-2">${chips}</span>` : '';
+        }
+
+        // ---------- Filter by person ----------
+        function listOwnerPeople() {
+            const names = new Map();
+            (appState.campaigns || []).forEach(c => Object.values(c.ownersByMonth || {}).forEach(row =>
+                Object.values(row).forEach(n => { const k = String(n).trim().toLowerCase(); if (k && !names.has(k)) names.set(k, String(n).trim()); })));
+            return [...names.values()].sort((a, b) => a.localeCompare(b, 'th'));
+        }
+
+        function populatePersonFilter(personId, roleId) {
+            const pSel = document.getElementById(personId), rSel = document.getElementById(roleId);
+            if (pSel) {
+                const prev = pSel.value, people = listOwnerPeople();
+                pSel.innerHTML = '<option value="ALL">ทุกคน</option>' + people.map(n => `<option value="${escapeHTML(n)}">${escapeHTML(n)}</option>`).join('');
+                pSel.value = people.includes(prev) ? prev : 'ALL';
+            }
+            if (rSel && !rSel.options.length) {
+                rSel.innerHTML = '<option value="ALL">ทุกตำแหน่ง</option>' + OWNER_ROLES.map(r => `<option value="${r.key}">${r.label}</option>`).join('');
+            }
+        }
+
+        // Matches if the person (and/or role) appears in ANY month of the campaign.
+        function campaignMatchesPerson(camp, person, role) {
+            if ((!person || person === 'ALL') && (!role || role === 'ALL')) return true;
+            const want = (person && person !== 'ALL') ? person.trim().toLowerCase() : '';
+            return Object.values(camp.ownersByMonth || {}).some(row =>
+                OWNER_ROLES.some(r => (role === 'ALL' || !role || role === r.key) && row[r.key] && (!want || String(row[r.key]).trim().toLowerCase() === want)));
+        }
+
+        function campaignOwnersMonthRange() {
+            const sd = document.getElementById('campStartDate')?.value || '';
+            const ed = document.getElementById('campEndDate')?.value || '';
+            const keys = new Set(Object.keys(tempCampaignOwners));
+            const first = (sd || ed || TODAY_STR).slice(0, 7);
+            const last = (ed || sd || TODAY_STR).slice(0, 7);
+            let [y, m] = first.split('-').map(Number);
+            for (let i = 0; i < 36; i++) {
+                const ym = `${y}-${String(m).padStart(2, '0')}`;
+                if (ym > last) break;
+                keys.add(ym);
+                if (++m > 12) { m = 1; y++; }
+            }
+            return [...keys].sort();
+        }
+
+        function refreshCampaignOwnersPlaceholders() {
+            const box = document.getElementById('campOwnersByMonthBox');
+            if (!box) return;
+            box.querySelectorAll('input[data-ym]').forEach(inp => {
+                const prev = new Date(inp.dataset.ym + '-01T00:00:00');
+                prev.setMonth(prev.getMonth() - 1);
+                const pym = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}`;
+                const inherited = resolveCampaignOwners(null, pym, tempCampaignOwners)[inp.dataset.role];
+                inp.placeholder = inherited || '—';
+            });
+        }
+
+        function renderCampaignOwnersEditor() {
+            const box = document.getElementById('campOwnersByMonthBox');
+            if (!box) return;
+            box.innerHTML = `
+                <div class="hidden sm:grid grid-cols-[84px_repeat(3,minmax(0,1fr))] gap-2 text-[10px] font-bold uppercase text-sky-900/70 px-1">
+                    <span>เดือน</span>${OWNER_ROLES.map(r => `<span>${r.label}</span>`).join('')}
+                </div>` + campaignOwnersMonthRange().map(ym => `
+                <div class="grid grid-cols-1 sm:grid-cols-[84px_repeat(3,minmax(0,1fr))] gap-2 items-center">
+                    <span class="text-xs font-semibold text-sky-900">${ym}</span>
+                    ${OWNER_ROLES.map(r => `<input type="text" data-ym="${ym}" data-role="${r.key}" aria-label="${r.label} ${ym}"
+                        value="${escapeHTML((tempCampaignOwners[ym] || {})[r.key] || '')}"
+                        class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-jira-blue placeholder:text-slate-400">`).join('')}
+                </div>`).join('');
+            refreshCampaignOwnersPlaceholders();
+        }
+
+        function initCampaignOwnersEditor(camp) {
+            tempCampaignOwners = JSON.parse(JSON.stringify(normalizeOwnersByMonth(camp && camp.ownersByMonth)));
+            renderCampaignOwnersEditor();
+        }
+
+        function collectCampaignOwnersByMonth() {
+            return normalizeOwnersByMonth(tempCampaignOwners);
+        }
+
+        (function bindCampaignOwnersEditor() {
+            const box = document.getElementById('campOwnersByMonthBox');
+            if (box) box.addEventListener('input', e => {
+                const inp = e.target.closest('input[data-ym]');
+                if (!inp) return;
+                const ym = inp.dataset.ym, role = inp.dataset.role, v = inp.value.trim();
+                if (!tempCampaignOwners[ym]) tempCampaignOwners[ym] = {};
+                if (v) tempCampaignOwners[ym][role] = v; else delete tempCampaignOwners[ym][role];
+                refreshCampaignOwnersPlaceholders();
+            });
+            ['campStartDate', 'campEndDate'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('change', renderCampaignOwnersEditor);
+            });
+        })();
+
         function normalizeCampaign(camp) {
             const deliverables = {};
             const keysSet = new Set(DEFAULT_DELIVERABLE_CATALOG.map(d => d.key));
@@ -3083,6 +3262,7 @@
                 name: (camp && camp.name) || 'Untitled Campaign',
                 status: (camp && camp.status) || 'Active',
                 owner: (camp && camp.owner) || '',
+                ownersByMonth: normalizeOwnersByMonth(camp && camp.ownersByMonth),
                 productGroups,
                 subProductGroups,
                 productGroup: productGroups.join(', '),
@@ -4273,6 +4453,7 @@
             const hideDoneEl = document.getElementById('campaignHideDoneFilter');
             if (hideDoneEl) hideDoneEl.checked = false;
             try { localStorage.removeItem(HIDE_DELIVERED_LS_KEY); } catch (e) {}
+            ['campaignPersonFilter', 'campaignPersonRoleFilter'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'ALL'; });
             renderCampaignHub();
         }
 
@@ -4327,6 +4508,10 @@
             const statusFilter = document.getElementById('campaignStatusFilter')?.value || 'ALL';
             const delivFilter = delivSelect?.value || 'ALL';
 
+            populatePersonFilter('campaignPersonFilter', 'campaignPersonRoleFilter');
+            const personFilter = document.getElementById('campaignPersonFilter')?.value || 'ALL';
+            const personRole = document.getElementById('campaignPersonRoleFilter')?.value || 'ALL';
+
             const hideDoneEl = document.getElementById('campaignHideDoneFilter');
             if (hideDoneEl && !hideDoneEl.dataset.init) {
                 hideDoneEl.dataset.init = '1';
@@ -4336,7 +4521,7 @@
 
             const clearBtn = document.getElementById('clearCampFilterBtn');
             if (clearBtn) {
-                if (search || monthFilter !== 'ALL' || pgFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL' || hideDelivered) {
+                if (search || monthFilter !== 'ALL' || pgFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL' || hideDelivered || personFilter !== 'ALL' || personRole !== 'ALL') {
                     clearBtn.classList.remove('hidden');
                 } else {
                     clearBtn.classList.add('hidden');
@@ -4367,10 +4552,10 @@
                     ...(camp.subProductGroups || []),
                     ...(camp.products || [])
                 ].join(' ');
-                const haystack = `${camp.id} ${camp.name} ${camp.owner} ${prodsText} ${camp.currentCriteria}`.toLowerCase();
+                const haystack = `${camp.id} ${camp.name} ${camp.owner} ${campaignOwnersSearchText(camp)} ${prodsText} ${camp.currentCriteria}`.toLowerCase();
                 const matchSearch = !search || haystack.includes(search);
                 const matchHideDone = !hideDelivered || !isCampaignFullyDelivered(camp, catalog);
-                return matchMonth && matchPG && matchStatus && matchDeliv && matchSearch && matchHideDone;
+                return matchMonth && matchPG && matchStatus && matchDeliv && matchSearch && matchHideDone && campaignMatchesPerson(camp, personFilter, personRole);
             });
             const deliveredCount = allCamps.filter(c => isCampaignFullyDelivered(c, catalog)).length;
             const hideCountEl = document.getElementById('campaignHideDoneCount');
@@ -4423,6 +4608,7 @@
                                     <span class="text-xs font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded">🎯 ${escapeHTML(getStrategyLabel(camp.channelStrategy))}</span>
                                     <span class="text-xs font-semibold text-jira-subtext">📅 ${camp.startDate} → ${camp.endDate}</span>
                                     ${camp.owner ? `<span class="text-xs text-jira-muted">• MKT: <strong>${escapeHTML(camp.owner)}</strong></span>` : ''}
+                            ${renderCampaignOwnersChips(camp)}
                                 </div>
                                 <h3 class="text-base font-bold text-jira-text">${escapeHTML(camp.name)}</h3>
                                 <!-- Product Offer 3-Level Hierarchy Breadcrumbs -->
@@ -4886,6 +5072,16 @@ function getCampaignStatusBadgeHTML(status) {
             showToast(`บันทึก Revision v${tempCampaignCriteriaHistory.length} แล้ว`);
         }
 
+        (function wrapOpenCampaignForOwners() {
+            const original = openCampaignModal;
+            openCampaignModal = function (campaignId) {
+                const result = original.apply(this, arguments);
+                const camp = campaignId ? (appState.campaigns || []).find(c => c.id === campaignId) : null;
+                initCampaignOwnersEditor(camp);
+                return result;
+            };
+        })();
+
         function saveCampaign(e) {
             e.preventDefault();
             const editId = document.getElementById('editCampaignId').value;
@@ -4921,6 +5117,7 @@ function getCampaignStatusBadgeHTML(status) {
                         startDate,
                         endDate,
                         owner,
+                        ownersByMonth: collectCampaignOwnersByMonth(),
                         productGroups,
                         subProductGroups,
                         productGroup: productGroups.join(', '),
@@ -4946,6 +5143,7 @@ function getCampaignStatusBadgeHTML(status) {
                     startDate,
                     endDate,
                     owner,
+                    ownersByMonth: collectCampaignOwnersByMonth(),
                     productGroups,
                     subProductGroups,
                     productGroup: productGroups.join(', '),
@@ -7585,6 +7783,9 @@ function getCampaignStatusBadgeHTML(status) {
                 try { hideDoneEl.checked = localStorage.getItem(GANTT_HIDE_DELIVERED_LS_KEY) === '1'; } catch (e) {}
             }
             const hideDone = !!(hideDoneEl && hideDoneEl.checked);
+            populatePersonFilter('ganttPersonFilter', 'ganttPersonRoleFilter');
+            const ganttPerson = document.getElementById('ganttPersonFilter')?.value || 'ALL';
+            const ganttPersonRole = document.getElementById('ganttPersonRoleFilter')?.value || 'ALL';
             let deliveredTotal = 0;
             const trackFilter = appState.trackFilter || 'ALL';
             const catalog = getDeliverableCatalog();
@@ -7710,13 +7911,14 @@ function getCampaignStatusBadgeHTML(status) {
                     || camp.status === statusFilter;
 
                 const hay = [
-                    camp.id, camp.name, camp.owner, ...(camp.products || []),
+                    camp.id, camp.name, camp.owner, campaignOwnersSearchText(camp), ...(camp.products || []),
                     ...delivItems.map(d => `#${d.slot} ${d.label} ${d.detail}`),
                     ...linkedTasks.map(t => `${t.id} ${t.summary}`),
                     ...linkedMeetings.map(m => `${m.meeting.id} ${m.meeting.title}`)
                 ].join(' ').toLowerCase();
 
                 if (!matchStatus || (search && !hay.includes(search))) return;
+                if (!campaignMatchesPerson(camp, ganttPerson, ganttPersonRole)) return;
                 if (hideDone && isFullyDone) return;
 
                 let cStart = camp.startDate || '';
@@ -10941,8 +11143,8 @@ function saveWorkspaceSettings() {
   }
   const csvCell = (v) => '"' + String(Array.isArray(v) ? v.join(' / ') : (v ?? '')).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"';
   function exportCSV() {
-    const rows = [['Type', 'ID', 'Title', 'Status', 'Owner', 'Start', 'End', 'Products']];
-    (appState.campaigns || []).forEach(c => rows.push(['Campaign', c.id, c.name, c.status, c.owner, c.startDate, c.endDate, c.products]));
+    const rows = [['Type', 'ID', 'Title', 'Status', 'Owner', 'Start', 'End', 'Products', 'Product Owner', 'Campaign Solution', 'MKT/Product/Segment']];
+    (appState.campaigns || []).forEach(c => { const nc = normalizeCampaign(c), o = resolveCampaignOwners(nc, campaignOwnersDisplayMonth(nc)); rows.push(['Campaign', c.id, c.name, c.status, c.owner, c.startDate, c.endDate, c.products, o.productOwner || '', o.campaignSolution || '', o.segment || '']); });
     (appState.meetings || []).forEach(m => rows.push(['Meeting', m.id, m.title, '', '', (m.date || '') + ' ' + (m.startTime || ''), (m.date || '') + ' ' + (m.endTime || ''), m.selectedProducts]));
     download('tracker-' + ymd(new Date()) + '.csv', '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
     toast('ส่งออก CSV แล้ว (เปิดใน Excel ได้เลย)');
