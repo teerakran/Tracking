@@ -1252,6 +1252,10 @@
                                     <input type="checkbox" id="ganttShowStandalone" checked onchange="renderGanttChart()" class="rounded text-emerald-600">
                                     <span>งานไม่ผูกแคมเปญ</span>
                                 </label>
+                                <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 cursor-pointer select-none">
+                                    <input type="checkbox" id="ganttHideDone" onchange="onToggleGanttHideDelivered()" class="rounded">
+                                    <span>ซ่อนที่ครบ 100%<span id="ganttHideDoneCount" class="opacity-60 ml-1"></span></span>
+                                </label>
                             </div>
                         </div>
 
@@ -7561,6 +7565,13 @@ function getCampaignStatusBadgeHTML(status) {
             renderGanttChart();
         };
 
+        const GANTT_HIDE_DELIVERED_LS_KEY = 'ws_gantt_hide_delivered';
+        function onToggleGanttHideDelivered() {
+            const el = document.getElementById('ganttHideDone');
+            try { localStorage.setItem(GANTT_HIDE_DELIVERED_LS_KEY, el && el.checked ? '1' : '0'); } catch (e) {}
+            renderGanttChart();
+        }
+
         buildGanttModel = function() {
             const search = (document.getElementById('ganttSearchInput')?.value || '').trim().toLowerCase();
             const statusFilter = document.getElementById('ganttStatusFilter')?.value || 'ALL';
@@ -7568,6 +7579,13 @@ function getCampaignStatusBadgeHTML(status) {
             const showTasks = document.getElementById('ganttShowTasks')?.checked !== false;
             const showMeetings = document.getElementById('ganttShowMeetings')?.checked !== false;
             const showStandalone = document.getElementById('ganttShowStandalone')?.checked !== false;
+            const hideDoneEl = document.getElementById('ganttHideDone');
+            if (hideDoneEl && !hideDoneEl.dataset.init) {
+                hideDoneEl.dataset.init = '1';
+                try { hideDoneEl.checked = localStorage.getItem(GANTT_HIDE_DELIVERED_LS_KEY) === '1'; } catch (e) {}
+            }
+            const hideDone = !!(hideDoneEl && hideDoneEl.checked);
+            let deliveredTotal = 0;
             const trackFilter = appState.trackFilter || 'ALL';
             const catalog = getDeliverableCatalog();
 
@@ -7678,6 +7696,11 @@ function getCampaignStatusBadgeHTML(status) {
                     ? 100
                     : (totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0);
 
+                const isFullyDone = progressPct >= 100;
+                if (isFullyDone) deliveredTotal++;
+                const hideCountEl = document.getElementById('ganttHideDoneCount');
+                if (hideCountEl) hideCountEl.textContent = deliveredTotal ? `(${deliveredTotal})` : '';
+
                 const campOverdueCnt = linkedTasks.filter(t => t.isOverdue).length
                     + delivWithoutSubs.filter(d => d.isOverdue).length;
 
@@ -7694,6 +7717,7 @@ function getCampaignStatusBadgeHTML(status) {
                 ].join(' ').toLowerCase();
 
                 if (!matchStatus || (search && !hay.includes(search))) return;
+                if (hideDone && isFullyDone) return;
 
                 let cStart = camp.startDate || '';
                 let cEnd = camp.endDate || '';
