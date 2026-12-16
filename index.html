@@ -951,6 +951,11 @@
                         <select id="campaignDeliverableFilter" onchange="renderCampaignHub()" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
                             <option value="ALL">ทุกประเภทรายการ</option>
                         </select>
+
+                        <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-jira-text bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 cursor-pointer select-none">
+                            <input type="checkbox" id="campaignHideDoneFilter" onchange="onToggleHideDeliveredCampaigns()" class="rounded">
+                            <span>ซ่อนที่ส่งมอบครบ 100%<span id="campaignHideDoneCount" class="text-jira-muted ml-1"></span></span>
+                        </label>
                     </div>
 
                     <button type="button" onclick="resetCampaignFilters()" id="clearCampFilterBtn" class="hidden text-xs font-semibold text-jira-blue hover:underline px-2 py-1">
@@ -4259,7 +4264,25 @@
             const pgEl = document.getElementById('campaignProductGroupFilter');
             if (pgEl) pgEl.value = 'ALL';
             document.getElementById('campaignStatusFilter').value = 'ALL';
-            document.getElementById('campaignDeliverableFilter').value = 'ALL';
+            const delivFilterEl = document.getElementById('campaignDeliverableFilter');
+            if (delivFilterEl) delivFilterEl.value = 'ALL';
+            const hideDoneEl = document.getElementById('campaignHideDoneFilter');
+            if (hideDoneEl) hideDoneEl.checked = false;
+            try { localStorage.removeItem(HIDE_DELIVERED_LS_KEY); } catch (e) {}
+            renderCampaignHub();
+        }
+
+        const HIDE_DELIVERED_LS_KEY = 'ws_hide_delivered_campaigns';
+
+        // A campaign counts as fully delivered when it has deliverables and every one is 'Sent/Done'.
+        function isCampaignFullyDelivered(camp, catalog) {
+            const slots = catalog.filter(s => camp.deliverables[s.key]?.enabled);
+            return slots.length > 0 && slots.every(s => camp.deliverables[s.key].status === 'Sent/Done');
+        }
+
+        function onToggleHideDeliveredCampaigns() {
+            const el = document.getElementById('campaignHideDoneFilter');
+            try { localStorage.setItem(HIDE_DELIVERED_LS_KEY, el && el.checked ? '1' : '0'); } catch (e) {}
             renderCampaignHub();
         }
 
@@ -4300,9 +4323,16 @@
             const statusFilter = document.getElementById('campaignStatusFilter')?.value || 'ALL';
             const delivFilter = delivSelect?.value || 'ALL';
 
+            const hideDoneEl = document.getElementById('campaignHideDoneFilter');
+            if (hideDoneEl && !hideDoneEl.dataset.init) {
+                hideDoneEl.dataset.init = '1';
+                try { hideDoneEl.checked = localStorage.getItem(HIDE_DELIVERED_LS_KEY) === '1'; } catch (e) {}
+            }
+            const hideDelivered = !!(hideDoneEl && hideDoneEl.checked);
+
             const clearBtn = document.getElementById('clearCampFilterBtn');
             if (clearBtn) {
-                if (search || monthFilter !== 'ALL' || pgFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL') {
+                if (search || monthFilter !== 'ALL' || pgFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL' || hideDelivered) {
                     clearBtn.classList.remove('hidden');
                 } else {
                     clearBtn.classList.add('hidden');
@@ -4335,8 +4365,12 @@
                 ].join(' ');
                 const haystack = `${camp.id} ${camp.name} ${camp.owner} ${prodsText} ${camp.currentCriteria}`.toLowerCase();
                 const matchSearch = !search || haystack.includes(search);
-                return matchMonth && matchPG && matchStatus && matchDeliv && matchSearch;
+                const matchHideDone = !hideDelivered || !isCampaignFullyDelivered(camp, catalog);
+                return matchMonth && matchPG && matchStatus && matchDeliv && matchSearch && matchHideDone;
             });
+            const deliveredCount = allCamps.filter(c => isCampaignFullyDelivered(c, catalog)).length;
+            const hideCountEl = document.getElementById('campaignHideDoneCount');
+            if (hideCountEl) hideCountEl.textContent = deliveredCount ? `(${deliveredCount})` : '';
 
             const activeCount = allCamps.filter(c => c.status === 'Active' || c.status === 'Extended').length;
             let totalItems = 0, doneItems = 0, totalRevs = 0;
