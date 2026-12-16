@@ -5004,24 +5004,44 @@ function getCampaignStatusBadgeHTML(status) {
         }
         
         function openDeliverableCatalogModal() {
-            const delivCat = getDeliverableCatalog();
+          const modal = document.getElementById('deliverableCatalogModal');
+          if (!modal) return;
+        
+          try {
+            if (typeof syncDeliverableCatalogFromWorkspace === 'function') {
+              syncDeliverableCatalogFromWorkspace();
+            }
+            const delivCat = typeof getDeliverableCatalog === 'function' ? getDeliverableCatalog() : [];
             __catalogModalDraft = delivCat.map((item, idx) => ({
-                slot: idx + 1,
-                key: item.key || `slot_${idx + 1}`,
-                label: item.label || `รายการ ${idx + 1}`
+              slot: idx + 1,
+              key: item.key || `slot_${idx + 1}`,
+              label: item.label || `รายการ ${idx + 1}`
             }));
-            renderDeliverableCatalogDraftRows();
+            if (typeof renderDeliverableCatalogDraftRows === 'function') {
+              renderDeliverableCatalogDraftRows();
+            }
         
-            const stratCat = getStrategyCatalog();
+            const stratCat = typeof getStrategyCatalog === 'function' ? getStrategyCatalog() : [];
             __strategyModalDraft = stratCat.map((item, idx) => ({
-                slot: idx + 1,
-                key: item.key || `strategy_${idx + 1}`,
-                label: item.label || `Strategy ${idx + 1}`
+              slot: idx + 1,
+              key: item.key || `strategy_${idx + 1}`,
+              label: item.label || `Strategy ${idx + 1}`
             }));
-            renderStrategyCatalogDraftRows();
+            if (typeof renderStrategyCatalogDraftRows === 'function') {
+              renderStrategyCatalogDraftRows();
+            }
         
-            document.getElementById('deliverableCatalogModal').classList.remove('hidden');
+            if (typeof refreshDeliverableModalLabels === 'function') {
+              refreshDeliverableModalLabels();
+            }
+          } catch (err) {
+            console.error('openDeliverableCatalogModal error:', err);
+          }
+        
+          modal.classList.remove('hidden');
+          if (typeof scheduleLucideIcons === 'function') {
             scheduleLucideIcons();
+          }
         }
         
         function closeDeliverableCatalogModal() {
