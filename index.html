@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Personal Jira-style tracker for marketing campaigns, meetings, timeline and requirements.">
+    <meta name="theme-color" content="#0C66E4">
     <title>Personal Jira Tracker — MKT Campaign Hub & Meetings</title>
 
     <!-- Google Fonts: Inter & Noto Sans Thai -->
@@ -11,10 +13,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script defer src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 
     <!-- Tailwind CSS (รวม darkMode และ theme ไว้ในก้อนเดียว) -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <script>
         tailwind.config = {
             darkMode: ['selector', '[data-theme="dark"]'],
@@ -120,10 +122,14 @@
           document.addEventListener('wheel', (e) => {
             const scroller = e.target.closest('.ws-scroll-x');
             if (!scroller) return;
-            if (scroller.scrollWidth > scroller.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-              scroller.scrollLeft += e.deltaY;
-              e.preventDefault();
-            }
+            if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+            const maxLeft = scroller.scrollWidth - scroller.clientWidth;
+            if (maxLeft <= 0 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+            const atStart = scroller.scrollLeft <= 0 && e.deltaY < 0;
+            const atEnd = scroller.scrollLeft >= maxLeft - 1 && e.deltaY > 0;
+            if (atStart || atEnd) return; // let the page scroll vertically
+            scroller.scrollLeft += e.deltaY;
+            e.preventDefault();
           }, { passive: false });
         })();
     </script>
@@ -173,6 +179,20 @@
     --scrollbar-thumb-hover: #475569;
   }
 
+  /* ==================== ACCESSIBILITY ==================== */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
   /* ==================== STABLE LAYOUT ==================== */
   html {
     font-size: 15px;
@@ -187,9 +207,9 @@
     overflow-x: clip;
   }
 
-  :root[data-theme="dark"] html,
-  :root[data-theme="dark"] body,
-  :root[data-theme="dark"] main {
+  html[data-theme="dark"],
+  html[data-theme="dark"] body,
+  html[data-theme="dark"] main {
     background-color: #0b1120;
     color: #f8fafc;
   }
@@ -497,7 +517,7 @@
   }
 
 
-       
+
   .gantt-scroller {
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
@@ -617,13 +637,13 @@
   }
 </style>
 
-    
+
 </head>
 
 
 
 
-    
+
 <body class="bg-jira-bg text-jira-text font-sans antialiased selection:bg-jira-blueLight selection:text-jira-blue">
 
     <div class="min-h-screen flex flex-col">
@@ -659,7 +679,7 @@
                         <i data-lucide="calendar" class="w-4 h-4"></i>
                         <span>Calendar</span>
                     </button>
-                    <button id="nav-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
+                    <button type="button" id="tab-gantt" onclick="switchView('gantt')" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-jira-subtext hover:bg-slate-100 flex items-center gap-1.5 transition-colors whitespace-nowrap">
                     <i data-lucide="gantt-chart" class="w-4 h-4"></i>
                     <span>Timeline</span>
                     </button>
@@ -733,7 +753,7 @@
                                 <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-600"></i>
                                 <span>จัดการโครงสร้าง Product 3 ชั้น</span>
                             </button>
-                            
+
 
                             <div class="my-1 border-t border-slate-100"></div>
                             <div class="px-3.5 py-1 text-[11px] font-bold text-jira-muted uppercase tracking-wider">JSON Backup</div>
@@ -886,7 +906,7 @@
                             จัดการรายการหลักรายเดือน • กำหนดหมวดงานย่อยได้ตามสายงาน • รายละเอียด เกณฑ์ และประวัติการปรับแก้รายเดือน
                         </p>
                     </div>
-                
+
                     <div class="flex flex-wrap items-center gap-2">
                         <button type="button" data-ws-module="product" onclick="openProductCatalogModal()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-semibold px-3 py-2 rounded-lg border border-emerald-200 flex items-center gap-1.5 transition-colors">
                             <i data-lucide="folder-tree" class="w-4 h-4 text-emerald-700"></i>
@@ -1165,7 +1185,7 @@
                             </div>
                             <p class="text-xs text-jira-subtext mt-0.5">ดูภาพรวมเส้นเวลาแบบซ้อนชั้น: Campaign → รายการ 1–11 → Tasks ย่อย → Meetings พร้อมไฮไลต์วันหยุดและงานชนกัน</p>
                         </div>
-    
+
                         <div class="flex flex-wrap items-center gap-2">
                             <!-- Zoom Scale -->
                             <div class="inline-flex bg-slate-100 p-1 rounded-lg border border-jira-border text-xs font-semibold">
@@ -1173,7 +1193,7 @@
                                 <button type="button" id="gantt-zoom-compact" onclick="setGanttZoom('compact')" class="gantt-zoom-btn px-2.5 py-1 rounded-md transition-colors">กลาง</button>
                                 <button type="button" id="gantt-zoom-week" onclick="setGanttZoom('week')" class="gantt-zoom-btn px-2.5 py-1 rounded-md transition-colors">ภาพรวม</button>
                             </div>
-    
+
                             <!-- Date Navigation -->
                             <div class="inline-flex items-center bg-white border border-jira-border rounded-lg overflow-hidden text-xs font-semibold">
                                 <button type="button" onclick="shiftGanttRange(-14)" class="px-2.5 py-1.5 hover:bg-slate-100 text-jira-subtext" title="เลื่อนย้อนหลัง 2 สัปดาห์">◀</button>
@@ -1194,14 +1214,14 @@
                             </button>
                         </div>
                     </div>
-    
+
                     <!-- Filters & Layer Toggles -->
                     <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
                         <div class="flex flex-wrap items-center gap-2">
                             <input type="text" id="ganttSearchInput" oninput="debounceUI('ganttSearch', renderGanttChart, 180)"
                                 placeholder="ค้นหา Campaign, งาน, รายการ 1–11..."
                                 class="text-xs bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 w-52 sm:w-60 focus:outline-none focus:bg-white focus:border-jira-blue">
-    
+
                             <select id="ganttStatusFilter" onchange="renderGanttChart()" class="text-xs bg-slate-50 border border-jira-border rounded-lg px-2.5 py-1.5">
                                 <option value="ALL">ทุกสถานะ Campaign</option>
                                 <option value="ACTIVE_ONLY">เฉพาะ Active / Extended</option>
@@ -1209,7 +1229,7 @@
                                 <option value="Completed">Completed</option>
                                 <option value="OVERDUE_ONLY">⚠️ เฉพาะที่มีงานเลยกำหนด</option>
                             </select>
-    
+
                             <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                                 <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-50 text-purple-900 border border-purple-200 cursor-pointer select-none">
                                     <input type="checkbox" id="ganttShowDeliverables" checked onchange="renderGanttChart()" class="rounded text-purple-600">
@@ -1229,14 +1249,14 @@
                                 </label>
                             </div>
                         </div>
-    
+
                         <div class="flex items-center gap-1.5">
                             <button type="button" onclick="expandAllGantt()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-jira-border hover:bg-slate-100 text-jira-subtext">กางทั้งหมด</button>
                             <button type="button" onclick="collapseAllGantt()" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-jira-border hover:bg-slate-100 text-jira-subtext">พับทั้งหมด</button>
                         </div>
                     </div>
                 </div>
-    
+
                 <!-- KPI Summary Strip -->
                 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
                     <div class="bg-white p-3.5 rounded-xl border border-jira-border shadow-2xs">
@@ -1260,7 +1280,7 @@
                         <div id="gantt-kpi-peak-sub" class="text-[11px] text-jira-muted">คลิกเพื่อเลื่อนไปดูวันนั้น</div>
                     </div>
                 </div>
-    
+
                 <!-- Legend Bar -->
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 bg-white rounded-xl border border-jira-border text-[11px] text-jira-subtext">
                     <span class="font-bold text-jira-text">คำอธิบายสี:</span>
@@ -1273,7 +1293,7 @@
                     <span class="inline-flex items-center gap-1.5"><span class="w-0.5 h-3.5 bg-rose-500 inline-block"></span> เส้นวันนี้</span>
                     <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-2.5 rounded bg-rose-100 border border-rose-200 inline-block"></span> วันหยุด</span>
                 </div>
-    
+
                 <!-- Main Gantt Grid Container -->
                 <div class="bg-white rounded-xl border border-jira-border shadow-2xs overflow-hidden">
                     <div id="ganttChartContainer" class="gantt-scroller overflow-x-auto max-h-[680px] overflow-y-auto relative"></div>
@@ -1812,18 +1832,18 @@
                     </div>
                     <span class="text-xs text-jira-muted shrink-0">เลือก</span>
                   </button>
-                
+
                   <!-- Hidden inputs kept compatible with existing saveIssue / openIssueModal -->
                   <input type="date" id="fieldStartDate" class="hidden">
                   <input type="date" id="fieldDueDate" class="hidden">
                   <input type="time" id="fieldScheduledStart" class="hidden">
                   <input type="time" id="fieldScheduledEnd" class="hidden">
-                
+
                   <!-- Popover -->
                   <div id="issueDateTimePopover"
                     class="hidden fixed sm:absolute z-50 mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-700 bg-[#1e1f22] text-slate-100 shadow-2xl p-3 space-y-3 select-none"
                     onclick="event.stopPropagation()">
-                
+
                     <!-- Start Row -->
                     <div id="pickerRowStart" onclick="setPickerActiveTarget('start')"
                       class="flex items-center justify-between rounded-lg px-2.5 py-1.5 cursor-pointer bg-[#2b2d31] ring-2 ring-blue-500 transition">
@@ -1833,7 +1853,7 @@
                       <input type="time" id="pickerInputStartTime" onchange="syncPickerFromInputs()"
                         class="bg-transparent text-xs font-medium text-slate-100 focus:outline-none">
                     </div>
-                
+
                     <!-- End Row -->
                     <div id="pickerRowEnd" onclick="setPickerActiveTarget('end')"
                       class="flex items-center justify-between rounded-lg px-2.5 py-1.5 cursor-pointer bg-[#2b2d31] border border-transparent hover:border-slate-600 transition">
@@ -1843,7 +1863,7 @@
                       <input type="time" id="pickerInputEndTime" onchange="syncPickerFromInputs()"
                         class="bg-transparent text-xs font-medium text-slate-100 focus:outline-none">
                     </div>
-                
+
                     <!-- Calendar Header -->
                     <div class="flex items-center justify-between px-1 pt-0.5">
                       <div id="pickerMonthLabel" class="text-sm font-bold text-slate-100"></div>
@@ -1856,15 +1876,15 @@
                           class="p-1 rounded-md text-slate-300 hover:bg-slate-700/70">&rsaquo;</button>
                       </div>
                     </div>
-                
+
                     <!-- Weekdays (TH) -->
                     <div class="grid grid-cols-7 text-center text-[11px] font-medium text-slate-400">
                       <span>อา.</span><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span>ส.</span>
                     </div>
-                
+
                     <!-- Calendar Days -->
                     <div id="pickerDaysGrid" class="grid grid-cols-7 gap-y-1 text-center text-xs"></div>
-                
+
                     <!-- Toggles -->
                     <div class="border-t border-slate-700/80 pt-2.5 space-y-2.5 text-xs">
                       <div class="flex items-center justify-between px-1">
@@ -1874,7 +1894,7 @@
                           <div class="w-9 h-5 bg-slate-600 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
                         </label>
                       </div>
-                
+
                       <div class="flex items-center justify-between px-1">
                         <span class="text-slate-200 font-medium">รวมเวลา</span>
                         <label class="relative inline-flex items-center cursor-pointer">
@@ -1882,7 +1902,7 @@
                           <div class="w-9 h-5 bg-slate-600 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-full"></div>
                         </label>
                       </div>
-                
+
                       <button type="button" onclick="clearPickerDateTime()"
                         class="w-full text-left px-1 pt-1 text-slate-300 hover:text-white font-medium">
                         ล้าง
@@ -2165,7 +2185,7 @@
                     <button type="button" onclick="setWorkspaceAccent('#d97706', '#b45309', '#fef3c7')" class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 bg-white hover:bg-slate-100">
                       <span class="w-3.5 h-3.5 rounded-full inline-block bg-[#d97706]"></span> Amber
                     </button>
-                
+
                     <label class="ml-auto flex items-center gap-1.5 text-xs font-semibold text-jira-subtext cursor-pointer">
                       <span>เลือกเอง:</span>
                       <input type="color" id="wsCustomAccentPicker" value="#0052cc" onchange="setWorkspaceAccent(this.value)" class="w-7 h-7 rounded cursor-pointer border-0 bg-transparent p-0">
@@ -2255,7 +2275,7 @@
         </div>
     </div>
 </div>
-    
+
     <script>
         // =========================================================================
         // 0. CORE STABILITY, SAFE STORAGE & PERFORMANCE HELPERS (OPTIMIZED v0037)
@@ -2283,6 +2303,13 @@
             }, wait));
         }
         window.debounceUI = debounceUI;
+
+        function mountModalToBody(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal && modal.parentElement !== document.body) document.body.appendChild(modal);
+            return modal;
+        }
+        window.mountModalToBody = mountModalToBody;
 
         let __lucideRafId = null;
         function scheduleLucideIcons() {
@@ -3738,7 +3765,8 @@
         // -------------------- 3-LEVEL PRODUCT CATALOG TREE MANAGER MODAL --------------------
         function openProductCatalogModal() {
             renderProductTreeEditor();
-            document.getElementById('productCatalogModal').classList.remove('hidden');
+            const productModal = mountModalToBody('productCatalogModal');
+            if (productModal) productModal.classList.remove('hidden');
             scheduleLucideIcons();
         }
 
@@ -4934,7 +4962,7 @@ function getCampaignStatusBadgeHTML(status) {
                 </div>
             `;
         }
-        
+
         function addStrategyCatalogSlot() {
             if (!Array.isArray(__strategyModalDraft)) __strategyModalDraft = [];
             const nextNum = __strategyModalDraft.length + 1;
@@ -4945,7 +4973,7 @@ function getCampaignStatusBadgeHTML(status) {
             });
             renderStrategyCatalogDraftRows();
         }
-        
+
         function removeStrategyCatalogSlot(idx) {
             if (!Array.isArray(__strategyModalDraft)) return;
             if (__strategyModalDraft.length <= 1) {
@@ -4980,7 +5008,7 @@ function getCampaignStatusBadgeHTML(status) {
                 </div>
             `;
         }
-        
+
         function addDeliverableCatalogSlot() {
             if (!Array.isArray(__catalogModalDraft)) __catalogModalDraft = [];
             const nextNum = __catalogModalDraft.length + 1;
@@ -4991,7 +5019,7 @@ function getCampaignStatusBadgeHTML(status) {
             });
             renderDeliverableCatalogDraftRows();
         }
-        
+
         function removeDeliverableCatalogSlot(idx) {
             if (!Array.isArray(__catalogModalDraft)) return;
             if (__catalogModalDraft.length <= 1) {
@@ -5002,11 +5030,11 @@ function getCampaignStatusBadgeHTML(status) {
             __catalogModalDraft = __catalogModalDraft.map((item, i) => ({ ...item, slot: i + 1 }));
             renderDeliverableCatalogDraftRows();
         }
-        
+
         function openDeliverableCatalogModal() {
-          const modal = document.getElementById('deliverableCatalogModal');
+          const modal = mountModalToBody('deliverableCatalogModal');
           if (!modal) return;
-        
+
           try {
             if (typeof syncDeliverableCatalogFromWorkspace === 'function') {
               syncDeliverableCatalogFromWorkspace();
@@ -5020,7 +5048,7 @@ function getCampaignStatusBadgeHTML(status) {
             if (typeof renderDeliverableCatalogDraftRows === 'function') {
               renderDeliverableCatalogDraftRows();
             }
-        
+
             const stratCat = typeof getStrategyCatalog === 'function' ? getStrategyCatalog() : [];
             __strategyModalDraft = stratCat.map((item, idx) => ({
               slot: idx + 1,
@@ -5030,20 +5058,20 @@ function getCampaignStatusBadgeHTML(status) {
             if (typeof renderStrategyCatalogDraftRows === 'function') {
               renderStrategyCatalogDraftRows();
             }
-        
+
             if (typeof refreshDeliverableModalLabels === 'function') {
               refreshDeliverableModalLabels();
             }
           } catch (err) {
             console.error('openDeliverableCatalogModal error:', err);
           }
-        
+
           modal.classList.remove('hidden');
           if (typeof scheduleLucideIcons === 'function') {
             scheduleLucideIcons();
           }
         }
-        
+
         function closeDeliverableCatalogModal() {
             const modal = document.getElementById('deliverableCatalogModal');
             if (modal) modal.classList.add('hidden');
@@ -5590,7 +5618,7 @@ function getCampaignStatusBadgeHTML(status) {
 // =========================================================================
         // 9. CALENDAR VIEW (24-HOUR TIMELINE, FIXED RATIOS & SPANNING TIME BLOCKS)
         // =========================================================================
-        
+
         function getActiveCalendarScrollers() {
             const ids = ['calTimelineScroller', 'calDayTimelineScroller'];
             const visible = ids.map(id => document.getElementById(id)).filter(el => el && el.offsetParent !== null);
@@ -6422,19 +6450,19 @@ function getCampaignStatusBadgeHTML(status) {
           hasEndDate: true,
           includeTime: true
         };
-        
+
         function formatThaiShortDate(ymd) {
           if (!ymd) return '';
           const [y, m, d] = ymd.split('-').map(Number);
           if (!y || !m || !d) return ymd;
           return `${d}/${m}/${y + 543}`;
         }
-        
+
         function recalculateIssueBackwardStart() {
           // ปิดการทับ startDate อัตโนมัติ ให้ยึดค่า startDate / dueDate ที่ผู้ใช้เลือกโดยตรง
           refreshIssueDateTimeSummary();
         }
-        
+
         function toggleIssueDateTimePopover(e) {
           if (e) e.stopPropagation();
           const pop = document.getElementById('issueDateTimePopover');
@@ -6447,7 +6475,7 @@ function getCampaignStatusBadgeHTML(status) {
             pop.classList.add('hidden');
           }
         }
-        
+
         document.addEventListener('click', (e) => {
           const wrap = document.getElementById('issueDateTimePickerWrap');
           const pop = document.getElementById('issueDateTimePopover');
@@ -6455,7 +6483,7 @@ function getCampaignStatusBadgeHTML(status) {
             pop.classList.add('hidden');
           }
         });
-        
+
         function setPickerActiveTarget(target) {
           pickerState.activeTarget = target;
           const rowStart = document.getElementById('pickerRowStart');
@@ -6468,70 +6496,70 @@ function getCampaignStatusBadgeHTML(status) {
             rowStart.classList.remove('ring-2', 'ring-blue-500');
           }
         }
-        
+
         function syncPickerStateFromHiddenInputs() {
           const sDate = document.getElementById('fieldStartDate').value || '';
           const dDate = document.getElementById('fieldDueDate').value || '';
           const sTime = document.getElementById('fieldScheduledStart').value || '';
           const eTime = document.getElementById('fieldScheduledEnd').value || '';
-        
+
           pickerState.startDate = sDate || dDate || '';
           pickerState.endDate = dDate || sDate || '';
           pickerState.startTime = sTime;
           pickerState.endTime = eTime;
           pickerState.hasEndDate = Boolean(sDate && dDate && sDate !== dDate) || document.getElementById('pickerToggleEndDate').checked;
           pickerState.includeTime = Boolean(sTime || eTime) || document.getElementById('pickerToggleIncludeTime').checked;
-        
+
           const baseDate = pickerState.startDate || pickerState.endDate || TODAY_STR;
           const [by, bm] = baseDate.split('-').map(Number);
           pickerState.viewYear = by || new Date().getFullYear();
           pickerState.viewMonth = (bm ? bm - 1 : new Date().getMonth());
-        
+
           document.getElementById('pickerToggleEndDate').checked = pickerState.hasEndDate;
           document.getElementById('pickerToggleIncludeTime').checked = pickerState.includeTime;
-        
+
           renderPickerControls();
         }
-        
+
         function renderPickerControls() {
           const rowEnd = document.getElementById('pickerRowEnd');
           const inpStartTime = document.getElementById('pickerInputStartTime');
           const inpEndTime = document.getElementById('pickerInputEndTime');
-        
+
           rowEnd.classList.toggle('hidden', !pickerState.hasEndDate);
           if (!pickerState.hasEndDate && pickerState.activeTarget === 'end') {
             setPickerActiveTarget('start');
           }
-        
+
           inpStartTime.classList.toggle('hidden', !pickerState.includeTime);
           inpEndTime.classList.toggle('hidden', !pickerState.includeTime);
-        
+
           document.getElementById('pickerDisplayStartDate').value = formatThaiShortDate(pickerState.startDate);
           document.getElementById('pickerDisplayEndDate').value = formatThaiShortDate(pickerState.endDate);
           inpStartTime.value = pickerState.startTime || '';
           inpEndTime.value = pickerState.endTime || '';
-        
+
           renderPickerCalendar();
           writePickerToHiddenInputs();
         }
-        
+
        function renderPickerCalendar() {
           const thaiMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
           const y = pickerState.viewYear;
           const m = pickerState.viewMonth;
           document.getElementById('pickerMonthLabel').textContent = `${thaiMonths[m]} ${y + 543}`;
-        
+
           const firstDay = new Date(y, m, 1);
           const startDow = firstDay.getDay(); // 0 = Sun
           const daysInMonth = new Date(y, m + 1, 0).getDate();
           const prevMonthDays = new Date(y, m, 0).getDate();
-        
+
           const cells = [];
           for (let i = startDow - 1; i >= 0; i--) {
             const d = prevMonthDays - i;
             cells.push(`<button type="button" class="py-1.5 rounded-lg text-slate-600 cursor-default">${d}</button>`);
           }
-        
+
           for (let d = 1; d <= daysInMonth; d++) {
             const ymd = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
             const isStart = Boolean(pickerState.startDate) && ymd === pickerState.startDate;
@@ -6543,27 +6571,27 @@ function getCampaignStatusBadgeHTML(status) {
               ymd > pickerState.startDate &&
               ymd < pickerState.endDate
             );
-        
+
             let cls = 'text-slate-200 hover:bg-slate-700/70';
             if (isStart || isEnd) {
               cls = 'bg-blue-600 text-white font-semibold';
             } else if (inRange) {
               cls = 'bg-blue-600/20 text-blue-200';
             }
-        
+
             cells.push(`<button type="button" onclick="pickerSelectDate('${ymd}')" class="py-1.5 rounded-lg transition ${cls}">${d}</button>`);
           }
-        
+
           const remainder = cells.length % 7;
           if (remainder !== 0) {
             for (let nextD = 1; nextD <= 7 - remainder; nextD++) {
               cells.push(`<button type="button" class="py-1.5 rounded-lg text-slate-600 cursor-default">${nextD}</button>`);
             }
           }
-        
+
           document.getElementById('pickerDaysGrid').innerHTML = cells.join('');
         }
-        
+
         function pickerSelectDate(ymd) {
           if (pickerState.activeTarget === 'end' && pickerState.hasEndDate) {
             pickerState.endDate = ymd;
@@ -6582,21 +6610,21 @@ function getCampaignStatusBadgeHTML(status) {
           }
           renderPickerControls();
         }
-        
+
         function pickerShiftMonth(delta) {
           const dt = new Date(pickerState.viewYear, pickerState.viewMonth + delta, 1);
           pickerState.viewYear = dt.getFullYear();
           pickerState.viewMonth = dt.getMonth();
           renderPickerCalendar();
         }
-        
+
         function pickerJumpToday() {
           const [y, m] = TODAY_STR.split('-').map(Number);
           pickerState.viewYear = y;
           pickerState.viewMonth = m - 1;
           pickerSelectDate(TODAY_STR);
         }
-        
+
         function handlePickerEndDateToggle() {
           pickerState.hasEndDate = document.getElementById('pickerToggleEndDate').checked;
           if (!pickerState.hasEndDate && pickerState.startDate) {
@@ -6604,7 +6632,7 @@ function getCampaignStatusBadgeHTML(status) {
           }
           renderPickerControls();
         }
-        
+
         function handlePickerIncludeTimeToggle() {
           pickerState.includeTime = document.getElementById('pickerToggleIncludeTime').checked;
           if (!pickerState.includeTime) {
@@ -6613,13 +6641,13 @@ function getCampaignStatusBadgeHTML(status) {
           }
           renderPickerControls();
         }
-        
+
         function syncPickerFromInputs() {
           pickerState.startTime = document.getElementById('pickerInputStartTime').value || '';
           pickerState.endTime = document.getElementById('pickerInputEndTime').value || '';
           writePickerToHiddenInputs();
         }
-        
+
         function clearPickerDateTime() {
           pickerState.startDate = '';
           pickerState.endDate = '';
@@ -6627,18 +6655,18 @@ function getCampaignStatusBadgeHTML(status) {
           pickerState.endTime = '';
           renderPickerControls();
         }
-        
+
         function writePickerToHiddenInputs() {
           const startVal = pickerState.startDate || '';
           const endVal = pickerState.hasEndDate ? (pickerState.endDate || startVal) : startVal;
-        
+
           document.getElementById('fieldStartDate').value = startVal;
           document.getElementById('fieldDueDate').value = endVal;
           document.getElementById('fieldScheduledStart').value = pickerState.includeTime ? (pickerState.startTime || '') : '';
           document.getElementById('fieldScheduledEnd').value = pickerState.includeTime ? (pickerState.endTime || '') : '';
           refreshIssueDateTimeSummary();
         }
-        
+
         function refreshIssueDateTimeSummary() {
           const el = document.getElementById('issueDateTimeSummary');
           if (!el) return;
@@ -6646,20 +6674,20 @@ function getCampaignStatusBadgeHTML(status) {
           const eDate = document.getElementById('fieldDueDate')?.value || '';
           const sTime = document.getElementById('fieldScheduledStart')?.value || '';
           const eTime = document.getElementById('fieldScheduledEnd')?.value || '';
-        
+
           if (!sDate && !eDate && !sTime && !eTime) {
             el.textContent = 'ยังไม่ระบุวันและเวลา';
             return;
           }
-        
+
           const datePart = (sDate && eDate && sDate !== eDate)
             ? `${formatThaiShortDate(sDate)} → ${formatThaiShortDate(eDate)}`
             : formatThaiShortDate(eDate || sDate);
-        
+
           const timePart = (sTime || eTime)
             ? ` (${sTime || '--:--'} – ${eTime || '--:--'})`
             : '';
-        
+
           el.textContent = `${datePart}${timePart}`;
         }
 
@@ -6728,7 +6756,7 @@ function getCampaignStatusBadgeHTML(status) {
                 scheduledStart: document.getElementById('fieldScheduledStart').value,
                 scheduledEnd: document.getElementById('fieldScheduledEnd').value
             };
-        
+
             if (editId) {
                 const idx = appState.issues.findIndex(i => i.id === editId);
                 if (idx !== -1) appState.issues[idx] = { ...appState.issues[idx], ...payload };
@@ -7726,12 +7754,12 @@ function getCampaignStatusBadgeHTML(status) {
                 expandedCampaigns: {}
             };
         }
-    
+
 
         /* =========================================================
          * GANTT & TIMELINE UNIFIED CONTROLLER (ALL-IN-ONE FIX)
          * ========================================================= */
-        
+
         function getLocalTodayYMD() {
             const now = new Date();
             const y = now.getFullYear();
@@ -7740,7 +7768,7 @@ function getCampaignStatusBadgeHTML(status) {
             return `${y}-${m}-${d}`;
         }
         window.getLocalTodayYMD = getLocalTodayYMD;
-        
+
         function parseYMDToUTC(ymd) {
             if (!ymd) return NaN;
             const raw = String(ymd).trim();
@@ -7752,7 +7780,7 @@ function getCampaignStatusBadgeHTML(status) {
             if (Number.isNaN(dt.getTime())) return NaN;
             return Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate());
         }
-        
+
         function formatUTCtoYMD(utcMs) {
             const dt = new Date(utcMs);
             const y = dt.getUTCFullYear();
@@ -7760,14 +7788,14 @@ function getCampaignStatusBadgeHTML(status) {
             const d = String(dt.getUTCDate()).padStart(2, '0');
             return `${y}-${m}-${d}`;
         }
-        
+
         function addDaysYMD(ymd, deltaDays) {
             const base = parseYMDToUTC(ymd);
             const startUtc = Number.isNaN(base) ? parseYMDToUTC(getLocalTodayYMD()) : base;
             return formatUTCtoYMD(startUtc + (Number(deltaDays) || 0) * 86400000);
         }
         window.addDaysYMD = addDaysYMD;
-        
+
         function diffDaysYMD(startYMD, endYMD) {
             const a = parseYMDToUTC(startYMD);
             const b = parseYMDToUTC(endYMD);
@@ -7775,26 +7803,26 @@ function getCampaignStatusBadgeHTML(status) {
             return Math.round((b - a) / 86400000);
         }
         window.diffDaysYMD = diffDaysYMD;
-        
+
         if (typeof window.ganttState === 'undefined' || !window.ganttState) {
             window.ganttState = {};
         }
         var ganttState = window.ganttState;
-        
+
         if (typeof ganttState.zoom !== 'string' || !ganttState.zoom) {
             ganttState.zoom = 'day';
         }
         if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
             ganttState.collapsed = {};
         }
-        
+
         function normalizeGanttZoom(mode) {
             const val = String(mode || '').toLowerCase().trim();
             if (val === 'compact' || val === 'medium' || val === 'กลาง' || val.includes('กลาง')) return 'compact';
             if (val === 'week' || val === 'month' || val === 'overview' || val === 'ภาพรวม' || val.includes('ภาพรวม')) return 'week';
             return 'day';
         }
-        
+
         function getGanttDayWidth() {
             const z = normalizeGanttZoom(ganttState.zoom);
             if (z === 'compact') return 22;
@@ -7802,26 +7830,26 @@ function getCampaignStatusBadgeHTML(status) {
             return 44;
         }
         window.getGanttDayWidth = getGanttDayWidth;
-        
+
         function syncGanttRangeVars(startYMD, endYMD) {
             ganttState.startDate = startYMD;
             ganttState.endDate = endYMD;
             window.ganttRangeStart = startYMD;
             window.ganttRangeEnd = endYMD;
         }
-        
+
         function ensureGanttRangeInitialized(forceResetToToday = false) {
             const today = getLocalTodayYMD();
             const z = normalizeGanttZoom(ganttState.zoom);
             const spanByZoom = z === 'week' ? 60 : (z === 'compact' ? 28 : 18);
-        
+
             if (forceResetToToday || !ganttState.startDate || !ganttState.endDate) {
                 const start = addDaysYMD(today, -3);
                 const end = addDaysYMD(start, spanByZoom - 1);
                 syncGanttRangeVars(start, end);
                 return;
             }
-        
+
             const currentSpan = diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1;
             if (currentSpan < 7 || currentSpan > 240) {
                 const start = addDaysYMD(today, -3);
@@ -7832,7 +7860,7 @@ function getCampaignStatusBadgeHTML(status) {
             }
         }
         window.ensureGanttRangeInitialized = ensureGanttRangeInitialized;
-        
+
         function shiftGanttRange(deltaDays) {
             ensureGanttRangeInitialized(false);
             const days = Number(deltaDays) || 0;
@@ -7842,7 +7870,7 @@ function getCampaignStatusBadgeHTML(status) {
             if (typeof renderGanttChart === 'function') renderGanttChart();
         }
         window.shiftGanttRange = shiftGanttRange;
-        
+
         function jumpGanttToToday() {
             const today = getLocalTodayYMD();
             const z = normalizeGanttZoom(ganttState.zoom);
@@ -7854,7 +7882,7 @@ function getCampaignStatusBadgeHTML(status) {
             if (typeof scrollGanttToDate === 'function') scrollGanttToDate(today);
         }
         window.jumpGanttToToday = jumpGanttToToday;
-        
+
         function setGanttZoomMode(mode) {
             ganttState.zoom = normalizeGanttZoom(mode);
             const today = getLocalTodayYMD();
@@ -7866,7 +7894,7 @@ function getCampaignStatusBadgeHTML(status) {
             updateGanttZoomButtonsUI();
         }
         window.setGanttZoomMode = setGanttZoomMode;
-        
+
         function updateGanttZoomButtonsUI() {
             const activeZoom = normalizeGanttZoom(ganttState.zoom);
             document.querySelectorAll('.gantt-zoom-btn').forEach(btn => {
@@ -7878,7 +7906,7 @@ function getCampaignStatusBadgeHTML(status) {
                     else if (txt === 'กลาง' || txt.includes('กลาง')) btnMode = 'compact';
                     else if (txt.includes('ภาพรวม')) btnMode = 'week';
                 }
-        
+
                 if (btnMode) {
                     const isActive = btnMode === activeZoom;
                     btn.classList.toggle('active', isActive);
@@ -7887,11 +7915,11 @@ function getCampaignStatusBadgeHTML(status) {
                 }
             });
         }
-        
+
         function setAllGanttCollapsed(collapsedState, modelData) {
             const target = Boolean(collapsedState);
             ganttState.collapsed = {};
-        
+
             const sourceModel = modelData || window.lastGanttModel || window.ganttModel;
             if (sourceModel && Array.isArray(sourceModel.campaignGroups)) {
                 sourceModel.campaignGroups.forEach(group => {
@@ -7912,21 +7940,21 @@ function getCampaignStatusBadgeHTML(status) {
                     }
                 });
             }
-        
+
             if (!target) {
                 ganttState.collapsed = {};
             }
-        
+
             if (typeof renderGanttChart === 'function') renderGanttChart();
         }
         window.setAllGanttCollapsed = setAllGanttCollapsed;
-        
+
         function calcGanttBarRect(startYMD, endYMD, totalDays, dayW) {
             ensureGanttRangeInitialized(false);
             const safeTotal = Math.max(1, Number(totalDays) || 18);
             const safeW = Math.max(8, Number(dayW) || getGanttDayWidth());
             const rangeStart = ganttState.startDate || getLocalTodayYMD();
-        
+
             if (!startYMD && !endYMD) {
                 return { left: 0, width: 0, visible: false };
             }
@@ -7934,11 +7962,11 @@ function getCampaignStatusBadgeHTML(status) {
             const e = endYMD || startYMD;
             const startOffset = diffDaysYMD(rangeStart, s);
             const spanDays = Math.max(1, diffDaysYMD(s, e) + 1);
-        
+
             const clampedStart = Math.max(0, Math.min(safeTotal - 1, startOffset));
             const clampedEnd = Math.max(clampedStart, Math.min(safeTotal - 1, startOffset + spanDays - 1));
             const visibleDays = clampedEnd - clampedStart + 1;
-        
+
             return {
                 left: clampedStart * safeW,
                 width: Math.max(Math.min(safeW, 24), visibleDays * safeW),
@@ -7946,7 +7974,7 @@ function getCampaignStatusBadgeHTML(status) {
             };
         }
         window.calcGanttBarRect = calcGanttBarRect;
-        
+
         function scrollGanttToDate(targetYMD) {
             ensureGanttRangeInitialized(false);
             const container =
@@ -7956,15 +7984,15 @@ function getCampaignStatusBadgeHTML(status) {
                 document.querySelector('.gantt-scroll-container') ||
                 document.querySelector('.gantt-timeline-scroll') ||
                 document.querySelector('.gantt-chart-scroll');
-        
+
             if (!container) return;
-        
+
             const dayW = getGanttDayWidth();
             const rangeStart = ganttState.startDate || getLocalTodayYMD();
             const ymd = targetYMD || getLocalTodayYMD();
             const offsetDays = Math.max(0, diffDaysYMD(rangeStart, ymd));
             const targetLeft = Math.max(0, offsetDays * dayW - Math.floor(container.clientWidth * 0.25));
-        
+
             if (typeof container.scrollTo === 'function') {
                 container.scrollTo({ left: targetLeft, behavior: 'smooth' });
             } else {
@@ -7972,7 +8000,7 @@ function getCampaignStatusBadgeHTML(status) {
             }
         }
         window.scrollGanttToDate = scrollGanttToDate;
-        
+
         function computePeakWorkloadRange(tasksOrItems = []) {
             const activeItems = (Array.isArray(tasksOrItems) ? tasksOrItems : []).filter(item => {
                 if (!item) return false;
@@ -7981,7 +8009,7 @@ function getCampaignStatusBadgeHTML(status) {
                 const isMeeting = String(item.type || item.kind || '').toLowerCase().includes('meet');
                 return !isDone && !isMeeting;
             });
-        
+
             const dayCounts = new Map();
             activeItems.forEach(item => {
                 const start = item.startDate || item.start || item.dueDate || item.due;
@@ -7993,11 +8021,11 @@ function getCampaignStatusBadgeHTML(status) {
                     dayCounts.set(d, (dayCounts.get(d) || 0) + 1);
                 }
             });
-        
+
             let bestStart = null;
             let bestEnd = null;
             let maxCount = 0;
-        
+
             const sortedDays = Array.from(dayCounts.keys()).sort();
             sortedDays.forEach(day => {
                 const cnt = dayCounts.get(day) || 0;
@@ -8009,7 +8037,7 @@ function getCampaignStatusBadgeHTML(status) {
                     bestEnd = day;
                 }
             });
-        
+
             return {
                 startDate: bestStart,
                 endDate: bestEnd,
@@ -8020,7 +8048,7 @@ function getCampaignStatusBadgeHTML(status) {
             };
         }
         window.computePeakWorkloadRange = computePeakWorkloadRange;
-        
+
         /* Auto-bind Timeline controls safely without duplicating handlers */
         /*if (!window.__ganttUnifiedControlsBound) {
             window.__ganttUnifiedControlsBound = true;
@@ -8030,7 +8058,7 @@ function getCampaignStatusBadgeHTML(status) {
                 const txt = (btn.textContent || '').trim();
                 const aria = (btn.getAttribute('aria-label') || '').trim();
                 const title = (btn.getAttribute('title') || '').trim();
-        
+
                 // Zoom buttons
                 if (txt.includes('ละเอียด') || btn.dataset.zoom === 'day') {
                     e.preventDefault();
@@ -8047,7 +8075,7 @@ function getCampaignStatusBadgeHTML(status) {
                     setGanttZoomMode('week');
                     return;
                 }
-        
+
                 // Expand / Collapse all
                 if (txt.includes('กางทั้งหมด')) {
                     e.preventDefault();
@@ -8059,7 +8087,7 @@ function getCampaignStatusBadgeHTML(status) {
                     setAllGanttCollapsed(true);
                     return;
                 }
-        
+
                 // Today / Prev / Next range
                 if (txt === 'วันนี้' || title.includes('วันนี้')) {
                     e.preventDefault();
@@ -8080,11 +8108,11 @@ function getCampaignStatusBadgeHTML(status) {
                 }
             });
         }*/
-            
+
         /* =========================================================
          * DIRECT ONCLICK HANDLERS FOR TIMELINE & GANTT CONTROLS
          * ========================================================= */
-        
+
         function setGanttZoom(mode) {
             if (typeof setGanttZoomMode === 'function') {
                 setGanttZoomMode(mode);
@@ -8095,7 +8123,7 @@ function getCampaignStatusBadgeHTML(status) {
             if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
         }
         window.setGanttZoom = setGanttZoom;
-        
+
         function focusGanttToday() {
             if (typeof jumpGanttToToday === 'function') {
                 jumpGanttToToday();
@@ -8105,12 +8133,12 @@ function getCampaignStatusBadgeHTML(status) {
             if (today && typeof scrollGanttToDate === 'function') scrollGanttToDate(today);
         }
         window.focusGanttToday = focusGanttToday;
-        
+
         function autoFitGanttRange() {
             ensureGanttRangeInitialized(false);
             const today = typeof getLocalTodayYMD === 'function' ? getLocalTodayYMD() : '';
             const dates = [];
-        
+
             const collectDates = (obj) => {
                 if (!obj || typeof obj !== 'object') return;
                 ['startDate', 'endDate', 'dueDate', 'start', 'end', 'due', 'barStart', 'barEnd'].forEach(k => {
@@ -8119,18 +8147,18 @@ function getCampaignStatusBadgeHTML(status) {
                     }
                 });
             };
-        
+
             const allTasks = (typeof appState !== 'undefined' && Array.isArray(appState.tasks)) ? appState.tasks : (window.tasks || []);
             const allCamps = (typeof appState !== 'undefined' && Array.isArray(appState.campaigns)) ? appState.campaigns : (window.campaigns || []);
             allTasks.forEach(collectDates);
             allCamps.forEach(collectDates);
-        
+
             if (dates.length > 0) {
                 dates.sort();
                 const minD = addDaysYMD(dates[0], -2);
                 const maxD = addDaysYMD(dates[dates.length - 1], 4);
                 const span = Math.max(14, Math.min(120, diffDaysYMD(minD, maxD) + 1));
-        
+
                 // ปรับ Zoom ให้เหมาะกับจำนวนวันอัตโนมัติ ป้องกันหน้าจอค้าง
                 ganttState.zoom = span > 45 ? 'week' : (span > 22 ? 'compact' : 'day');
                 syncGanttRangeVars(minD, addDaysYMD(minD, span - 1));
@@ -8138,12 +8166,12 @@ function getCampaignStatusBadgeHTML(status) {
                 ganttState.zoom = 'day';
                 syncGanttRangeVars(addDaysYMD(today, -3), addDaysYMD(today, 14));
             }
-        
+
             if (typeof renderGanttChart === 'function') renderGanttChart();
             if (typeof updateGanttZoomButtonsUI === 'function') updateGanttZoomButtonsUI();
         }
         window.autoFitGanttRange = autoFitGanttRange;
-        
+
         function expandAllGantt(expand = true) {
             // รองรับทั้ง expandAllGantt(true) = กางทั้งหมด และ expandAllGantt(false) = พับทั้งหมด
             const shouldCollapse = !Boolean(expand);
@@ -8155,7 +8183,7 @@ function getCampaignStatusBadgeHTML(status) {
             }
         }
         window.expandAllGantt = expandAllGantt;
-        
+
         function toggleGanttGroup(groupKey) {
             if (!groupKey) return;
             if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
@@ -8165,13 +8193,13 @@ function getCampaignStatusBadgeHTML(status) {
             if (typeof renderGanttChart === 'function') renderGanttChart();
         }
         window.toggleGanttGroup = toggleGanttGroup;
-        
+
         function scrollGanttToPeakDay() {
             ensureGanttRangeInitialized(false);
             const items = [];
             if (Array.isArray(window.tasks)) items.push(...window.tasks);
             if (Array.isArray(window.subtasks)) items.push(...window.subtasks);
-        
+
             const sourceModel = window.lastGanttModel || window.ganttModel;
             if (items.length === 0 && sourceModel && Array.isArray(sourceModel.campaignGroups)) {
                 sourceModel.campaignGroups.forEach(grp => {
@@ -8182,28 +8210,28 @@ function getCampaignStatusBadgeHTML(status) {
                     if (Array.isArray(grp.directTasks)) items.push(...grp.directTasks);
                 });
             }
-        
+
             const peak = typeof computePeakWorkloadRange === 'function'
                 ? computePeakWorkloadRange(items)
                 : null;
-        
+
             const targetDate = (peak && peak.startDate) || (typeof getLocalTodayYMD === 'function' ? getLocalTodayYMD() : '');
             if (!targetDate) return;
-        
+
             if (diffDaysYMD(ganttState.startDate, targetDate) < 0 || diffDaysYMD(targetDate, ganttState.endDate) < 0) {
                 const start = addDaysYMD(targetDate, -3);
                 const end = addDaysYMD(start, 17);
                 syncGanttRangeVars(start, end);
                 if (typeof renderGanttChart === 'function') renderGanttChart();
             }
-        
+
             if (typeof scrollGanttToDate === 'function') {
                 scrollGanttToDate(targetDate);
             }
         }
         window.scrollGanttToPeakDay = scrollGanttToPeakDay;
 
-    
+
         renderGanttChart = function() {
             const container = document.getElementById('ganttChartContainer');
             if (!container) return;
@@ -8234,11 +8262,11 @@ function getCampaignStatusBadgeHTML(status) {
 
 
             ensureGanttRangeInitialized();
-        
+
             const totalDays = Math.max(14, Math.min(240, diffDaysYMD(ganttState.startDate, ganttState.endDate) + 1));
             const minDayW = getGanttDayWidth();
             const leftW = window.innerWidth < 640 ? 168 : (window.innerWidth < 1400 ? 250 : 290);
-            
+
             // ขยายความกว้างต่อวันให้เต็มกล่องเสมอ แต่ถ้าวันเยอะกว่าจอให้คง minDayW ไว้เพื่อ Scroll ซ้าย-ขวาได้
             const containerW = container.clientWidth || (window.innerWidth - 48);
             const availableTimelineW = Math.max(320, containerW - leftW);
@@ -8382,21 +8410,21 @@ function getCampaignStatusBadgeHTML(status) {
             };
 
 
-        
+
                 const rowsHTML = [];
-                
+
                 if (typeof ganttState.collapsed !== 'object' || !ganttState.collapsed) {
                     ganttState.collapsed = {};
                 }
-                
+
                 model.campaignGroups.forEach(group => {
                     const { campaign: camp, progressPct, overdueCnt, deliverables, directTasks, meetings } = group;
                     const isCampCollapsed = Boolean(ganttState.collapsed[camp && camp.id]);
                     const childTotal = deliverables.length + directTasks.length + meetings.length;
                     const rect = calcGanttBarRect(group.barStart, group.barEnd, totalDays, dayW);
-                
+
                     const campTip = `🚀 [${camp.id}] ${camp.name}\nสถานะ: ${camp.status} • ความคืบหน้า: ${progressPct}%\nระยะเวลา: ${group.barStart || '-'} → ${group.barEnd || '-'}${camp.owner ? `\nOwner: ${camp.owner}` : ''}`;
-                
+
                     let campBarHTML = '';
                 if (rect.visible) {
                     campBarHTML = `
@@ -8608,7 +8636,7 @@ function getCampaignStatusBadgeHTML(status) {
                 container.innerHTML = `<div style="width:${totalW}px;">${headerHTML}${rowsHTML.join('')}</div>`;
             }
 
-            
+
             const scrollKey = `${ganttState.startDate}:${ganttState.zoom}`;
             if (hasToday && ganttState.lastAutoScrollKey !== scrollKey) {
                 ganttState.lastAutoScrollKey = scrollKey;
@@ -8619,7 +8647,7 @@ function getCampaignStatusBadgeHTML(status) {
 
 
 
-        
+
 
         // เติมตัวเลือก #1–#11 ทันทีเมื่อโหลดสคริปต์
         populateDeliverableKeyDropdown();
@@ -9709,7 +9737,7 @@ function getCampaignStatusBadgeHTML(status) {
                     }
                 }
             } catch (_) {}
-        
+
             if (typeof appState !== 'undefined' && appState && Array.isArray(appState.deliverableCatalog) && appState.deliverableCatalog.length) {
                 return appState.deliverableCatalog.map((item, idx) => ({
                     slot: idx + 1,
@@ -9717,7 +9745,7 @@ function getCampaignStatusBadgeHTML(status) {
                     label: item.label
                 }));
             }
-        
+
             return (typeof DEFAULT_DELIVERABLE_CATALOG !== 'undefined' ? DEFAULT_DELIVERABLE_CATALOG : []).map((item, idx) => ({
                 slot: idx + 1,
                 key: item.key,
@@ -9838,23 +9866,23 @@ function getCampaignStatusBadgeHTML(status) {
           const b = Math.max(0, (num & 0x0000ff) - amt);
           return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
         }
-        
+
         function setWorkspaceAccent(accentHex, hoverHex = null, softHex = null) {
           if (!/^#[0-9a-fA-F]{6}$/.test(accentHex || '')) return;
           const root = document.documentElement;
           const resolvedHover = hoverHex || darkenHex(accentHex, 15);
           const resolvedSoft = softHex || `${accentHex}1f`;
-        
+
           root.style.setProperty('--accent-color', accentHex);
           root.style.setProperty('--accent-hover', resolvedHover);
           root.style.setProperty('--accent-soft', resolvedSoft);
           root.style.setProperty('--accent', accentHex);
-        
+
           const picker = document.getElementById('wsCustomAccentPicker');
           if (picker && picker.value.toLowerCase() !== accentHex.toLowerCase()) {
             picker.value = accentHex;
           }
-        
+
           try {
             safeSetLocalStorage(
               WORKSPACE_ACCENT_KEY,
@@ -9863,7 +9891,7 @@ function getCampaignStatusBadgeHTML(status) {
             safeSetLocalStorage('ws_accent_color', accentHex);
           } catch (e) {}
         }
-        
+
         function loadWorkspaceAccent() {
           try {
             const saved = JSON.parse(localStorage.getItem(WORKSPACE_ACCENT_KEY) || 'null');
@@ -9872,23 +9900,23 @@ function getCampaignStatusBadgeHTML(status) {
             }
           } catch (e) {}
         }
-        
+
         function applyWorkspaceModuleAndLabels() {
           const settings = typeof getWorkspaceSettings === 'function' ? getWorkspaceSettings() : null;
           const enableProducts = settings ? Boolean(settings.enableProducts) : true;
           document.body.classList.toggle('ws-hide-products', !enableProducts);
-        
+
           const campLabel = (settings && settings.labels && settings.labels.campaign) || 'Campaign';
           const delivLabel = (settings && settings.labels && settings.labels.deliverable) || 'Deliverables';
           const prodLabel = (settings && settings.labels && settings.labels.product) || 'Product';
           const activeItemsCount = typeof getDeliverableCatalog === 'function' ? getDeliverableCatalog().length : 0;
-        
+
           const titleEl = document.getElementById('wsCampaignHubTitle');
           const descEl = document.getElementById('wsCampaignHubDesc');
           const prodBtnEl = document.getElementById('wsProductTreeBtnLabel');
           const catBtnEl = document.getElementById('wsCatalogBtnLabel');
           const createBtnEl = document.getElementById('wsCreateCampaignBtnLabel');
-        
+
           if (titleEl) titleEl.textContent = `${campLabel} Hub & Requirement Intake`;
           if (descEl) {
             descEl.textContent = enableProducts
@@ -9899,7 +9927,7 @@ function getCampaignStatusBadgeHTML(status) {
           if (catBtnEl) catBtnEl.textContent = `ตั้งชื่อ ${delivLabel} & Strategy`;
           if (createBtnEl) createBtnEl.textContent = `สร้าง ${campLabel} ใหม่`;
         }
-        
+
         loadWorkspaceAccent();
         window.addEventListener('DOMContentLoaded', applyWorkspaceModuleAndLabels);
 
@@ -10098,13 +10126,13 @@ function saveWorkspaceSettings() {
             tagProductModulesForToggle();
             if (typeof applyWorkspaceModuleAndLabels === 'function') applyWorkspaceModuleAndLabels();
             document.body.classList.toggle('ws-hide-products', !ws.enableProducts);
-        
+
             const tplTitle = document.querySelector('#templateManagerModal h3');
             if (tplTitle) tplTitle.textContent = `⚙️ ตั้งค่า Template ขั้นตอนย่อย (${ws.labels.deliverable})`;
-        
+
             const briefHeader = document.querySelector('#genBriefAnchorBox .text-amber-950');
             if (briefHeader) briefHeader.textContent = `🤝 จุดเริ่ม: วันรับบรีฟ (${ws.labels.brief})`;
-        
+
             const tplBtnSpan = document.querySelector('button[onclick="openTemplateManagerModal()"] span');
             if (tplBtnSpan) tplBtnSpan.textContent = `Template (${ws.catalog.length})`;
         }
@@ -10119,13 +10147,13 @@ function saveWorkspaceSettings() {
                     [id*="kpi"], [id*="Badge"], .font-mono {
                         font-variant-numeric: tabular-nums;
                     }
-                    
+
                     /* กันปุ่มใน Header ตัดคำประหลาดและไม่เด้งขึ้นลง */
                     header button, nav button {
                         white-space: nowrap;
                         flex-shrink: 0;
                     }
-                    
+
                     /* แถบ Nav และพื้นที่ที่ต้องเลื่อนซ้าย-ขวา */
                     .ws-scroll-x {
                         display: flex !important;
@@ -10133,7 +10161,7 @@ function saveWorkspaceSettings() {
                         overflow-x: auto !important;
                         -webkit-overflow-scrolling: touch;
                     }
-                    
+
                     /* Kanban Board: ใช้พื้นที่เต็มจอเมื่อจอกว้าง และเลื่อนซ้าย-ขวาได้ทันทีเมื่อจอแคบ */
                     #view-board > .grid,
                     #kanbanBoardContainer {
@@ -10146,13 +10174,13 @@ function saveWorkspaceSettings() {
                         padding-bottom: 0.75rem;
                         -webkit-overflow-scrolling: touch;
                     }
-                    
+
                     #view-board > .grid > div,
                     #kanbanBoardContainer > div {
                         flex: 1 0 280px !important;
                         min-width: 280px !important;
                     }
-                    
+
                     /* มือถือ (< 640px): ปรับ Gantt คอลัมน์ซ้ายให้แคบลง และ Kanban เลื่อนทีละการ์ด */
                     @media (max-width: 640px) {
                         header {
@@ -10240,15 +10268,15 @@ function saveWorkspaceSettings() {
         window.addEventListener('DOMContentLoaded', () => {
             if (typeof syncDeliverableCatalogFromWorkspace === 'function') syncDeliverableCatalogFromWorkspace();
             if (typeof refreshDeliverableModalLabels === 'function') refreshDeliverableModalLabels();
-        
+
             const savedUrl = getSheetWebAppUrl();
             const urlInput = document.getElementById('sheetWebAppUrlInput');
             const autoCb = document.getElementById('autoSyncCheckbox');
             if (urlInput) urlInput.value = savedUrl;
             if (autoCb) autoCb.checked = isAutoSyncEnabled();
-        
+
             switchView(appState.currentView || 'campaigns');
-        
+
             if (savedUrl && isAutoSyncEnabled()) {
                 pullStateFromGoogleSheet(false);
             }
@@ -10346,42 +10374,42 @@ function saveWorkspaceSettings() {
 
 
 
-        
+
           const ThemeManager = (() => {
           const STORAGE_KEY = 'ws_theme_mode';
           const ACCENT_KEY = 'ws_accent_color';
           const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
           let currentMode = 'system';
-        
+
           function resolveTheme(mode) {
             if (mode === 'dark' || mode === 'light') return mode;
             return mediaQuery.matches ? 'dark' : 'light';
           }
-        
+
           function applyTheme(mode, { persist = true } = {}) {
             currentMode = ['light', 'dark', 'system'].includes(mode) ? mode : 'system';
             const resolved = resolveTheme(currentMode);
             const root = document.documentElement;
-        
+
             root.setAttribute('data-theme-mode', currentMode);
             root.setAttribute('data-theme', resolved);
             root.style.colorScheme = resolved;
-        
+
             if (persist) {
               try {
                 safeSetLocalStorage(STORAGE_KEY, currentMode);
               } catch (e) {}
             }
-        
+
             // ถ้ามีปุ่ม segmented / select ในหน้า Settings ให้ซิงก์ค่าตามด้วย
             const picker = document.querySelector('[data-theme-picker]');
             if (picker && picker.value !== currentMode) {
               picker.value = currentMode;
             }
-        
+
             return resolved;
           }
-        
+
           function setAccentColor(hexColor, { persist = true } = {}) {
             if (!/^#[0-9a-fA-F]{6}$/.test(hexColor)) return;
             document.documentElement.style.setProperty('--accent', hexColor);
@@ -10391,28 +10419,28 @@ function saveWorkspaceSettings() {
               } catch (e) {}
             }
           }
-        
+
           function init() {
             let savedMode = 'system';
             try {
               savedMode = localStorage.getItem(STORAGE_KEY) || 'system';
             } catch (e) {}
             applyTheme(savedMode, { persist: false });
-        
+
             // เมื่อโหมดเป็น 'system' แล้วผู้ใช้เปลี่ยนธีมบน OS/Browser ให้สลับตามทันที
             const onSystemChange = () => {
               if (currentMode === 'system') {
                 applyTheme('system', { persist: false });
               }
             };
-        
+
             if (mediaQuery.addEventListener) {
               mediaQuery.addEventListener('change', onSystemChange);
             } else if (mediaQuery.addListener) {
               mediaQuery.addListener(onSystemChange);
             }
           }
-        
+
           return {
             init,
             setMode: (mode) => applyTheme(mode, { persist: true }),
@@ -10420,7 +10448,7 @@ function saveWorkspaceSettings() {
             setAccentColor
           };
         })();
-        
+
         ThemeManager.init();
     </script>
     <!-- ==================== NOTION-STYLE TIMELINE & FULL-WIDTH PATCH ==================== -->
@@ -10675,7 +10703,7 @@ function saveWorkspaceSettings() {
     });
 })();
 </script>
-<!-- ==================== END PATCH ==================== -->                    
+<!-- ==================== END PATCH ==================== -->
 <!-- ==================== CALENDAR SUN-SAT & UI MERGE PATCH ==================== -->
 <style id="calendarSunSatMergeCSS">
     /* เต็มพื้นที่หลัก */
@@ -10727,92 +10755,58 @@ function saveWorkspaceSettings() {
 
 <script id="calendarSunSatMergeJS">
 (function () {
-    const ganttBtn = document.getElementById('nav-gantt');
-    if (ganttBtn) ganttBtn.id = 'tab-gantt';
+    'use strict';
 
+    // Calendar: show Sunday-first header labels and highlight weekends
     if (typeof renderCalendar === 'function' && !window.__sunSatCalendarPatched) {
         window.__sunSatCalendarPatched = true;
-        const _origRenderCalendar = renderCalendar;
+        const originalRenderCalendar = renderCalendar;
+        const labels = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
         renderCalendar = function () {
-            _origRenderCalendar();
+            originalRenderCalendar.apply(this, arguments);
             const monthGrid = document.querySelector('#view-calendar .cal-grid-month');
-            if (monthGrid) {
-                const headers = monthGrid.querySelectorAll(':scope > div');
-                const sunSatLabels = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-                if (headers.length === 7) {
-                    headers.forEach((el, idx) => {
-                        el.textContent = sunSatLabels[idx];
-                        el.classList.toggle('text-rose-500', idx === 0 || idx === 6);
-                        el.classList.toggle('text-rose-400', idx === 0 || idx === 6);
-                    });
-                }
-            }
+            if (!monthGrid) return;
+            const headers = monthGrid.querySelectorAll(':scope > div');
+            if (headers.length !== 7) return;
+            headers.forEach((el, idx) => {
+                el.textContent = labels[idx];
+                el.classList.toggle('text-rose-500', idx === 0 || idx === 6);
+            });
         };
-        if (typeof appState !== 'undefined' && appState.currentView === 'calendar') {
-            renderCalendar();
-        }
+        if (typeof appState !== 'undefined' && appState.currentView === 'calendar') renderCalendar();
     }
+
+    // Modals: dialog semantics + Escape key closes the top-most open modal
+    const modalIds = [
+        'campaignModal', 'meetingModal', 'issueModal', 'deliverableCatalogModal', 'productCatalogModal',
+        'busyBlockModal', 'templateManagerModal', 'subtaskGenModal', 'workspaceSettingsModal'
+    ];
+    modalIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-modal', 'true');
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        const open = modalIds
+            .map((id) => document.getElementById(id))
+            .filter((el) => el && !el.classList.contains('hidden'));
+        if (!open.length) return;
+        const top = open[open.length - 1];
+        const closer = window['close' + top.id.charAt(0).toUpperCase() + top.id.slice(1)];
+        if (typeof closer === 'function') closer();
+        else top.classList.add('hidden');
+    });
 })();
-<!-- ==================== END CALENDAR PATCH ==================== -->
-(function hardenCatalogModals() {
-  const origDelivOpen = window.openDeliverableCatalogModal;
-  if (typeof origDelivOpen === 'function') {
-    window.openDeliverableCatalogModal = function() {
-      try {
-        origDelivOpen.apply(this, arguments);
-      } catch (err) {
-        console.error('openDeliverableCatalogModal error:', err);
-      }
-      const m = document.getElementById('deliverableCatalogModal');
-      if (m) m.classList.remove('hidden');
-      if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
-    };
-  }
-
-  const origProdOpen = window.openProductCatalogModal;
-  if (typeof origProdOpen === 'function') {
-    window.openProductCatalogModal = function() {
-      try {
-        origProdOpen.apply(this, arguments);
-      } catch (err) {
-        console.error('openProductCatalogModal error:', err);
-      }
-      const m = document.getElementById('productCatalogModal');
-      if (m) m.classList.remove('hidden');
-      if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
-    };
-  }
-})();
-
-    function mountModalToBody(modalId) {
-  const modal = document.getElementById(modalId);
-  if (modal && modal.parentElement !== document.body) {
-    document.body.appendChild(modal);
-  }
-  return modal;
-}
-
-    function openDeliverableCatalogModal() {
-  // ... โค้ดเตรียม draft และ render rows เดิม ...
-  const modal = mountModalToBody('deliverableCatalogModal');
-  if (modal) modal.classList.remove('hidden');
-  if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
-}
-
-function openProductCatalogModal() {
-  if (typeof renderProductTreeEditor === 'function') renderProductTreeEditor();
-  const modal = mountModalToBody('productCatalogModal');
-  if (modal) modal.classList.remove('hidden');
-  if (typeof scheduleLucideIcons === 'function') scheduleLucideIcons();
-}
 </script>
-</body>
 
 <footer class="mt-4 border-t border-slate-300 dark:border-slate-800 bg-slate-100/80 dark:bg-slate-900/70 py-3 px-4 text-xs text-slate-600 dark:text-slate-300">
   <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-    <div class="font-medium text-slate-700 dark:text-slate-200">© 2026 Work &amp; Requirement Hub. All rights reserved.</div>
+    <div class="font-medium text-slate-700 dark:text-slate-200">&copy; 2026 Work &amp; Requirement Hub. All rights reserved.</div>
     <div>Internal Workspace</div>
   </div>
 </footer>
-    
+</body>
 </html>
