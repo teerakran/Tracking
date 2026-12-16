@@ -963,6 +963,10 @@
                         <select id="campaignPersonRoleFilter" onchange="renderCampaignHub()" aria-label="กรองตามตำแหน่ง" class="text-xs sm:text-sm bg-slate-50 border border-jira-border rounded-lg px-3 py-1.5 font-medium text-jira-text focus:outline-none focus:border-jira-blue">
                             <option value="ALL">ทุกตำแหน่ง</option>
                         </select>
+                        <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 cursor-pointer select-none">
+                            <input type="checkbox" id="campaignNeedFollowFilter" onchange="renderCampaignHub()" class="rounded">
+                            <span>รอ Follow up เดือนนี้<span id="campaignNeedFollowCount" class="ml-1 opacity-70"></span></span>
+                        </label>
                     </div>
 
                     <button type="button" onclick="resetCampaignFilters()" id="clearCampFilterBtn" class="hidden text-xs font-semibold text-jira-blue hover:underline px-2 py-1">
@@ -1493,10 +1497,7 @@
 
                 <!-- Row 1: Monthly Intake, Name, Status -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">รอบเดือนรับโจทย์ (Intake) *</label>
-                        <input type="month" id="campIntakeMonth" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-2 bg-white focus:outline-none focus:border-jira-blue">
-                    </div>
+                    <input type="hidden" id="campIntakeMonth">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ชื่อ Campaign *</label>
                         <input type="text" id="campName" required placeholder="เช่น แคมเปญเสนอขายบัตรเครดิต/สินเชื่อ Q4"
@@ -1523,20 +1524,15 @@
                         <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">วันสิ้นสุด Campaign (End Date) *</label>
                         <input type="date" id="campEndDate" required class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-jira-subtext uppercase mb-1">ผู้ขอ / ทีม MKT (Owner)</label>
-                        <input type="text" id="campOwner" placeholder="เช่น MKT Growth / คุณเอ"
-                            class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
-                    </div>
                 </div>
 
                 <!-- Row 2.5: Monthly responsible persons -->
                 <div class="bg-sky-50/60 p-4 rounded-xl border border-sky-200/80 space-y-2">
                     <div>
-                        <h4 class="text-sm font-bold text-sky-900">ผู้รับผิดชอบรายเดือน</h4>
-                        <p class="text-[11px] text-sky-800/80">กรอกเฉพาะเดือนที่มีการเปลี่ยนตัว ช่องที่เว้นว่างจะใช้ค่าของเดือนก่อนหน้าอัตโนมัติ (แสดงเป็นตัวอักษรจาง)</p>
+                        <h4 class="text-sm font-bold text-sky-900">ผู้รับผิดชอบ & Follow up รายเดือน</h4>
+                        <p class="text-[11px] text-sky-800/80">กรอกเฉพาะเดือนที่มีการเปลี่ยนตัว ช่องที่เว้นว่างจะใช้ค่าของเดือนก่อนหน้าอัตโนมัติ (ตัวอักษรจาง) · ผล Follow up จากประชุม Get Requirement จะขึ้นที่นี่เอง</p>
                     </div>
-                    <div id="campOwnersByMonthBox" class="space-y-1.5 max-h-64 overflow-y-auto pr-1"></div>
+                    <div id="campOwnersByMonthBox" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
                 </div>
 
                 <!-- Row 3: Product Offer (3-Level Cascading Multi-Select) -->
@@ -1668,6 +1664,14 @@
                         class="w-full text-sm border border-jira-border rounded-lg px-3.5 py-2 focus:outline-none focus:border-amber-600">
                 </div>
 
+                <div>
+                    <label class="block text-xs font-bold text-jira-subtext mb-1">ประเภทการประชุม</label>
+                    <select id="mtgType" onchange="renderMeetingFollowUpPanel()" class="w-full text-sm border border-jira-border rounded-lg px-3 py-1.5 bg-white focus:outline-none focus:border-amber-600">
+                        <option value="OTHER">ประชุมทั่วไป</option>
+                        <option value="GET_REQUIREMENT">🤝 Meeting Get Requirement (Follow up ประจำเดือน)</option>
+                    </select>
+                </div>
+
                 <!-- Date, Start Time, End Time, Main Channel Focus -->
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                     <div>
@@ -1717,6 +1721,11 @@
                         <span id="mtgAutoMatchCount" class="text-[11px] font-bold bg-blue-100 text-jira-blue px-2 py-0.5 rounded-full">0 Matched</span>
                     </div>
                     <div id="mtgImpactedCampaignsList" class="space-y-2 max-h-48 overflow-y-auto"></div>
+                </div>
+
+                <div id="mtgFollowUpPanel" class="hidden bg-indigo-50/60 p-3.5 rounded-xl border border-indigo-200 space-y-2">
+                    <div class="text-xs font-bold text-indigo-950">📋 ผล Follow up ประจำเดือน (บันทึกลงการ์ดรายเดือนของแต่ละแคมเปญ)</div>
+                    <div data-list class="space-y-2"></div>
                 </div>
 
                 <!-- Schedule Impact Toggle Button -->
@@ -3172,24 +3181,102 @@
             });
         }
 
+        // ---------- Monthly follow-up (followUps) ----------
+        const FU_LABEL = { nochange: '✅ ไม่มีการเปลี่ยนแปลง', changed: '✏️ มีการปรับ', pending: '⏳ ยังไม่ได้ติดตาม' };
+
+        function normalizeFollowUps(raw) {
+            const out = {};
+            if (!raw || typeof raw !== 'object') return out;
+            Object.keys(raw).forEach(ym => {
+                if (!/^\d{4}-\d{2}$/.test(ym) || !Array.isArray(raw[ym])) return;
+                const list = raw[ym]
+                    .filter(e => e && (e.status === 'nochange' || e.status === 'changed'))
+                    .map(e => ({ meetingId: String(e.meetingId || ''), date: String(e.date || ''), status: e.status, note: String(e.note || '').trim() }));
+                if (list.length) out[ym] = list;
+            });
+            return out;
+        }
+
+        function monthFollowStatus(camp, ym, source) {
+            const list = ((source || (camp && camp.followUps)) || {})[ym] || [];
+            if (list.some(e => e.status === 'changed')) return 'changed';
+            if (list.some(e => e.status === 'nochange')) return 'nochange';
+            return 'pending';
+        }
+
+        function campaignRunsInMonth(camp, ym) {
+            const sm = (camp.startDate || '').slice(0, 7), em = (camp.endDate || camp.startDate || '').slice(0, 7);
+            if (!sm && !em) return false;
+            return (!sm || sm <= ym) && (!em || ym <= em);
+        }
+
+        function campaignActiveMonths(camp) {
+            const sm = (camp.startDate || camp.endDate || '').slice(0, 7), em = (camp.endDate || camp.startDate || '').slice(0, 7);
+            if (!sm) return [];
+            const out = []; let [y, m] = sm.split('-').map(Number);
+            for (let i = 0; i < 36; i++) {
+                const ym = `${y}-${String(m).padStart(2, '0')}`;
+                if (ym > em) break;
+                out.push(ym);
+                if (++m > 12) { m = 1; y++; }
+            }
+            return out;
+        }
+
+        function campaignNeedsFollowUp(camp) {
+            const ym = TODAY_STR.slice(0, 7);
+            return camp.status !== 'Completed' && campaignRunsInMonth(camp, ym) && monthFollowStatus(camp, ym) === 'pending';
+        }
+
+        function renderCampaignFollowBadge(camp) {
+            if (camp.status === 'Completed') return '';
+            const ym = TODAY_STR.slice(0, 7);
+            if (!campaignRunsInMonth(camp, ym)) return '';
+            const st = monthFollowStatus(camp, ym);
+            const cls = st === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-200' : st === 'changed' ? 'bg-indigo-50 text-indigo-800 border-indigo-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+            return `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${cls}" title="สถานะ Follow up เดือน ${ym}">Follow up ${ym.slice(5)}/${ym.slice(2, 4)}: ${FU_LABEL[st]}</span>`;
+        }
+
+        let tempCampaignFollowUps = {};
+
         function renderCampaignOwnersEditor() {
             const box = document.getElementById('campOwnersByMonthBox');
             if (!box) return;
-            box.innerHTML = `
-                <div class="hidden sm:grid grid-cols-[84px_repeat(3,minmax(0,1fr))] gap-2 text-[10px] font-bold uppercase text-sky-900/70 px-1">
-                    <span>เดือน</span>${OWNER_ROLES.map(r => `<span>${r.label}</span>`).join('')}
-                </div>` + campaignOwnersMonthRange().map(ym => `
-                <div class="grid grid-cols-1 sm:grid-cols-[84px_repeat(3,minmax(0,1fr))] gap-2 items-center">
-                    <span class="text-xs font-semibold text-sky-900">${ym}</span>
-                    ${OWNER_ROLES.map(r => `<input type="text" data-ym="${ym}" data-role="${r.key}" aria-label="${r.label} ${ym}"
-                        value="${escapeHTML((tempCampaignOwners[ym] || {})[r.key] || '')}"
-                        class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-jira-blue placeholder:text-slate-400">`).join('')}
-                </div>`).join('');
+            const rolesHtml = (ym) => OWNER_ROLES.map(r => `
+                <label class="block"><span class="block text-[10px] font-bold uppercase text-sky-900/70 mb-0.5">${r.label}</span>
+                <input type="text" data-ym="${ym}" data-role="${r.key}" aria-label="${r.label} ${ym}"
+                    value="${escapeHTML((tempCampaignOwners[ym] || {})[r.key] || '')}"
+                    class="w-full text-xs border border-jira-border rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-jira-blue placeholder:text-slate-400"></label>`).join('');
+            box.innerHTML = campaignOwnersMonthRange().map(ym => {
+                const list = tempCampaignFollowUps[ym] || [];
+                const manual = list.find(e => !e.meetingId) || { status: 'pending', note: '' };
+                const fromMeetings = list.filter(e => e.meetingId).map(e =>
+                    `<div class="text-[11px] text-sky-900/80">📅 ${escapeHTML(e.date)} · ${escapeHTML(e.meetingId)} — ${FU_LABEL[e.status]}${e.note ? ' · ' + escapeHTML(e.note) : ''}</div>`).join('');
+                return `
+                <div class="rounded-lg bg-white/70 border border-sky-200 p-2.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-sky-900">${ym}</span>
+                        <span class="text-[11px] font-semibold">${FU_LABEL[monthFollowStatus(null, ym, tempCampaignFollowUps)]}</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">${rolesHtml(ym)}</div>
+                    ${fromMeetings}
+                    <div class="grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-2">
+                        <select data-fu-ym="${ym}" data-fu="status" aria-label="Follow up ${ym}" class="text-xs border border-jira-border rounded-lg px-2 py-1.5 bg-white">
+                            <option value="pending" ${manual.status === 'pending' ? 'selected' : ''}>Follow up เอง: ยังไม่บันทึก</option>
+                            <option value="nochange" ${manual.status === 'nochange' ? 'selected' : ''}>ไม่มีการเปลี่ยนแปลง</option>
+                            <option value="changed" ${manual.status === 'changed' ? 'selected' : ''}>มีการปรับ</option>
+                        </select>
+                        <input type="text" data-fu-ym="${ym}" data-fu="note" placeholder="โน้ตว่าปรับอะไร (ถ้ามี)" value="${escapeHTML(manual.note || '')}"
+                            class="text-xs border border-jira-border rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-jira-blue">
+                    </div>
+                </div>`;
+            }).join('');
             refreshCampaignOwnersPlaceholders();
         }
 
         function initCampaignOwnersEditor(camp) {
             tempCampaignOwners = JSON.parse(JSON.stringify(normalizeOwnersByMonth(camp && camp.ownersByMonth)));
+            tempCampaignFollowUps = JSON.parse(JSON.stringify(normalizeFollowUps(camp && camp.followUps)));
             renderCampaignOwnersEditor();
         }
 
@@ -3197,16 +3284,38 @@
             return normalizeOwnersByMonth(tempCampaignOwners);
         }
 
+        function collectCampaignFollowUps() {
+            return normalizeFollowUps(tempCampaignFollowUps);
+        }
+
         (function bindCampaignOwnersEditor() {
             const box = document.getElementById('campOwnersByMonthBox');
-            if (box) box.addEventListener('input', e => {
-                const inp = e.target.closest('input[data-ym]');
-                if (!inp) return;
-                const ym = inp.dataset.ym, role = inp.dataset.role, v = inp.value.trim();
-                if (!tempCampaignOwners[ym]) tempCampaignOwners[ym] = {};
-                if (v) tempCampaignOwners[ym][role] = v; else delete tempCampaignOwners[ym][role];
-                refreshCampaignOwnersPlaceholders();
-            });
+            const setManual = (ym, field, value) => {
+                const list = tempCampaignFollowUps[ym] = tempCampaignFollowUps[ym] || [];
+                let e = list.find(x => !x.meetingId);
+                if (!e) { e = { meetingId: '', date: '', status: 'pending', note: '' }; list.push(e); }
+                e[field] = value;
+                if (e.status === 'pending' && !e.note) list.splice(list.indexOf(e), 1);
+                if (!list.length) delete tempCampaignFollowUps[ym];
+            };
+            if (box) {
+                box.addEventListener('input', e => {
+                    const inp = e.target.closest('input[data-ym]');
+                    if (inp) {
+                        const ym = inp.dataset.ym, role = inp.dataset.role, v = inp.value.trim();
+                        if (!tempCampaignOwners[ym]) tempCampaignOwners[ym] = {};
+                        if (v) tempCampaignOwners[ym][role] = v; else delete tempCampaignOwners[ym][role];
+                        refreshCampaignOwnersPlaceholders();
+                        return;
+                    }
+                    const note = e.target.closest('input[data-fu="note"]');
+                    if (note) setManual(note.dataset.fuYm, 'note', note.value.trim());
+                });
+                box.addEventListener('change', e => {
+                    const sel = e.target.closest('select[data-fu="status"]');
+                    if (sel) { setManual(sel.dataset.fuYm, 'status', sel.value); renderCampaignOwnersEditor(); }
+                });
+            }
             ['campStartDate', 'campEndDate'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.addEventListener('change', renderCampaignOwnersEditor);
@@ -3261,8 +3370,17 @@
                 intakeMonth: (camp && camp.intakeMonth) || TODAY_STR.slice(0, 7),
                 name: (camp && camp.name) || 'Untitled Campaign',
                 status: (camp && camp.status) || 'Active',
-                owner: (camp && camp.owner) || '',
-                ownersByMonth: normalizeOwnersByMonth(camp && camp.ownersByMonth),
+                owner: '',
+                ownersByMonth: (function () {
+                    const map = normalizeOwnersByMonth(camp && camp.ownersByMonth);
+                    const legacy = camp && String(camp.owner || '').trim();
+                    if (legacy && !Object.keys(map).length) {
+                        const first = ((camp.startDate || camp.intakeMonth || TODAY_STR) + '').slice(0, 7);
+                        map[first] = { segment: legacy };
+                    }
+                    return map;
+                })(),
+                followUps: normalizeFollowUps(camp && camp.followUps),
                 productGroups,
                 subProductGroups,
                 productGroup: productGroups.join(', '),
@@ -3295,6 +3413,7 @@
                 productKeywords: (mtg && mtg.productKeywords) || '',
                 impactedCampaignIds: Array.isArray(mtg && mtg.impactedCampaignIds) ? [...mtg.impactedCampaignIds] : [],
                 skipInSchedule: mtg && mtg.skipInSchedule !== undefined ? Boolean(mtg.skipInSchedule) : true,
+                meetingType: (mtg && mtg.meetingType) || (/get\s*requirement|รับบรีฟ|บรีฟ/i.test((mtg && mtg.title) || '') ? 'GET_REQUIREMENT' : 'OTHER'),
                 notes: (mtg && mtg.notes) || '',
                 createdAt: (mtg && mtg.createdAt) || Date.now()
             };
@@ -4454,6 +4573,8 @@
             if (hideDoneEl) hideDoneEl.checked = false;
             try { localStorage.removeItem(HIDE_DELIVERED_LS_KEY); } catch (e) {}
             ['campaignPersonFilter', 'campaignPersonRoleFilter'].forEach(id => { const el = document.getElementById(id); if (el) el.value = 'ALL'; });
+            const needFollowEl = document.getElementById('campaignNeedFollowFilter');
+            if (needFollowEl) needFollowEl.checked = false;
             renderCampaignHub();
         }
 
@@ -4477,10 +4598,10 @@
                 const prev = monthSelect.value;
                 const months = new Set([TODAY_STR.slice(0, 7)]);
                 (appState.campaigns || []).forEach(c => {
-                    if (c.intakeMonth) months.add(c.intakeMonth);
+                    campaignActiveMonths(c).forEach(m => months.add(m));
                 });
-                monthSelect.innerHTML = '<option value="ALL">ทุกรอบรับโจทย์ (All Months)</option>' +
-                    Array.from(months).sort().reverse().map(m => `<option value="${m}">รอบเดือน ${m}</option>`).join('');
+                monthSelect.innerHTML = '<option value="ALL">ทุกเดือน (ที่แคมเปญวิ่ง)</option>' +
+                    Array.from(months).sort().reverse().map(m => `<option value="${m}">วิ่งในเดือน ${m}</option>`).join('');
                 if ([...monthSelect.options].some(o => o.value === prev)) monthSelect.value = prev;
             }
 
@@ -4512,6 +4633,8 @@
             const personFilter = document.getElementById('campaignPersonFilter')?.value || 'ALL';
             const personRole = document.getElementById('campaignPersonRoleFilter')?.value || 'ALL';
 
+            const needFollowOnly = !!document.getElementById('campaignNeedFollowFilter')?.checked;
+
             const hideDoneEl = document.getElementById('campaignHideDoneFilter');
             if (hideDoneEl && !hideDoneEl.dataset.init) {
                 hideDoneEl.dataset.init = '1';
@@ -4521,7 +4644,7 @@
 
             const clearBtn = document.getElementById('clearCampFilterBtn');
             if (clearBtn) {
-                if (search || monthFilter !== 'ALL' || pgFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL' || hideDelivered || personFilter !== 'ALL' || personRole !== 'ALL') {
+                if (search || monthFilter !== 'ALL' || pgFilter !== 'ALL' || statusFilter !== 'ALL' || delivFilter !== 'ALL' || hideDelivered || personFilter !== 'ALL' || personRole !== 'ALL' || needFollowOnly) {
                     clearBtn.classList.remove('hidden');
                 } else {
                     clearBtn.classList.add('hidden');
@@ -4543,7 +4666,7 @@
             });
 
             const filtered = allCamps.filter(camp => {
-                const matchMonth = monthFilter === 'ALL' || camp.intakeMonth === monthFilter;
+                const matchMonth = monthFilter === 'ALL' || campaignRunsInMonth(camp, monthFilter);
                 const matchPG = pgFilter === 'ALL' || (camp.productGroups || []).some(g => g.toLowerCase() === pgFilter.toLowerCase());
                 const matchStatus = statusFilter === 'ALL' || camp.status === statusFilter;
                 const matchDeliv = delivFilter === 'ALL' || (camp.deliverables[delivFilter] && camp.deliverables[delivFilter].enabled);
@@ -4555,8 +4678,10 @@
                 const haystack = `${camp.id} ${camp.name} ${camp.owner} ${campaignOwnersSearchText(camp)} ${prodsText} ${camp.currentCriteria}`.toLowerCase();
                 const matchSearch = !search || haystack.includes(search);
                 const matchHideDone = !hideDelivered || !isCampaignFullyDelivered(camp, catalog);
-                return matchMonth && matchPG && matchStatus && matchDeliv && matchSearch && matchHideDone && campaignMatchesPerson(camp, personFilter, personRole);
+                return matchMonth && matchPG && matchStatus && matchDeliv && matchSearch && matchHideDone && campaignMatchesPerson(camp, personFilter, personRole) && (!needFollowOnly || campaignNeedsFollowUp(camp));
             });
+            const needFollowCountEl = document.getElementById('campaignNeedFollowCount');
+            if (needFollowCountEl) { const n = allCamps.filter(campaignNeedsFollowUp).length; needFollowCountEl.textContent = n ? `(${n})` : ''; }
             const deliveredCount = allCamps.filter(c => isCampaignFullyDelivered(c, catalog)).length;
             const hideCountEl = document.getElementById('campaignHideDoneCount');
             if (hideCountEl) hideCountEl.textContent = deliveredCount ? `(${deliveredCount})` : '';
@@ -4607,8 +4732,8 @@
                                     ${getCampaignStatusBadgeHTML(camp.status)}
                                     <span class="text-xs font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded">🎯 ${escapeHTML(getStrategyLabel(camp.channelStrategy))}</span>
                                     <span class="text-xs font-semibold text-jira-subtext">📅 ${camp.startDate} → ${camp.endDate}</span>
-                                    ${camp.owner ? `<span class="text-xs text-jira-muted">• MKT: <strong>${escapeHTML(camp.owner)}</strong></span>` : ''}
-                            ${renderCampaignOwnersChips(camp)}
+                                    
+                            ${renderCampaignOwnersChips(camp)} ${renderCampaignFollowBadge(camp)}
                                 </div>
                                 <h3 class="text-base font-bold text-jira-text">${escapeHTML(camp.name)}</h3>
                                 <!-- Product Offer 3-Level Hierarchy Breadcrumbs -->
@@ -4892,7 +5017,7 @@ function getCampaignStatusBadgeHTML(status) {
                 document.getElementById('campStatus').value = camp.status;
                 document.getElementById('campStartDate').value = camp.startDate;
                 document.getElementById('campEndDate').value = camp.endDate;
-                document.getElementById('campOwner').value = camp.owner;
+                
 
                 tempCampaignSelection = hydrateSelectionFromProducts({
                     groups: camp.productGroups,
@@ -5085,12 +5210,12 @@ function getCampaignStatusBadgeHTML(status) {
         function saveCampaign(e) {
             e.preventDefault();
             const editId = document.getElementById('editCampaignId').value;
-            const intakeMonth = document.getElementById('campIntakeMonth').value || TODAY_STR.slice(0, 7);
+            const intakeMonth = (document.getElementById('campStartDate').value || '').slice(0, 7) || TODAY_STR.slice(0, 7);
             const name = document.getElementById('campName').value.trim();
             const status = document.getElementById('campStatus').value;
             const startDate = document.getElementById('campStartDate').value;
             const endDate = document.getElementById('campEndDate').value;
-            const owner = document.getElementById('campOwner').value.trim();
+            const owner = '';
 
             const productGroups = normalizeStringArray(tempCampaignSelection.groups);
             const subProductGroups = normalizeStringArray(tempCampaignSelection.subGroups);
@@ -5118,6 +5243,7 @@ function getCampaignStatusBadgeHTML(status) {
                         endDate,
                         owner,
                         ownersByMonth: collectCampaignOwnersByMonth(),
+                        followUps: collectCampaignFollowUps(),
                         productGroups,
                         subProductGroups,
                         productGroup: productGroups.join(', '),
@@ -5144,6 +5270,7 @@ function getCampaignStatusBadgeHTML(status) {
                     endDate,
                     owner,
                     ownersByMonth: collectCampaignOwnersByMonth(),
+                        followUps: collectCampaignFollowUps(),
                     productGroups,
                     subProductGroups,
                     productGroup: productGroups.join(', '),
@@ -5584,6 +5711,92 @@ function getCampaignStatusBadgeHTML(status) {
             modal.classList.remove('hidden');
             scheduleLucideIcons();
         }
+
+
+        // ---------- Meeting Get Requirement -> monthly follow-up ----------
+        let tempMeetingFollowUps = {};
+
+        function renderMeetingFollowUpPanel() {
+            const panel = document.getElementById('mtgFollowUpPanel');
+            if (!panel) return;
+            const isGet = document.getElementById('mtgType')?.value === 'GET_REQUIREMENT';
+            panel.classList.toggle('hidden', !isGet);
+            if (!isGet) return;
+            const camps = tempMeetingImpactedIds.map(id => (appState.campaigns || []).find(c => c.id === id)).filter(Boolean);
+            panel.querySelector('[data-list]').innerHTML = camps.length ? camps.map(c => {
+                const t = tempMeetingFollowUps[c.id] || { status: 'pending', note: '' };
+                return `<div class="grid grid-cols-1 sm:grid-cols-[1fr_170px_1fr] gap-2 items-center bg-white/80 rounded-lg border border-indigo-100 p-2">
+                    <div class="text-xs font-semibold text-jira-text">${escapeHTML(c.name)} <span class="text-jira-muted font-normal">${escapeHTML(c.id)}</span></div>
+                    <select data-fu-camp="${escapeHTML(c.id)}" data-f="status" class="text-xs border border-jira-border rounded-lg px-2 py-1.5 bg-white">
+                        <option value="pending" ${t.status === 'pending' ? 'selected' : ''}>ยังไม่บันทึก</option>
+                        <option value="nochange" ${t.status === 'nochange' ? 'selected' : ''}>ไม่มีการเปลี่ยนแปลง</option>
+                        <option value="changed" ${t.status === 'changed' ? 'selected' : ''}>มีการปรับ</option>
+                    </select>
+                    <input type="text" data-fu-camp="${escapeHTML(c.id)}" data-f="note" value="${escapeHTML(t.note || '')}" placeholder="ปรับอะไร (ถ้ามี)" class="text-xs border border-jira-border rounded-lg px-2.5 py-1.5 bg-white">
+                </div>`;
+            }).join('') : '<div class="text-xs text-indigo-900/70">เลือกแคมเปญที่เกี่ยวข้องด้านบนก่อน แล้วจะมาบันทึกผลที่นี่</div>';
+        }
+
+        (function bindMeetingFollowUpPanel() {
+            const panel = document.getElementById('mtgFollowUpPanel');
+            if (!panel) return;
+            const handler = (e) => {
+                const el = e.target.closest('[data-fu-camp]');
+                if (!el) return;
+                const id = el.dataset.fuCamp;
+                const t = tempMeetingFollowUps[id] = tempMeetingFollowUps[id] || { status: 'pending', note: '' };
+                t[el.dataset.f] = el.dataset.f === 'note' ? el.value.trim() : el.value;
+            };
+            panel.addEventListener('input', handler);
+            panel.addEventListener('change', handler);
+        })();
+
+        function syncMeetingFollowUps(meetingId, date, type) {
+            const ym = (date || '').slice(0, 7);
+            const mtg = (appState.meetings || []).find(m => m.id === meetingId);
+            if (mtg) mtg.meetingType = type;
+            (appState.campaigns || []).forEach(c => {
+                const fu = c.followUps = normalizeFollowUps(c.followUps);
+                Object.keys(fu).forEach(k => { fu[k] = fu[k].filter(e => e.meetingId !== meetingId); if (!fu[k].length) delete fu[k]; });
+                const t = tempMeetingFollowUps[c.id];
+                if (type === 'GET_REQUIREMENT' && ym && tempMeetingImpactedIds.includes(c.id) && t && (t.status === 'nochange' || t.status === 'changed')) {
+                    (fu[ym] = fu[ym] || []).push({ meetingId, date, status: t.status, note: t.note || '' });
+                }
+            });
+        }
+
+        (function wrapMeetingFunctionsForFollowUp() {
+            const origOpen = openMeetingModal, origSave = saveMeeting, origDelete = deleteCurrentMeeting;
+            const origPreview = previewMeetingAutoImpact, origToggle = toggleMeetingManualCampaign;
+            openMeetingModal = function (meetingId) {
+                const r = origOpen.apply(this, arguments);
+                const m = meetingId ? (appState.meetings || []).find(x => x.id === meetingId) : null;
+                document.getElementById('mtgType').value = m ? normalizeMeeting(m).meetingType : 'OTHER';
+                tempMeetingFollowUps = {};
+                if (m) (appState.campaigns || []).forEach(c => Object.values(c.followUps || {}).flat().forEach(e => {
+                    if (e.meetingId === m.id) tempMeetingFollowUps[c.id] = { status: e.status, note: e.note };
+                }));
+                renderMeetingFollowUpPanel();
+                return r;
+            };
+            previewMeetingAutoImpact = function () { const r = origPreview.apply(this, arguments); renderMeetingFollowUpPanel(); return r; };
+            toggleMeetingManualCampaign = function () { const r = origToggle.apply(this, arguments); renderMeetingFollowUpPanel(); return r; };
+            saveMeeting = function () {
+                const editId = document.getElementById('editMeetingId').value;
+                const type = document.getElementById('mtgType').value, date = document.getElementById('mtgDate').value;
+                const before = (appState.meetings || []).length;
+                const r = origSave.apply(this, arguments);
+                const id = editId || ((appState.meetings || []).length > before ? appState.meetings[0].id : null);
+                if (id) { syncMeetingFollowUps(id, date, type); commitStateChange(); renderCurrentView(); }
+                return r;
+            };
+            deleteCurrentMeeting = function () {
+                const id = document.getElementById('editMeetingId').value;
+                const r = origDelete.apply(this, arguments);
+                if (id) { tempMeetingFollowUps = {}; tempMeetingImpactedIds = []; syncMeetingFollowUps(id, '', 'OTHER'); commitStateChange(); renderCurrentView(); }
+                return r;
+            };
+        })();
 
         function closeMeetingModal() {
             document.getElementById('meetingModal').classList.add('hidden');
@@ -11178,6 +11391,8 @@ function saveWorkspaceSettings() {
       .forEach(m => out.push('📅 ' + (m.date === today ? 'วันนี้ ' : 'พรุ่งนี้ ') + (m.startTime || '') + ' ' + m.title));
     (appState.campaigns || []).filter(c => c.endDate && !DONE.test(c.status || '') && c.endDate <= soon)
       .forEach(c => out.push((c.endDate < today ? '🔴 เลยกำหนด ' : '⏰ ครบกำหนด ' + c.endDate + ' ') + c.name));
+    const need = (appState.campaigns || []).map(normalizeCampaign).filter(campaignNeedsFollowUp);
+    if (need.length) out.push('📋 รอ Follow up เดือนนี้ ' + need.length + ' แคมเปญ: ' + need.slice(0, 3).map(c => c.name).join(', ') + (need.length > 3 ? '…' : ''));
     return out;
   }
   function showDigest() {
